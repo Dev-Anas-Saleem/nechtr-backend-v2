@@ -1,0 +1,25 @@
+import { Module } from '@nestjs/common';
+import { CoreModule } from './core.module.js';
+import { AdminModule } from './modules/admin/admin.module.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { CompaniesModule } from './modules/companies/companies.module.js';
+import { HealthModule } from './modules/health/health.module.js';
+import { IdentityModule } from './modules/identity/identity.module.js';
+import { JobsModule } from './modules/jobs/jobs.module.js';
+
+/**
+ * The API process. Feature modules (projects, media, catalog, design, rendering, video, BOM,
+ * suppliers, billing, notifications) are added here as each phase lands.
+ */
+@Module({
+  imports: [
+    CoreModule,
+    HealthModule,
+    IdentityModule,
+    CompaniesModule,
+    AuditModule,
+    JobsModule,
+    AdminModule,
+  ],
+})
+export class AppModule {}

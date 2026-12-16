@@ -1,0 +1,65 @@
+/**
+ * Role-based access control, defined in one place.
+ *
+ * Company roles apply inside one contractor company. Platform roles belong to Nechtr staff and
+ * unlock /v1/admin routes. Feature modules add permissions here as they land.
+ */
+export const COMPANY_ROLES = ['owner', 'admin', 'designer', 'sales', 'viewer'] as const;
+export type CompanyRole = (typeof COMPANY_ROLES)[number];
+
+export const PLATFORM_ROLES = ['super_admin', 'support', 'catalog_editor'] as const;
+export type PlatformRole = (typeof PLATFORM_ROLES)[number];
+
+export const PERMISSIONS = [
+  'company.read',
+  'company.settings.edit',
+  'company.members.read',
+  'company.members.manage',
+  'company.billing.manage',
+  'project.read',
+  'project.edit',
+  'project.delete',
+  'render.request',
+  'video.request',
+  'bom.read',
+  'bom.edit',
+  'bom.order',
+  'job.read',
+  'audit.read',
+] as const;
+export type Permission = (typeof PERMISSIONS)[number];
+
+const VIEWER: Permission[] = ['company.read', 'project.read', 'bom.read', 'job.read'];
+const SALES: Permission[] = [...VIEWER, 'render.request', 'video.request', 'bom.edit'];
+const DESIGNER: Permission[] = [...SALES, 'project.edit'];
+const ADMIN: Permission[] = [
+  ...DESIGNER,
+  'company.settings.edit',
+  'company.members.read',
+  'company.members.manage',
+  'project.delete',
+  'bom.order',
+  'audit.read',
+];
+const OWNER: Permission[] = [...ADMIN, 'company.billing.manage'];
+
+export const ROLE_PERMISSIONS: Readonly<Record<CompanyRole, ReadonlySet<Permission>>> = {
+  owner: new Set(OWNER),
+  admin: new Set(ADMIN),
+  designer: new Set(DESIGNER),
+  sales: new Set(SALES),
+  viewer: new Set(VIEWER),
+};
+
+export function roleHasPermissions(role: CompanyRole, required: readonly Permission[]): boolean {
+  const granted = ROLE_PERMISSIONS[role];
+  return required.every((permission) => granted.has(permission));
+}
+
+export function isCompanyRole(value: unknown): value is CompanyRole {
+  return typeof value === 'string' && (COMPANY_ROLES as readonly string[]).includes(value);
+}
+
+export function isPlatformRole(value: unknown): value is PlatformRole {
+  return typeof value === 'string' && (PLATFORM_ROLES as readonly string[]).includes(value);
+}

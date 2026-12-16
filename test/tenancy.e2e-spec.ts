@@ -1,0 +1,109 @@
+import { sql } from 'drizzle-orm';
+import { companies, auditEvents } from '../src/database/schema/index.js';
+import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
+
+/** Drizzle wraps driver errors; the PostgreSQL message is on `cause`. */
+async function expectDbError(promise: Promise<unknown>, pattern: RegExp): Promise<void> {
+  const error = await promise.then(
+    () => undefined,
+    (e: unknown) => e,
+  );
+  expect(error, 'expected the query to fail').toBeInstanceOf(Error);
+  const cause = (error as Error & { cause?: Error }).cause;
+  expect(cause?.message ?? (error as Error).message).toMatch(pattern);
+}
+
+/** Proves isolation in the database itself, below the API: a query with no WHERE still can't leak. */
+describe('tenant isolation (row-level security)', () => {
+  let t: TestApp;
+  let companyA: string;
+  let companyB: string;
+  let userA: string;
+
+  beforeAll(async () => {
+    t = await createTestApp();
+    const a = newUser();
+    const b = newUser();
+    companyA = await createCompany(t, a, 'A Lighting');
+    companyB = await createCompany(t, b, 'B Lighting');
+    userA = await userId(t, a);
+  });
+  afterAll(() => t.close());
+
+  it('returns only the current company from an unfiltered select', async () => {
+    const rows = await t.db.tenant((tx) => tx.select({ id: companies.id }).from(companies), {
+      companyId: companyA,
+      userId: null,
+    });
+    expect(rows.map((r) => r.id)).toEqual([companyA]);
+  });
+
+  it('returns nothing without a company context', async () => {
+    const rows = await t.db.tenant((tx) => tx.select().from(companies), {
+      companyId: null,
+      userId: null,
+    });
+    expect(rows).toEqual([]);
+  });
+
+  it('lets a user see the companies they belong to, and no others', async () => {
+    const rows = await t.db.tenant((tx) => tx.select({ id: companies.id }).from(companies), {
+      companyId: null,
+      userId: userA,
+    });
+    expect(rows.map((r) => r.id)).toEqual([companyA]);
+  });
+
+  it("refuses to write into another company's rows", async () => {
+    await expect(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .update(companies)
+            .set({ name: 'pwned' })
+            .where(sql`${companies.id} = ${companyB}`)
+            .returning(),
+        { companyId: companyA, userId: null },
+      ),
+    ).resolves.toEqual([]);
+
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            companyId: companyB,
+            actorType: 'system',
+            action: 'forged',
+            targetType: 'company',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
+    );
+  });
+
+  it('keeps the audit log append-only for the app role', async () => {
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`UPDATE audit_events SET action = 'tampered'`), {
+        companyId: companyA,
+        userId: null,
+      }),
+      /permission denied/,
+    );
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`DELETE FROM audit_events`), {
+        companyId: companyA,
+        userId: null,
+      }),
+      /permission denied/,
+    );
+  });
+
+  it('keeps the audit log append-only for the system role too', async () => {
+    await expectDbError(
+      t.db.system((tx) => tx.execute(sql`DELETE FROM audit_events`)),
+      /permission denied/,
+    );
+  });
+});

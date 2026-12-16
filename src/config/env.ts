@@ -1,0 +1,82 @@
+import { z } from 'zod';
+
+const bool = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((value) => value === 'true' || value === '1');
+
+const list = z
+  .string()
+  .default('')
+  .transform((value) =>
+    value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean),
+  );
+
+/**
+ * Every environment variable the backend reads. The process refuses to start if any value is
+ * missing or malformed, so a bad deploy fails at boot instead of at the first request.
+ */
+export const envSchema = z
+  .object({
+    NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    PORT: z.coerce.number().int().positive().default(3000),
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+    LOG_PRETTY: bool.default(false),
+    CORS_ORIGINS: list,
+    OPENAPI_ENABLED: bool.optional(),
+
+    /** Connection for request handling. Uses the nechtr_app role, which is subject to RLS. */
+    DATABASE_URL: z.url(),
+    /** Connection for platform work (worker relay, sweeper, admin). Uses nechtr_system (BYPASSRLS). */
+    DATABASE_SYSTEM_URL: z.url(),
+    DATABASE_POOL_MAX: z.coerce.number().int().positive().default(10),
+
+    REDIS_URL: z.url(),
+
+    /** `dev` accepts unsigned `dev:<uid>[:<email>]` tokens and is refused in production. */
+    AUTH_MODE: z.enum(['firebase', 'dev']).default('firebase'),
+    FIREBASE_PROJECT_ID: z.string().min(1).optional(),
+    /** Optional service account JSON. Without it, Google application default credentials are used. */
+    FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
+
+    JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
+    JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
+    JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
+    OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(1000),
+    SWEEPER_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+    WORKER_CONCURRENCY: z.coerce.number().int().positive().default(5),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === 'production' && env.AUTH_MODE === 'dev') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['AUTH_MODE'],
+        message: 'AUTH_MODE=dev is not allowed in production',
+      });
+    }
+    if (env.AUTH_MODE === 'firebase' && !env.FIREBASE_PROJECT_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FIREBASE_PROJECT_ID'],
+        message: 'FIREBASE_PROJECT_ID is required when AUTH_MODE=firebase',
+      });
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    OPENAPI_ENABLED: env.OPENAPI_ENABLED ?? env.NODE_ENV !== 'production',
+  }));
+
+export type Env = z.infer<typeof envSchema>;
+
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = envSchema.safeParse(source);
+  if (!result.success) {
+    throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}

@@ -1,0 +1,52 @@
+# API conventions
+
+One REST API serves the mobile app, the web app and the web admin controls.
+
+| Topic       | Rule                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Versioning  | In the path: `/v1/...`. Health probes are unversioned (`/health/live`, `/health/ready`). Admin routes live under `/v1/admin/...`.                 |
+| Auth        | `Authorization: Bearer <Firebase ID token>`. Revoked tokens are refused.                                                                          |
+| Company     | `X-Company-Id: <uuid>` on every company-scoped route. The caller must be an active member.                                                        |
+| Permissions | Declared per route with `@RequirePermissions(...)` or `@RequirePlatformRoles(...)`; the role map is in `src/modules/authz/permissions.ts`.        |
+| Ids         | UUID v7. Clients may create ids for records made offline.                                                                                         |
+| Concurrency | Updates carry the `version` the client read. A stale version returns `409 version_conflict` with the current record.                              |
+| Long work   | Returns `202 Accepted` with a job. Follow `GET /v1/jobs/{id}`.                                                                                    |
+| Idempotency | Create and generate calls accept `Idempotency-Key`; a retry returns the first result.                                                             |
+| Pagination  | Cursor based: `?limit=50&cursor=...` → `{ items, nextCursor }`.                                                                                   |
+| Errors      | RFC 9457 problem details, `Content-Type: application/problem+json`, with a stable `code` (see below).                                             |
+| Tracing     | Send or receive `X-Request-Id`; it appears in logs and error bodies.                                                                              |
+| Contract    | OpenAPI 3 generated from code at `/docs/openapi.json` (non-production) or `npm run openapi:export`. Mobile and web clients are generated from it. |
+
+## Error shape
+
+```json
+{
+  "type": "urn:nechtr:error:permission_denied",
+  "title": "forbidden",
+  "status": 403,
+  "code": "permission_denied",
+  "detail": "Your role (viewer) cannot do this. Needs: company.settings.edit",
+  "instance": "/v1/companies/current",
+  "requestId": "01a27f32-b979-7209-a33f-1441e0ca54eb"
+}
+```
+
+Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token`,
+`invalid_token`, `company_context_required`, `invalid_company_id`, `not_a_member`,
+`permission_denied`, `platform_role_required`, `validation_failed` (with `errors[]`),
+`version_conflict` (with `current`), `invalid_cursor`, `company_not_found`, `job_not_found`,
+`internal_error`.
+
+## Endpoints so far
+
+| Method and path                         | Permission                          | Purpose                                    |
+| --------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `GET /health/live`, `GET /health/ready` | public                              | probes                                     |
+| `GET /v1/me`                            | signed in                           | user and memberships                       |
+| `POST /v1/companies`                    | signed in                           | create a company; caller becomes owner     |
+| `GET /v1/companies/current`             | `company.read`                      | current company                            |
+| `PATCH /v1/companies/current`           | `company.settings.edit`             | update name, settings, branding            |
+| `GET /v1/companies/current/members`     | `company.members.read`              | members                                    |
+| `GET /v1/audit-events`                  | `audit.read`                        | audit history, filter by target or project |
+| `GET /v1/jobs/{id}`                     | `job.read`                          | job status and result                      |
+| `GET /v1/admin/companies`               | platform `super_admin` or `support` | admin list of companies                    |

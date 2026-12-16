@@ -1,0 +1,13 @@
+# Architecture decision records
+
+Repository-level decisions. Product-level decisions (modular monolith, PostgreSQL, Firebase for
+auth, S3 media, job table + BullMQ, provider adapters, one Flutter codebase for mobile and web) are
+recorded as ADR-1 to ADR-8 in the system design document; the ones below implement or refine them.
+
+| #                                           | Decision                                                        | Status   |
+| ------------------------------------------- | --------------------------------------------------------------- | -------- |
+| [0001](0001-nestjs-12-esm.md)               | NestJS 12 on Node 22, ESM, Vitest, oxlint                       | Accepted |
+| [0002](0002-drizzle-and-sql-migrations.md)  | Drizzle ORM with SQL migrations in the repo                     | Accepted |
+| [0003](0003-rls-with-two-database-roles.md) | RLS with an app role and a system role                          | Accepted |
+| [0004](0004-job-table-outbox-bullmq.md)     | Job table + transactional outbox + BullMQ, retries in the table | Accepted |
+| [0005](0005-dev-auth-mode.md)               | Dev auth mode for local work and tests                          | Accepted |

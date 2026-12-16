@@ -1,0 +1,19 @@
+/** Defaults for e2e tests. Override any of them with real environment variables (CI does). */
+export const TEST_ENV_DEFAULTS: Record<string, string> = {
+  NODE_ENV: 'test',
+  LOG_LEVEL: 'silent',
+  AUTH_MODE: 'dev',
+  DATABASE_URL: 'postgres://nechtr_app:nechtr_app@localhost:5432/nechtr_test',
+  DATABASE_SYSTEM_URL: 'postgres://nechtr_system:nechtr_system@localhost:5432/nechtr_test',
+  DATABASE_MIGRATION_URL: 'postgres://postgres:postgres@localhost:5432/nechtr_test',
+  REDIS_URL: 'redis://localhost:6379/1',
+  OUTBOX_POLL_INTERVAL_MS: '100',
+  SWEEPER_INTERVAL_MS: '3600000',
+  WORKER_CONCURRENCY: '2',
+};
+
+export function applyTestEnv(): void {
+  for (const [key, value] of Object.entries(TEST_ENV_DEFAULTS)) {
+    process.env[key] ??= value;
+  }
+}

@@ -1,0 +1,50 @@
+# Tenancy and row-level security
+
+Contractors are competitors, so isolation is enforced twice: in the API and in PostgreSQL itself.
+
+## How the company is chosen
+
+1. The client sends `X-Company-Id` (a user can belong to several companies).
+2. `AuthGuard` checks that the caller has an **active** membership in that company and loads the
+   role. The company is never taken from a request body.
+3. `DatabaseService.tenant()` opens a transaction and runs
+   `set_config('app.company_id', ..., true)` and `set_config('app.user_id', ..., true)`.
+   Both settings end with the transaction, so a pooled connection never leaks them.
+
+## Database roles
+
+| Role            | Used by                                                                         | RLS                    |
+| --------------- | ------------------------------------------------------------------------------- | ---------------------- |
+| migration owner | `migrate` only                                                                  | owns the tables        |
+| `nechtr_app`    | API requests (`DATABASE_URL`)                                                   | enforced               |
+| `nechtr_system` | worker relay and sweeper, identity lookup, admin routes (`DATABASE_SYSTEM_URL`) | bypassed (`BYPASSRLS`) |
+
+Use `DatabaseService.system()` only where cross-company access is the point. Admin reads will
+also write audit events (TODO in `admin.controller.ts`).
+
+## Policies (migration `0001_tenancy_rls_and_roles.sql`)
+
+| Table                 | `nechtr_app` can see / write                                                        |
+| --------------------- | ----------------------------------------------------------------------------------- |
+| `companies`           | the current company; read access to every company the user is an active member of   |
+| `company_memberships` | rows of the current company, plus the user's own memberships                        |
+| `users`               | themself, plus members of the current company. Inserts go through the system role   |
+| `jobs`                | the current company                                                                 |
+| `outbox`              | insert only, for the current company                                                |
+| `audit_events`        | select and insert for the current company. **No UPDATE or DELETE for any app role** |
+
+`app_user_company_ids()` and `app_company_user_ids()` are `SECURITY DEFINER` helpers so policies
+can consult memberships without recursing into the memberships policy.
+
+## Rules for new tables
+
+1. Add `company_id uuid not null` (unless the table is global, like the curated catalog).
+2. In the migration: `ENABLE ROW LEVEL SECURITY`, a policy on `company_id = app_current_company_id()`,
+   and explicit `GRANT`s to `nechtr_app` and `nechtr_system`. Grant only what is needed.
+3. Add a case to `test/tenancy.e2e-spec.ts` proving another company's rows stay invisible.
+
+## Audit log partitions
+
+`audit_events` is range-partitioned by month. The worker calls `ensure_audit_partitions(2)` at
+start-up and daily, creating this month and the next two. A default partition catches anything
+outside them.
