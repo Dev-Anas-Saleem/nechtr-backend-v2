@@ -1,5 +1,6 @@
 import { Inject, Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Redis } from 'ioredis';
+
 import { APP_ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
 

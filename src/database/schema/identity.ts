@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
 import { check, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+
 import { timestamptz } from './columns.js';
 
 /** People. Linked to Firebase Auth by uid. Not owned by a company: a user can join several. */

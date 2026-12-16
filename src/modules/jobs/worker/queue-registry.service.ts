@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleDestroy } from '@nestjs/common';
 import { Queue } from 'bullmq';
+
 import { RedisService } from '../../../common/redis.js';
 import { QUEUES, type QueueName } from '../job-definitions.js';
 
@@ -18,7 +19,11 @@ export class QueueRegistry implements OnModuleDestroy {
 
   get(name: QueueName): Queue {
     const queue = this.queues.get(name);
-    if (!queue) throw new Error(`Unknown queue ${name}`);
+
+    if (!queue) {
+      throw new Error(`Unknown queue ${name}`);
+    }
+
     return queue;
   }
 

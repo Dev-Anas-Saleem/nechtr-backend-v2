@@ -1,16 +1,24 @@
 import { Controller, Get, Query } from '@nestjs/common';
 import { ApiOkResponse, ApiOperation, ApiProperty, ApiTags } from '@nestjs/swagger';
 import { count, desc, eq, isNull } from 'drizzle-orm';
+
 import { PageQueryDto } from '../../common/http/pagination.dto.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { companies, companyMemberships } from '../../database/schema/index.js';
 import { RequirePlatformRoles } from '../authz/decorators.js';
 
 class AdminCompanyDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty() name: string;
-  @ApiProperty() memberCount: number;
-  @ApiProperty() createdAt: Date;
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  memberCount: number;
+
+  @ApiProperty()
+  createdAt: Date;
 }
 
 /**

@@ -10,6 +10,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
+
 import { timestamptz } from './columns.js';
 import { companies } from './companies.js';
 

@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
+
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { PermissionsGuard } from '../authz/permissions.guard.js';

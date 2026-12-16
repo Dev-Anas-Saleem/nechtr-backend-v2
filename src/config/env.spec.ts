@@ -9,6 +9,7 @@ const base = {
 describe('loadEnv', () => {
   it('applies defaults', () => {
     const env = loadEnv({ ...base, AUTH_MODE: 'dev' });
+
     expect(env.PORT).toBe(3000);
     expect(env.NODE_ENV).toBe('development');
     expect(env.OPENAPI_ENABLED).toBe(true);
@@ -22,6 +23,7 @@ describe('loadEnv', () => {
       CORS_ORIGINS: 'https://app.nechtr.com, https://admin.nechtr.com',
       LOG_PRETTY: 'true',
     });
+
     expect(env.CORS_ORIGINS).toEqual(['https://app.nechtr.com', 'https://admin.nechtr.com']);
     expect(env.LOG_PRETTY).toBe(true);
   });
@@ -38,6 +40,7 @@ describe('loadEnv', () => {
 
   it('disables OpenAPI by default in production', () => {
     const env = loadEnv({ ...base, NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'nechtr-prod' });
+
     expect(env.OPENAPI_ENABLED).toBe(false);
   });
 

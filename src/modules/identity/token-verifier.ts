@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { type App, cert, getApps, initializeApp, applicationDefault } from 'firebase-admin/app';
+import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
+
 import { AppError } from '../../common/errors/app-error.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
@@ -20,11 +21,13 @@ export abstract class TokenVerifier {
 @Injectable()
 export class FirebaseTokenVerifier extends TokenVerifier {
   private readonly logger = new Logger(FirebaseTokenVerifier.name);
+
   private readonly app: App;
 
   constructor(@Inject(APP_ENV) env: Env) {
     super();
     const existing = getApps().find((app) => app.name === 'nechtr');
+
     this.app =
       existing ??
       initializeApp(
@@ -41,6 +44,7 @@ export class FirebaseTokenVerifier extends TokenVerifier {
   async verify(token: string): Promise<VerifiedToken> {
     try {
       const decoded = await getAuth(this.app).verifyIdToken(token, true);
+
       return {
         uid: decoded.uid,
         email: decoded.email ?? null,
@@ -61,11 +65,13 @@ export class FirebaseTokenVerifier extends TokenVerifier {
 export class DevTokenVerifier extends TokenVerifier {
   verify(token: string): Promise<VerifiedToken> {
     const [prefix, uid, email] = token.split(':');
+
     if (prefix !== 'dev' || !uid) {
       return Promise.reject(
         AppError.unauthorized('invalid_token', 'Dev tokens look like dev:<uid>[:<email>]'),
       );
     }
+
     return Promise.resolve({ uid, email: email ?? null, name: null });
   }
 }

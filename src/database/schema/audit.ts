@@ -1,4 +1,5 @@
 import { index, jsonb, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core';
+
 import { timestamptz } from './columns.js';
 
 export type AuditChanges = Record<string, { from: unknown; to: unknown }>;

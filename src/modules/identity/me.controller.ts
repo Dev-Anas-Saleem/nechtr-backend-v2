@@ -6,22 +6,35 @@ import {
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
+
 import { RequestContext } from '../../common/request-context.js';
 import { Authenticated } from '../authz/decorators.js';
 import { COMPANY_ROLES, PLATFORM_ROLES } from '../authz/permissions.js';
 import { IdentityService } from './identity.service.js';
 
 class MembershipDto {
-  @ApiProperty({ format: 'uuid' }) companyId: string;
-  @ApiProperty() companyName: string;
-  @ApiProperty({ enum: COMPANY_ROLES }) role: string;
+  @ApiProperty({ format: 'uuid' })
+  companyId: string;
+
+  @ApiProperty()
+  companyName: string;
+
+  @ApiProperty({ enum: COMPANY_ROLES })
+  role: string;
 }
 
 class MeDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiPropertyOptional({ nullable: true }) email: string | null;
-  @ApiPropertyOptional({ enum: PLATFORM_ROLES, nullable: true }) platformRole: string | null;
-  @ApiProperty({ type: [MembershipDto] }) memberships: MembershipDto[];
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  email: string | null;
+
+  @ApiPropertyOptional({ enum: PLATFORM_ROLES, nullable: true })
+  platformRole: string | null;
+
+  @ApiProperty({ type: [MembershipDto] })
+  memberships: MembershipDto[];
 }
 
 @ApiTags('identity')
@@ -38,6 +51,7 @@ export class MeController {
   @ApiOkResponse({ type: MeDto })
   async me(): Promise<MeDto> {
     const actor = this.context.requireActor();
+
     return {
       id: actor.userId,
       email: actor.email,

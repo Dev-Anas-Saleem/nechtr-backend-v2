@@ -1,12 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+
 import { newId } from '../../common/ids.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { companies, companyMemberships, users } from '../../database/schema/index.js';
 import {
-  type CompanyRole,
   isCompanyRole,
   isPlatformRole,
+  type CompanyRole,
   type PlatformRole,
 } from '../authz/permissions.js';
 import type { VerifiedToken } from './token-verifier.js';
@@ -36,7 +37,11 @@ export class IdentityService {
   async resolveUser(token: VerifiedToken): Promise<IdentityUser> {
     const row = await this.db.system(async (tx) => {
       const [existing] = await tx.select().from(users).where(eq(users.firebaseUid, token.uid));
-      if (existing) return existing;
+
+      if (existing) {
+        return existing;
+      }
+
       const [created] = await tx
         .insert(users)
         .values({
@@ -47,9 +52,14 @@ export class IdentityService {
         })
         .onConflictDoNothing({ target: users.firebaseUid })
         .returning();
-      if (created) return created;
+
+      if (created) {
+        return created;
+      }
+
       // Lost a race with a parallel first request from the same user.
       const [winner] = await tx.select().from(users).where(eq(users.firebaseUid, token.uid));
+
       return winner!;
     });
 
@@ -78,6 +88,7 @@ export class IdentityService {
           ),
       { userId, companyId: null },
     );
+
     return membership && isCompanyRole(membership.role) ? membership.role : null;
   }
 
@@ -98,6 +109,7 @@ export class IdentityService {
           .orderBy(companies.name),
       { userId, companyId: null },
     );
+
     return rows.filter((row): row is MembershipSummary => isCompanyRole(row.role));
   }
 }

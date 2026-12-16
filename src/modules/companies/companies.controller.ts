@@ -6,6 +6,7 @@ import {
   ApiOperation,
   ApiTags,
 } from '@nestjs/swagger';
+
 import { Authenticated, RequirePermissions } from '../authz/decorators.js';
 import { CompanyDto, CreateCompanyDto, MemberDto, UpdateCompanyDto } from './companies.dto.js';
 import { CompaniesService } from './companies.service.js';
