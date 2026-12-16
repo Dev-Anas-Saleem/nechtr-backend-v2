@@ -74,7 +74,7 @@ export class CatalogAdminController {
   @ApiOperation({ summary: 'Admin: search fixtures, optionally including retired ones' })
   @ApiOkResponse({ type: FixturePageDto })
   fixtures(@Query() query: AdminFixtureQueryDto): Promise<FixturePageDto> {
-    return this.catalog.listFixtures(query);
+    return this.catalog.listFixtures(query, query.includeInactive);
   }
 
   @Post('fixtures')

@@ -24,7 +24,7 @@ export class CatalogController {
   @ApiOperation({ summary: 'Search the fixture catalog by name, model, brand, type or beam' })
   @ApiOkResponse({ type: FixturePageDto })
   fixtures(@Query() query: FixtureQueryDto): Promise<FixturePageDto> {
-    return this.catalog.listFixtures({ ...query, includeInactive: false });
+    return this.catalog.listFixtures(query);
   }
 
   @Get('fixtures/:fixtureId')
