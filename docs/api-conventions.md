@@ -41,7 +41,9 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 `invalid_token`, `company_context_required`, `invalid_company_id`, `not_a_member`,
 `permission_denied`, `platform_role_required`, `validation_failed` (with `errors[]`),
 `version_conflict` (with `current`), `id_conflict`, `invalid_cursor`, `company_not_found`,
-`project_not_found`, `scene_not_found`, `job_not_found`, `internal_error`.
+`project_not_found`, `scene_not_found`, `media_not_found`, `file_too_large`, `upload_missing`,
+`upload_rejected`, `upload_closed`, `media_not_usable`, `storage_not_configured`, `job_not_found`,
+`internal_error`.
 
 ## Endpoints so far
 
@@ -62,5 +64,9 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `POST /v1/projects/{id}/scenes`                         | `project.edit`                      | add a scene                                |
 | `GET /v1/projects/{id}/scenes`                          | `project.read`                      | scenes in display order                    |
 | `GET, PATCH, DELETE /v1/projects/{id}/scenes/{sceneId}` | `project.read` / `project.edit`     | one scene                                  |
+| `POST /v1/projects/{id}/media/uploads`                  | `project.edit`                      | start a photo upload (presigned PUT)       |
+| `POST /v1/projects/{id}/media/{mediaId}/complete`       | `project.edit`                      | confirm the upload                         |
+| `GET /v1/projects/{id}/media[/{mediaId}]`               | `project.read`                      | files with download URLs                   |
+| `PUT /v1/projects/{id}/scenes/{sceneId}/photo`          | `project.edit`                      | choose or clear a scene's photo            |
 | `GET /v1/jobs/{id}`                                     | `job.read`                          | job status and result                      |
 | `GET /v1/admin/companies`                               | platform `super_admin` or `support` | admin list of companies                    |

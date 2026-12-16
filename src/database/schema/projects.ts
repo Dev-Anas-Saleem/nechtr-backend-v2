@@ -13,6 +13,7 @@ import {
 
 import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
+import { mediaAssets } from './media.js';
 
 export const PROJECT_STATUSES = ['draft', 'presented', 'won', 'lost', 'installed'] as const;
 export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
@@ -70,6 +71,8 @@ export const scenes = pgTable(
     /** Sort order inside the project, lowest first. */
     position: integer('position').notNull().default(0),
     notes: text('notes'),
+    /** The site photo fixtures are placed on and renders are made from. */
+    photoMediaId: uuid('photo_media_id'),
     ...businessColumns(),
     deletedAt: timestamptz('deleted_at'),
   },
@@ -79,6 +82,12 @@ export const scenes = pgTable(
       name: 'scenes_project_fk',
       columns: [t.companyId, t.projectId],
       foreignColumns: [projects.companyId, projects.id],
+    }),
+    // Null until a photo is chosen; then it must be a file of the same company.
+    foreignKey({
+      name: 'scenes_photo_fk',
+      columns: [t.companyId, t.photoMediaId],
+      foreignColumns: [mediaAssets.companyId, mediaAssets.id],
     }),
     unique('scenes_company_id_key').on(t.companyId, t.id),
     index('scenes_project_idx')

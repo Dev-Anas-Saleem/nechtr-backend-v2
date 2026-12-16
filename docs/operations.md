@@ -5,27 +5,37 @@
 Validated at boot by `src/config/env.ts`; the process exits with a readable error if any are
 wrong.
 
-| Variable                          | Default               | Notes                                         |
-| --------------------------------- | --------------------- | --------------------------------------------- |
-| `NODE_ENV`                        | `development`         | `production` disables Swagger UI and dev auth |
-| `PORT`                            | `3000`                | API only                                      |
-| `LOG_LEVEL` / `LOG_PRETTY`        | `info` / `false`      | JSON logs in deployed environments            |
-| `CORS_ORIGINS`                    | empty                 | comma separated, e.g. the web app origin      |
-| `OPENAPI_ENABLED`                 | on outside production | serves `/docs` and `/docs/openapi.json`       |
-| `DATABASE_URL`                    | required              | as `nechtr_app`                               |
-| `DATABASE_SYSTEM_URL`             | required              | as `nechtr_system`                            |
-| `DATABASE_MIGRATION_URL`          | migrate only          | schema owner                                  |
-| `DATABASE_POOL_MAX`               | `10`                  | per process; system pool gets half            |
-| `REDIS_URL`                       | required              |                                               |
-| `AUTH_MODE`                       | `firebase`            | `dev` refused in production                   |
-| `FIREBASE_PROJECT_ID`             | required for firebase | one Firebase project per environment          |
-| `FIREBASE_SERVICE_ACCOUNT_JSON`   | optional              | otherwise application default credentials     |
-| `JOB_DEFAULT_DEADLINE_SECONDS`    | `900`                 | hard deadline per job                         |
-| `JOB_STALLED_AFTER_SECONDS`       | `300`                 | running with no update → sweeper steps in     |
-| `JOB_DISPATCH_LOST_AFTER_SECONDS` | `120`                 | queued with no pending dispatch → redispatch  |
-| `OUTBOX_POLL_INTERVAL_MS`         | `1000`                |                                               |
-| `SWEEPER_INTERVAL_MS`             | `30000`               |                                               |
-| `WORKER_CONCURRENCY`              | `5`                   | per queue, per worker process                 |
+| Variable                              | Default                | Notes                                         |
+| ------------------------------------- | ---------------------- | --------------------------------------------- |
+| `NODE_ENV`                            | `development`          | `production` disables Swagger UI and dev auth |
+| `PORT`                                | `3000`                 | API only                                      |
+| `LOG_LEVEL` / `LOG_PRETTY`            | `info` / `false`       | JSON logs in deployed environments            |
+| `CORS_ORIGINS`                        | empty                  | comma separated, e.g. the web app origin      |
+| `OPENAPI_ENABLED`                     | on outside production  | serves `/docs` and `/docs/openapi.json`       |
+| `DATABASE_URL`                        | required               | as `nechtr_app`                               |
+| `DATABASE_SYSTEM_URL`                 | required               | as `nechtr_system`                            |
+| `DATABASE_MIGRATION_URL`              | migrate only           | schema owner                                  |
+| `DATABASE_POOL_MAX`                   | `10`                   | per process; system pool gets half            |
+| `REDIS_URL`                           | required               |                                               |
+| `AUTH_MODE`                           | `firebase`             | `dev` refused in production                   |
+| `FIREBASE_PROJECT_ID`                 | required for firebase  | one Firebase project per environment          |
+| `FIREBASE_SERVICE_ACCOUNT_JSON`       | optional               | otherwise application default credentials     |
+| `AWS_REGION`                          | `us-east-1`            | media bucket region                           |
+| `S3_BUCKET`                           | required in production | media bucket                                  |
+| `S3_ENDPOINT` / `S3_FORCE_PATH_STYLE` | unset / `false`        | only for MinIO or LocalStack in development   |
+| `MEDIA_UPLOAD_URL_TTL_SECONDS`        | `900`                  | presigned PUT lifetime                        |
+| `MEDIA_DOWNLOAD_URL_TTL_SECONDS`      | `3600`                 | presigned GET lifetime                        |
+| `MEDIA_MAX_UPLOAD_BYTES`              | `31457280` (30 MB)     | per photo                                     |
+| `JOB_DEFAULT_DEADLINE_SECONDS`        | `900`                  | hard deadline per job                         |
+| `JOB_STALLED_AFTER_SECONDS`           | `300`                  | running with no update → sweeper steps in     |
+| `JOB_DISPATCH_LOST_AFTER_SECONDS`     | `120`                  | queued with no pending dispatch → redispatch  |
+| `OUTBOX_POLL_INTERVAL_MS`             | `1000`                 |                                               |
+| `SWEEPER_INTERVAL_MS`                 | `30000`                |                                               |
+| `WORKER_CONCURRENCY`                  | `5`                    | per queue, per worker process                 |
+
+AWS credentials come from the default chain: the ECS task role in AWS (it needs `s3:PutObject`,
+`s3:GetObject` and `s3:DeleteObject` on the media bucket), or `AWS_PROFILE` / access keys locally.
+The bucket needs a CORS rule allowing `PUT` from the web app origin.
 
 Secrets (database passwords, Firebase credentials, provider keys) come from the secrets store,
 never from the image or the repository.

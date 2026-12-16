@@ -7,6 +7,7 @@ implements it.
 - [Architecture overview](architecture/overview.md): processes, modules, request flow
 - [Tenancy and row-level security](architecture/tenancy-and-rls.md)
 - [Job framework](architecture/jobs.md): outbox, queue, worker, sweeper
+- [Media](architecture/media.md): presigned uploads and downloads in S3
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Development](development.md): local setup, tests, adding a module or migration
 - [Operations](operations.md): environment variables, database roles, deploy order

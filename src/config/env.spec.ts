@@ -39,9 +39,20 @@ describe('loadEnv', () => {
   });
 
   it('disables OpenAPI by default in production', () => {
-    const env = loadEnv({ ...base, NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'nechtr-prod' });
+    const env = loadEnv({
+      ...base,
+      NODE_ENV: 'production',
+      FIREBASE_PROJECT_ID: 'nechtr-prod',
+      S3_BUCKET: 'nechtr-media-prod',
+    });
 
     expect(env.OPENAPI_ENABLED).toBe(false);
+  });
+
+  it('requires a media bucket in production', () => {
+    expect(() =>
+      loadEnv({ ...base, NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'nechtr-prod' }),
+    ).toThrow(/S3_BUCKET/);
   });
 
   it('reports missing required values', () => {
