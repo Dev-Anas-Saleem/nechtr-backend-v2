@@ -7,6 +7,7 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { ProjectsModule } from './modules/projects/projects.module.js';
 
 /**
  * The API process. Feature modules (projects, media, catalog, design, rendering, video, BOM,
@@ -21,6 +22,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
     AuditModule,
     JobsModule,
     AdminModule,
+    ProjectsModule,
   ],
 })
 export class AppModule {}
