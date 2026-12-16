@@ -57,6 +57,16 @@ export const envSchema = z
       .positive()
       .default(30 * 1024 * 1024),
 
+    /** Replicate (render provider). Without a token, render jobs fail with provider_not_configured. */
+    REPLICATE_API_TOKEN: z.string().min(1).optional(),
+    REPLICATE_API_URL: z.url().default('https://api.replicate.com/v1'),
+    /** An image-editing model, as owner/name. Its input schema is mapped in replicate-render.ts. */
+    REPLICATE_RENDER_MODEL: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/)
+      .default('black-forest-labs/flux-kontext-pro'),
+    REPLICATE_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),

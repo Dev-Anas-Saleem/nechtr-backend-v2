@@ -17,7 +17,10 @@ import {
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
+import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
+import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
 import { setupApp } from '../src/setup-app.js';
+import { FakeReplicateClient } from './fakes/fake-replicate.js';
 import { MemoryObjectStorage } from './fakes/memory-object-storage.js';
 
 export interface TestApp {
@@ -26,17 +29,22 @@ export interface TestApp {
   http: ReturnType<typeof request>;
   /** Stands in for S3 in every e2e test. */
   storage: MemoryObjectStorage;
+  /** Stands in for Replicate in every e2e test. */
+  replicate: FakeReplicateClient;
   close: () => Promise<void>;
 }
 
 /** The real API (and optionally the worker) in one process, against the test database. */
 export async function createTestApp(options: { worker?: boolean } = {}): Promise<TestApp> {
   const storage = new MemoryObjectStorage();
+  const replicate = new FakeReplicateClient();
   const moduleRef = await Test.createTestingModule({
-    imports: options.worker ? [AppModule, JobsWorkerModule] : [AppModule],
+    imports: options.worker ? [AppModule, JobsWorkerModule, RenderingWorkerModule] : [AppModule],
   })
     .overrideProvider(ObjectStorage)
     .useValue(storage)
+    .overrideProvider(ReplicateClient)
+    .useValue(replicate)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
@@ -48,6 +56,7 @@ export async function createTestApp(options: { worker?: boolean } = {}): Promise
     db: app.get(DatabaseService),
     http: request(app.getHttpServer()),
     storage,
+    replicate,
     close: () => app.close(),
   };
 }

@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -109,6 +109,20 @@ export class JobsService {
     }
 
     return job;
+  }
+
+  /** For feature modules showing the progress of their jobs, inside their transaction. */
+  async findMany(tx: Tx, ids: string[]): Promise<Map<string, JobRow>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+
+    const rows = await tx
+      .select()
+      .from(jobs)
+      .where(inArray(jobs.id, [...new Set(ids)]));
+
+    return new Map(rows.map((row) => [row.id, row]));
   }
 
   private async findByIdempotencyKey(

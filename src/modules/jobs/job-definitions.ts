@@ -18,6 +18,13 @@ export interface JobDefinition {
 export const JOB_DEFINITIONS = {
   /** Does nothing. Proves the pipeline end to end (tests, smoke checks after deploy). */
   'system.noop': { queue: 'system', maxAttempts: 3, attemptTimeoutSeconds: 30 },
+  /** Night render of a scene through Replicate. Usually 10 to 60 s; retries resume the prediction. */
+  'render.generate': {
+    queue: 'render',
+    maxAttempts: 3,
+    attemptTimeoutSeconds: 300,
+    deadlineSeconds: 900,
+  },
 } as const satisfies Record<string, JobDefinition>;
 
 export type JobType = keyof typeof JOB_DEFINITIONS;

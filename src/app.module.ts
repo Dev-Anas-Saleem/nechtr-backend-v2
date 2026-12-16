@@ -11,6 +11,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
+import { RenderingModule } from './modules/rendering/rendering.module.js';
 
 /**
  * The API process. Feature modules (projects, media, catalog, design, rendering, video, BOM,
@@ -29,6 +30,7 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
     MediaModule,
     CatalogModule,
     DesignModule,
+    RenderingModule,
   ],
 })
 export class AppModule {}
