@@ -5,6 +5,7 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { DesignModule } from './modules/design/design.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
@@ -27,6 +28,7 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
     ProjectsModule,
     MediaModule,
     CatalogModule,
+    DesignModule,
   ],
 })
 export class AppModule {}

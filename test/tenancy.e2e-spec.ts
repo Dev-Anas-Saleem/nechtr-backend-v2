@@ -5,6 +5,7 @@ import {
   auditEvents,
   companies,
   fixtureBrands,
+  fixturePlacements,
   fixtures,
   mediaAssets,
   projects,
@@ -180,6 +181,41 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /scenes_photo_fk/,
+    );
+  });
+
+  it("refuses a placement on another company's scene", async () => {
+    const projectB = newId();
+    const sceneB = newId();
+    const brandId = newId();
+    const fixtureId = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Brand ${brandId}` });
+      await tx
+        .insert(fixtures)
+        .values({ id: fixtureId, brandId, model: 'X', name: 'X', fixtureType: 'spot' });
+      await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+      await tx
+        .insert(scenes)
+        .values({ id: sceneB, companyId: companyB, projectId: projectB, name: 'Front' });
+    });
+
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(fixturePlacements).values({
+            id: newId(),
+            companyId: companyA,
+            projectId: projectB,
+            sceneId: sceneB,
+            fixtureId,
+            x: 0.5,
+            y: 0.5,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /fixture_placements_scene_fk/,
     );
   });
 
