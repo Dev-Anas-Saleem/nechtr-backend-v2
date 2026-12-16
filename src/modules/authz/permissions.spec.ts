@@ -1,0 +1,35 @@
+import { COMPANY_ROLES, PERMISSIONS, ROLE_PERMISSIONS, roleHasPermissions } from './permissions.js';
+
+describe('RBAC', () => {
+  it('gives the owner every permission', () => {
+    for (const permission of PERMISSIONS) {
+      expect(ROLE_PERMISSIONS.owner.has(permission)).toBe(true);
+    }
+  });
+
+  it('keeps roles strictly nested from viewer up to owner', () => {
+    const ordered = ['viewer', 'sales', 'designer', 'admin', 'owner'] as const;
+    for (let i = 1; i < ordered.length; i++) {
+      const lower = ROLE_PERMISSIONS[ordered[i - 1]!];
+      const higher = ROLE_PERMISSIONS[ordered[i]!];
+      for (const permission of lower) expect(higher.has(permission)).toBe(true);
+      expect(higher.size).toBeGreaterThan(lower.size);
+    }
+    expect(COMPANY_ROLES).toHaveLength(ordered.length);
+  });
+
+  it('lets only owners manage billing', () => {
+    expect(roleHasPermissions('owner', ['company.billing.manage'])).toBe(true);
+    expect(roleHasPermissions('admin', ['company.billing.manage'])).toBe(false);
+  });
+
+  it('lets viewers read but not edit', () => {
+    expect(roleHasPermissions('viewer', ['project.read'])).toBe(true);
+    expect(roleHasPermissions('viewer', ['project.read', 'project.edit'])).toBe(false);
+  });
+
+  it('lets sales request renders but not edit company settings', () => {
+    expect(roleHasPermissions('sales', ['render.request'])).toBe(true);
+    expect(roleHasPermissions('sales', ['company.settings.edit'])).toBe(false);
+  });
+});

@@ -1,0 +1,71 @@
+# Local development stack.
+#   docker compose up -d postgres redis      databases only (run the API with npm run start:dev)
+#   docker compose up --build                everything: migrations, API on :3000, worker
+name: nechtr
+
+x-app-env: &app-env
+  NODE_ENV: development
+  LOG_LEVEL: info
+  AUTH_MODE: dev
+  DATABASE_URL: postgres://nechtr_app:nechtr_app@postgres:5432/nechtr
+  DATABASE_SYSTEM_URL: postgres://nechtr_system:nechtr_system@postgres:5432/nechtr
+  REDIS_URL: redis://redis:6379
+  CORS_ORIGINS: http://localhost:8080
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: nechtr
+    ports: ['5432:5432']
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./scripts/db/roles.sql:/docker-entrypoint-initdb.d/01-roles.sql:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U postgres -d nechtr']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports: ['6379:6379']
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  migrate:
+    build: .
+    command: ['node', 'dist/database/migrate.js']
+    environment:
+      DATABASE_MIGRATION_URL: postgres://postgres:postgres@postgres:5432/nechtr
+    depends_on:
+      postgres: { condition: service_healthy }
+    profiles: [app]
+
+  api:
+    build: .
+    environment:
+      <<: *app-env
+      PORT: 3000
+    ports: ['3000:3000']
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    profiles: [app]
+
+  worker:
+    build: .
+    command: ['node', 'dist/worker.js']
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    profiles: [app]
+
+volumes:
+  pgdata:

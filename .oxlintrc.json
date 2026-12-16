@@ -1,0 +1,47 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": [
+    "typescript",
+    "import",
+    "unicorn",
+    "vitest"
+  ],
+  "env": {
+    "node": true
+  },
+  "rules": {
+    "typescript/no-explicit-any": "error",
+    "typescript/no-floating-promises": "error",
+    "typescript/no-misused-promises": "error",
+    "typescript/await-thenable": "error",
+    "no-console": "error",
+    "eqeqeq": "error",
+    "no-restricted-imports": [
+      "error",
+      {
+        "patterns": [
+          {
+            "group": [
+              "**/modules/*/worker/*",
+              "../*/worker/*"
+            ],
+            "message": "Worker internals are private to the jobs module. Use the module's public service instead."
+          }
+        ]
+      }
+    ]
+  },
+  "overrides": [
+    {
+      "files": [
+        "test/**",
+        "**/*.spec.ts",
+        "scripts/**"
+      ],
+      "rules": {
+        "no-console": "off",
+        "no-restricted-imports": "off"
+      }
+    }
+  ]
+}

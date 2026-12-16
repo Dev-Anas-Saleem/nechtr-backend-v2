@@ -1,0 +1,64 @@
+# Operations
+
+## Environment variables
+
+Validated at boot by `src/config/env.ts`; the process exits with a readable error if any are
+wrong.
+
+| Variable                          | Default               | Notes                                         |
+| --------------------------------- | --------------------- | --------------------------------------------- |
+| `NODE_ENV`                        | `development`         | `production` disables Swagger UI and dev auth |
+| `PORT`                            | `3000`                | API only                                      |
+| `LOG_LEVEL` / `LOG_PRETTY`        | `info` / `false`      | JSON logs in deployed environments            |
+| `CORS_ORIGINS`                    | empty                 | comma separated, e.g. the web app origin      |
+| `OPENAPI_ENABLED`                 | on outside production | serves `/docs` and `/docs/openapi.json`       |
+| `DATABASE_URL`                    | required              | as `nechtr_app`                               |
+| `DATABASE_SYSTEM_URL`             | required              | as `nechtr_system`                            |
+| `DATABASE_MIGRATION_URL`          | migrate only          | schema owner                                  |
+| `DATABASE_POOL_MAX`               | `10`                  | per process; system pool gets half            |
+| `REDIS_URL`                       | required              |                                               |
+| `AUTH_MODE`                       | `firebase`            | `dev` refused in production                   |
+| `FIREBASE_PROJECT_ID`             | required for firebase | one Firebase project per environment          |
+| `FIREBASE_SERVICE_ACCOUNT_JSON`   | optional              | otherwise application default credentials     |
+| `JOB_DEFAULT_DEADLINE_SECONDS`    | `900`                 | hard deadline per job                         |
+| `JOB_STALLED_AFTER_SECONDS`       | `300`                 | running with no update → sweeper steps in     |
+| `JOB_DISPATCH_LOST_AFTER_SECONDS` | `120`                 | queued with no pending dispatch → redispatch  |
+| `OUTBOX_POLL_INTERVAL_MS`         | `1000`                |                                               |
+| `SWEEPER_INTERVAL_MS`             | `30000`               |                                               |
+| `WORKER_CONCURRENCY`              | `5`                   | per queue, per worker process                 |
+
+Secrets (database passwords, Firebase credentials, provider keys) come from the secrets store,
+never from the image or the repository.
+
+## Database roles in a new environment
+
+Migrations create `nechtr_app` and `nechtr_system` without LOGIN if they are missing. Give them
+LOGIN and passwords from the secrets store once per environment, as the RDS master user:
+
+```sql
+ALTER ROLE nechtr_app LOGIN PASSWORD '<from secrets store>';
+ALTER ROLE nechtr_system LOGIN BYPASSRLS PASSWORD '<from secrets store>';
+```
+
+(`scripts/db/roles.sql` does the same with fixed passwords, for local and CI use only.)
+Use RDS Proxy or PgBouncer in transaction mode in front of the database; `set_config(..., true)`
+is transaction-scoped, so it is safe with transaction pooling.
+
+## Deploy order
+
+1. Run the image with `node dist/database/migrate.js` (one task, must succeed).
+2. Roll out API tasks (`node dist/main.js`); health checks: `/health/live` for liveness,
+   `/health/ready` for the load balancer.
+3. Roll out worker tasks (`node dist/worker.js`). On SIGTERM the worker stops taking jobs and
+   waits for running attempts (up to 25 s, then aborts them; the sweeper requeues anything cut off).
+   Give tasks a stop timeout of at least 30 s.
+
+Migrations must stay backward compatible with the previous release (expand, then contract), since
+old tasks keep running during a rolling deploy.
+
+## Monitoring hooks already in place
+
+- Every log line is JSON with `req.id`, and `userId` / `companyId` when known. The
+  `Authorization` header and cookies are redacted.
+- Job runner logs `Job succeeded`, `Job failed`, `Job attempt failed; retry scheduled`.
+- Sweeper logs `Sweeper recovered jobs` with counts whenever it fixes something; alert on it.
