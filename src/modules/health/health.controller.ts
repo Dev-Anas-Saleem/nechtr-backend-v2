@@ -1,6 +1,7 @@
 import { Controller, Get, HttpStatus, Res, VERSION_NEUTRAL } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
+
 import { RedisService } from '../../common/redis.js';
 import { DatabaseService } from '../../database/database.service.js';
 import { Public } from '../authz/decorators.js';
@@ -34,13 +35,16 @@ export class HealthController {
       check(() => this.redis.ping()),
     ]);
     const ok = database === 'up' && redis === 'up';
+
     res.status(ok ? HttpStatus.OK : HttpStatus.SERVICE_UNAVAILABLE);
+
     return { status: ok ? 'ok' : 'unavailable', checks: { database, redis } };
   }
 }
 
 async function check(probe: () => Promise<void>, timeoutMs = 2_000): Promise<CheckStatus> {
   let timer: NodeJS.Timeout | undefined;
+
   try {
     await Promise.race([
       probe(),
@@ -48,6 +52,7 @@ async function check(probe: () => Promise<void>, timeoutMs = 2_000): Promise<Che
         timer = setTimeout(() => reject(new Error('timeout')), timeoutMs);
       }),
     ]);
+
     return 'up';
   } catch {
     return 'down';

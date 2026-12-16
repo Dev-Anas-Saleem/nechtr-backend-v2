@@ -1,8 +1,9 @@
 import { eq, sql } from 'drizzle-orm';
 import { ClsService } from 'nestjs-cls';
+
 import { RequestContext } from '../src/common/request-context.js';
 import { jobs } from '../src/database/schema/index.js';
-import { JobsService, type JobRow, type EnqueueInput } from '../src/modules/jobs/jobs.service.js';
+import { JobsService, type EnqueueInput, type JobRow } from '../src/modules/jobs/jobs.service.js';
 import { JobSweeper } from '../src/modules/jobs/worker/job-sweeper.service.js';
 import {
   createCompany,
@@ -30,8 +31,10 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
     const cls = t.app.get(ClsService);
     const context = t.app.get(RequestContext);
     const jobsService = t.app.get(JobsService);
+
     return cls.run(() => {
       context.setTenant({ companyId, role: 'owner' });
+
       return t.db.tenant((tx) => jobsService.enqueue(tx, input));
     });
   }
@@ -42,6 +45,7 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
         const res = await t.http
           .get(`/v1/jobs/${id}`)
           .set({ ...owner.auth, 'X-Company-Id': companyId });
+
         return ['succeeded', 'failed', 'cancelled'].includes(res.body.status)
           ? res.body
           : undefined;
@@ -53,6 +57,7 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
   it('runs a job end to end', async () => {
     const job = await enqueue({ type: 'system.noop', payload: { echo: 'hi' } });
     const done = await finalJob(job.id);
+
     expect(done).toMatchObject({
       status: 'succeeded',
       attempts: 1,
@@ -63,18 +68,21 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
   it('retries a failing attempt with backoff', async () => {
     const job = await enqueue({ type: 'system.noop', payload: { failTimes: 1 } });
     const done = await finalJob(job.id);
+
     expect(done).toMatchObject({ status: 'succeeded', attempts: 2 });
   });
 
   it('does not retry a permanent failure', async () => {
     const job = await enqueue({ type: 'system.noop', payload: { failPermanently: true } });
     const done = await finalJob(job.id);
+
     expect(done).toMatchObject({ status: 'failed', attempts: 1, error: { code: 'noop_refused' } });
   });
 
   it('returns the same job for a repeated idempotency key', async () => {
     const first = await enqueue({ type: 'system.noop', idempotencyKey: 'tap-1' });
     const second = await enqueue({ type: 'system.noop', idempotencyKey: 'tap-1' });
+
     expect(second.id).toBe(first.id);
   });
 
@@ -86,11 +94,13 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
       .get(`/v1/jobs/${job.id}`)
       .set({ ...other.auth, 'X-Company-Id': otherCompany })
       .expect(404);
+
     expect(res.body.code).toBe('job_not_found');
   });
 
   it('fails jobs past their deadline (sweeper)', async () => {
     const job = await enqueue({ type: 'system.noop' });
+
     await finalJob(job.id);
     // A job stuck in running past its deadline:
     await t.db.system((tx) =>
@@ -100,14 +110,17 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
         .where(eq(jobs.id, job.id)),
     );
     const result = await t.app.get(JobSweeper).sweep();
+
     expect(result.deadlineExceeded).toBeGreaterThanOrEqual(1);
     const [row] = await t.db.system((tx) => tx.select().from(jobs).where(eq(jobs.id, job.id)));
+
     expect(row).toMatchObject({ status: 'failed', error: { code: 'deadline_exceeded' } });
   });
 
   it('re-dispatches a queued job whose queue message was lost (sweeper)', async () => {
     // A queued job with no pending dispatch, last touched long ago: as if Redis lost the message.
     const job = await enqueue({ type: 'system.noop' });
+
     await finalJob(job.id);
     await t.db.system((tx) =>
       tx
@@ -116,8 +129,10 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
         .where(eq(jobs.id, job.id)),
     );
     const result = await t.app.get(JobSweeper).sweep();
+
     expect(result.redispatched).toBeGreaterThanOrEqual(1);
     const done = await finalJob(job.id);
+
     expect(done).toMatchObject({ status: 'succeeded', attempts: 2 });
   });
 });

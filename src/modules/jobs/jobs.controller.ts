@@ -6,26 +6,46 @@ import {
   ApiPropertyOptional,
   ApiTags,
 } from '@nestjs/swagger';
-import { RequirePermissions } from '../authz/decorators.js';
+
 import { JOB_STATUSES } from '../../database/schema/index.js';
+import { RequirePermissions } from '../authz/decorators.js';
 import { JobsService, type JobRow } from './jobs.service.js';
 
 class JobErrorDto {
-  @ApiProperty({ example: 'provider_timeout' }) code: string;
-  @ApiProperty() message: string;
+  @ApiProperty({ example: 'provider_timeout' })
+  code: string;
+
+  @ApiProperty()
+  message: string;
 }
 
 export class JobDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty({ example: 'render.generate' }) type: string;
-  @ApiProperty({ enum: JOB_STATUSES }) status: string;
-  @ApiProperty() attempts: number;
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ example: 'render.generate' })
+  type: string;
+
+  @ApiProperty({ enum: JOB_STATUSES })
+  status: string;
+
+  @ApiProperty()
+  attempts: number;
+
   @ApiPropertyOptional({ type: 'object', additionalProperties: true, nullable: true })
   result: Record<string, unknown> | null;
-  @ApiPropertyOptional({ type: JobErrorDto, nullable: true }) error: JobErrorDto | null;
-  @ApiProperty() createdAt: Date;
-  @ApiPropertyOptional({ nullable: true }) startedAt: Date | null;
-  @ApiPropertyOptional({ nullable: true }) finishedAt: Date | null;
+
+  @ApiPropertyOptional({ type: JobErrorDto, nullable: true })
+  error: JobErrorDto | null;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiPropertyOptional({ nullable: true })
+  startedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  finishedAt: Date | null;
 }
 
 export function toJobDto(job: JobRow): JobDto {

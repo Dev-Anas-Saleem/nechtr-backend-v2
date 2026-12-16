@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+
 import { CoreModule } from './core.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';

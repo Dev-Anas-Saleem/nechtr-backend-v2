@@ -1,12 +1,13 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
 import { and, eq } from 'drizzle-orm';
+
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
-import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { jobs, outbox } from '../../database/schema/index.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
+import { DatabaseService, type Tx } from '../../database/database.service.js';
+import { jobs, outbox } from '../../database/schema/index.js';
 import {
   getJobDefinition,
   JOB_DISPATCH_TOPIC,
@@ -37,14 +38,19 @@ export class JobsService {
 
   async enqueue(tx: Tx, input: EnqueueInput): Promise<JobRow> {
     const definition = getJobDefinition(input.type);
+
     if (!definition) {
       throw new AppError(HttpStatus.INTERNAL_SERVER_ERROR, 'unknown_job_type', input.type);
     }
+
     const { companyId } = this.context.requireTenant();
 
     if (input.idempotencyKey) {
       const existing = await this.findByIdempotencyKey(tx, companyId, input.idempotencyKey);
-      if (existing) return existing;
+
+      if (existing) {
+        return existing;
+      }
     }
 
     const deadlineSeconds = definition.deadlineSeconds ?? this.env.JOB_DEFAULT_DEADLINE_SECONDS;
@@ -67,6 +73,7 @@ export class JobsService {
     if (!job) {
       // A parallel request with the same idempotency key won the insert.
       const existing = await this.findByIdempotencyKey(tx, companyId, input.idempotencyKey!);
+
       return existing!;
     }
 
@@ -76,12 +83,14 @@ export class JobsService {
       queue: definition.queue,
       attempts: 0,
     };
+
     await tx.insert(outbox).values({
       id: newId(),
       companyId,
       topic: JOB_DISPATCH_TOPIC,
       payload: { ...dispatch },
     });
+
     return job;
   }
 
@@ -94,7 +103,11 @@ export class JobsService {
         .from(jobs)
         .where(and(eq(jobs.id, id), eq(jobs.companyId, companyId))),
     );
-    if (!job) throw AppError.notFound('job');
+
+    if (!job) {
+      throw AppError.notFound('job');
+    }
+
     return job;
   }
 
@@ -107,6 +120,7 @@ export class JobsService {
       .select()
       .from(jobs)
       .where(and(eq(jobs.companyId, companyId), eq(jobs.idempotencyKey, key)));
+
     return job;
   }
 }

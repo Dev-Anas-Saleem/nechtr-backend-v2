@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, type OnModuleDestroy } from '@nestjs/common
 import { sql } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
+
 import { RequestContext } from '../common/request-context.js';
 import { APP_ENV } from '../config/config.module.js';
 import type { Env } from '../config/env.js';
@@ -27,13 +28,18 @@ export interface TenantScope {
 @Injectable()
 export class DatabaseService implements OnModuleDestroy {
   private readonly logger = new Logger(DatabaseService.name);
+
   private readonly appPool: pg.Pool;
+
   private readonly systemPool: pg.Pool;
+
   private readonly appDb: Db;
+
   private readonly systemDb: Db;
 
   constructor(
-    @Inject(APP_ENV) env: Env,
+    @Inject(APP_ENV)
+    env: Env,
     private readonly context: RequestContext,
   ) {
     this.appPool = this.createPool(env.DATABASE_URL, env.DATABASE_POOL_MAX, 'app');
@@ -60,6 +66,7 @@ export class DatabaseService implements OnModuleDestroy {
         sql`SELECT set_config('app.company_id', ${companyId ?? ''}, true),
                    set_config('app.user_id', ${userId ?? ''}, true)`,
       );
+
       return fn(tx);
     });
   }
@@ -85,7 +92,9 @@ export class DatabaseService implements OnModuleDestroy {
       connectionTimeoutMillis: 5_000,
       application_name: `nechtr-${name}`,
     });
+
     pool.on('error', (error) => this.logger.error({ err: error, pool: name }, 'Idle client error'));
+
     return pool;
   }
 }

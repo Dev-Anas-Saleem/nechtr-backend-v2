@@ -5,28 +5,29 @@ import {
   type OnApplicationBootstrap,
   type OnApplicationShutdown,
 } from '@nestjs/common';
-import { type Job as BullJob, Worker } from 'bullmq';
+import { Worker, type Job as BullJob } from 'bullmq';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { ClsService } from 'nestjs-cls';
+
+import { newId } from '../../../common/ids.js';
 import { RedisService } from '../../../common/redis.js';
 import { RequestContext, type RequestStore } from '../../../common/request-context.js';
-import { newId } from '../../../common/ids.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import {
   ACTIVE_JOB_STATUSES,
-  type JobError,
   jobs,
   outbox,
+  type JobError,
 } from '../../../database/schema/index.js';
 import {
   getJobDefinition,
   JOB_DISPATCH_TOPIC,
-  type JobDispatchPayload,
-  type QueueName,
   QUEUES,
   retryDelayMs,
+  type JobDispatchPayload,
+  type QueueName,
 } from '../job-definitions.js';
 import { PermanentJobError } from '../job-handler.js';
 import { JobHandlerRegistry } from './job-handler-registry.service.js';
@@ -48,7 +49,9 @@ class AttemptTimeoutError extends Error {
 @Injectable()
 export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(JobRunner.name);
+
   private readonly workers: Worker[] = [];
+
   private readonly shutdown = new AbortController();
 
   constructor(
@@ -61,13 +64,16 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
   ) {}
 
   onApplicationBootstrap(): void {
-    for (const queue of QUEUES) this.workers.push(this.createWorker(queue));
+    for (const queue of QUEUES) {
+      this.workers.push(this.createWorker(queue));
+    }
   }
 
   async onApplicationShutdown(): Promise<void> {
     // Stop taking work, let running attempts finish (BullMQ waits), then abort stragglers.
     const closing = Promise.all(this.workers.map((worker) => worker.close()));
     const timer = setTimeout(() => this.shutdown.abort(), 25_000);
+
     await closing;
     clearTimeout(timer);
   }
@@ -82,22 +88,28 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
         concurrency: this.env.WORKER_CONCURRENCY,
       },
     );
+
     worker.on('error', (error) => this.logger.error({ err: error, queue }, 'Queue worker error'));
+
     return worker;
   }
 
   /** Runs one attempt of a job. Public so tests and tools can drive a job without Redis. */
   async run(jobId: string): Promise<void> {
     const job = await this.claim(jobId);
+
     if (!job) {
       this.logger.debug({ jobId }, 'Job not claimable (already running, finished or cancelled)');
+
       return;
     }
 
     const definition = getJobDefinition(job.type);
     const handler = this.handlers.get(job.type);
+
     if (!definition || !handler) {
       await this.fail(job, { code: 'no_handler', message: `No handler for job type ${job.type}` });
+
       return;
     }
 
@@ -113,9 +125,11 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     });
 
     const logger = new Logger(`job:${job.type}`);
+
     try {
       const result = await this.cls.run(async () => {
         this.context.setTenant({ companyId: job.companyId, role: null });
+
         return Promise.race([
           handler.handle({
             job: {
@@ -133,6 +147,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
           timeout,
         ]);
       });
+
       await this.succeed(job, result ?? {});
     } catch (error) {
       await this.handleFailure(job, error);
@@ -155,6 +170,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
         .where(and(eq(jobs.id, jobId), eq(jobs.status, 'queued')))
         .returning(),
     );
+
     return job;
   }
 
@@ -204,10 +220,12 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
 
     if (permanent || job.attempts >= job.maxAttempts) {
       await this.fail(job, jobError);
+
       return;
     }
 
     const availableAt = new Date(Date.now() + retryDelayMs(job.attempts));
+
     await this.db.system(async (tx) => {
       const [requeued] = await tx
         .update(jobs)
@@ -219,13 +237,18 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
         })
         .where(and(eq(jobs.id, job.id), eq(jobs.status, 'running')))
         .returning({ id: jobs.id });
-      if (!requeued) return;
+
+      if (!requeued) {
+        return;
+      }
+
       const dispatch: JobDispatchPayload = {
         jobId: job.id,
         type: job.type,
         queue: job.queue as QueueName,
         attempts: job.attempts,
       };
+
       await tx.insert(outbox).values({
         id: newId(),
         companyId: job.companyId,

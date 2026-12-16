@@ -6,6 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { and, eq, inArray, lt, sql } from 'drizzle-orm';
+
 import { newId } from '../../../common/ids.js';
 import { APP_ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
@@ -32,8 +33,11 @@ export interface SweepResult {
 @Injectable()
 export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(JobSweeper.name);
+
   private sweepTimer?: NodeJS.Timeout;
+
   private partitionTimer?: NodeJS.Timeout;
+
   private running?: Promise<unknown>;
 
   constructor(
@@ -54,7 +58,10 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
   }
 
   private async tick(): Promise<void> {
-    if (this.running) return;
+    if (this.running) {
+      return;
+    }
+
     try {
       this.running = this.sweep();
       await this.running;
@@ -91,6 +98,7 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
 
       let stalledRequeued = 0;
       let stalledFailed = 0;
+
       for (const job of stalled) {
         if (job.attempts >= job.maxAttempts) {
           await tx
@@ -135,6 +143,7 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
           ),
         )
         .for('update', { skipLocked: true });
+
       for (const job of lost) {
         await tx.update(jobs).set({ updatedAt: new Date() }).where(eq(jobs.id, job.id));
         await this.dispatch(tx, job);
@@ -151,6 +160,7 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
     if (Object.values(result).some((count) => count > 0)) {
       this.logger.warn(result, 'Sweeper recovered jobs');
     }
+
     return result;
   }
 
@@ -164,6 +174,7 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
       queue: job.queue as QueueName,
       attempts: job.attempts,
     };
+
     await tx.insert(outbox).values({
       id: newId(),
       companyId: job.companyId,

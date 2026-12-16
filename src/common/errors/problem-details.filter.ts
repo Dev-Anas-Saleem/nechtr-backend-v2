@@ -7,6 +7,7 @@ import {
   Logger,
 } from '@nestjs/common';
 import type { Request, Response } from 'express';
+
 import { AppError } from './app-error.js';
 
 const CODE_BY_STATUS: Record<number, string> = {

@@ -5,6 +5,7 @@ import {
   ApiHeader,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+
 import type { Permission, PlatformRole } from './permissions.js';
 
 export const IS_PUBLIC = 'nechtr:isPublic';

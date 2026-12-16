@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
+
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
@@ -29,6 +30,7 @@ export class CompaniesService {
           .insert(companies)
           .values({ id: companyId, name, createdBy: actor.userId, updatedBy: actor.userId })
           .returning();
+
         await tx.insert(companyMemberships).values({
           id: newId(),
           companyId,
@@ -44,10 +46,12 @@ export class CompaniesService {
           targetId: companyId,
           after: { name },
         });
+
         return row!;
       },
       { companyId, userId: actor.userId },
     );
+
     return toDto(company);
   }
 
@@ -59,7 +63,11 @@ export class CompaniesService {
         .from(companies)
         .where(and(eq(companies.id, companyId), isNull(companies.deletedAt))),
     );
-    if (!row) throw AppError.notFound('company');
+
+    if (!row) {
+      throw AppError.notFound('company');
+    }
+
     return toDto(row);
   }
 
@@ -73,7 +81,11 @@ export class CompaniesService {
         .from(companies)
         .where(eq(companies.id, companyId))
         .for('update');
-      if (!before) throw AppError.notFound('company');
+
+      if (!before) {
+        throw AppError.notFound('company');
+      }
+
       if (before.version !== input.version) {
         throw new AppError(
           HttpStatus.CONFLICT,
@@ -105,13 +117,16 @@ export class CompaniesService {
         before: pickAudited(before),
         after: pickAudited(after!),
       });
+
       return after!;
     });
+
     return toDto(updated);
   }
 
   async listMembers(): Promise<MemberDto[]> {
     const { companyId } = this.context.requireTenant();
+
     return this.db.tenant((tx) =>
       tx
         .select({

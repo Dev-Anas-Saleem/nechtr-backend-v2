@@ -48,5 +48,28 @@ Never edit a migration that has been merged; add a new one.
 
 ## Code style
 
-Prettier (100 columns, single quotes) and oxlint with type-aware rules (`no-floating-promises`,
-`no-misused-promises`, no `any`, no `console`). ESM throughout: relative imports end in `.js`.
+Formatting is automatic and checked in CI, so style never needs a review comment.
+
+- **Prettier** (`.prettierrc`): 2-space indent, 100 columns, single quotes, semicolons,
+  trailing commas, LF line endings. Imports are sorted into three groups separated by a blank
+  line: Node built-ins, packages, then the project's own files.
+- **oxlint** (`.oxlintrc.json`) adds the layout rules Prettier does not cover, through the
+  `@stylistic` plugin:
+  - a blank line between class members (properties, constructor, methods);
+  - a blank line after variable declarations and before `return`;
+  - a blank line before and after `if`, `for`, `while`, `try` and `switch` blocks;
+  - braces on every `if` and loop body (`curly`).
+    It also enforces type-aware correctness rules (`no-floating-promises`, `no-misused-promises`,
+    no `any`, no `console`).
+- **Decorators** go on their own line, one per line, above the member they annotate.
+- `.editorconfig` gives editors the same indentation and line endings.
+
+Before pushing:
+
+```bash
+npm run format      # Prettier, whole repo
+npm run lint:fix    # oxlint autofixes (blank lines, braces, import order)
+```
+
+CI runs `npm run format:check` and `npm run lint` and fails on any difference.
+ESM throughout: relative imports end in `.js`.

@@ -58,6 +58,7 @@ export const envSchema = z
         message: 'AUTH_MODE=dev is not allowed in production',
       });
     }
+
     if (env.AUTH_MODE === 'firebase' && !env.FIREBASE_PROJECT_ID) {
       ctx.addIssue({
         code: 'custom',
@@ -75,8 +76,10 @@ export type Env = z.infer<typeof envSchema>;
 
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
   const result = envSchema.safeParse(source);
+
   if (!result.success) {
     throw new Error(`Invalid environment configuration:\n${z.prettifyError(result.error)}`);
   }
+
   return result.data;
 }

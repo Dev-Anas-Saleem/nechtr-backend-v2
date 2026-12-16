@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsInt, IsObject, IsOptional, IsString, Length, Min } from 'class-validator';
+
 import { COMPANY_ROLES } from '../authz/permissions.js';
 
 export class CreateCompanyDto {
@@ -40,19 +41,41 @@ export class UpdateCompanyDto {
 }
 
 export class CompanyDto {
-  @ApiProperty({ format: 'uuid' }) id: string;
-  @ApiProperty() name: string;
-  @ApiProperty({ type: 'object', additionalProperties: true }) settings: Record<string, unknown>;
-  @ApiProperty({ type: 'object', additionalProperties: true }) branding: Record<string, unknown>;
-  @ApiProperty() version: number;
-  @ApiProperty() createdAt: Date;
-  @ApiProperty() updatedAt: Date;
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty({ type: 'object', additionalProperties: true })
+  settings: Record<string, unknown>;
+
+  @ApiProperty({ type: 'object', additionalProperties: true })
+  branding: Record<string, unknown>;
+
+  @ApiProperty()
+  version: number;
+
+  @ApiProperty()
+  createdAt: Date;
+
+  @ApiProperty()
+  updatedAt: Date;
 }
 
 export class MemberDto {
-  @ApiProperty({ format: 'uuid' }) userId: string;
-  @ApiPropertyOptional({ nullable: true }) email: string | null;
-  @ApiPropertyOptional({ nullable: true }) displayName: string | null;
-  @ApiProperty({ enum: COMPANY_ROLES }) role: string;
-  @ApiProperty({ enum: ['active', 'invited', 'removed'] }) status: string;
+  @ApiProperty({ format: 'uuid' })
+  userId: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  email: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  displayName: string | null;
+
+  @ApiProperty({ enum: COMPANY_ROLES })
+  role: string;
+
+  @ApiProperty({ enum: ['active', 'invited', 'removed'] })
+  status: string;
 }

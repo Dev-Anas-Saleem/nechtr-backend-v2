@@ -1,7 +1,9 @@
+import type { IncomingMessage } from 'node:http';
+
 import { Module } from '@nestjs/common';
 import { ClsModule } from 'nestjs-cls';
 import { LoggerModule } from 'nestjs-pino';
-import type { IncomingMessage } from 'node:http';
+
 import { CommonModule } from './common/common.module.js';
 import { APP_ENV, ConfigModule } from './config/config.module.js';
 import type { Env } from './config/env.js';

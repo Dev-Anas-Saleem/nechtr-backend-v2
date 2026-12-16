@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm';
-import { companies, auditEvents } from '../src/database/schema/index.js';
+
+import { auditEvents, companies } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
 
 /** Drizzle wraps driver errors; the PostgreSQL message is on `cause`. */
@@ -8,8 +9,10 @@ async function expectDbError(promise: Promise<unknown>, pattern: RegExp): Promis
     () => undefined,
     (e: unknown) => e,
   );
+
   expect(error, 'expected the query to fail').toBeInstanceOf(Error);
   const cause = (error as Error & { cause?: Error }).cause;
+
   expect(cause?.message ?? (error as Error).message).toMatch(pattern);
 }
 
@@ -24,6 +27,7 @@ describe('tenant isolation (row-level security)', () => {
     t = await createTestApp();
     const a = newUser();
     const b = newUser();
+
     companyA = await createCompany(t, a, 'A Lighting');
     companyB = await createCompany(t, b, 'B Lighting');
     userA = await userId(t, a);
@@ -35,6 +39,7 @@ describe('tenant isolation (row-level security)', () => {
       companyId: companyA,
       userId: null,
     });
+
     expect(rows.map((r) => r.id)).toEqual([companyA]);
   });
 
@@ -43,6 +48,7 @@ describe('tenant isolation (row-level security)', () => {
       companyId: null,
       userId: null,
     });
+
     expect(rows).toEqual([]);
   });
 
@@ -51,6 +57,7 @@ describe('tenant isolation (row-level security)', () => {
       companyId: null,
       userId: userA,
     });
+
     expect(rows.map((r) => r.id)).toEqual([companyA]);
   });
 

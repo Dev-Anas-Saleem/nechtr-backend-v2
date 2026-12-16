@@ -1,11 +1,6 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": [
-    "typescript",
-    "import",
-    "unicorn",
-    "vitest"
-  ],
+  "plugins": ["typescript", "import", "unicorn", "vitest"],
   "env": {
     "node": true
   },
@@ -21,27 +16,64 @@
       {
         "patterns": [
           {
-            "group": [
-              "**/modules/*/worker/*",
-              "../*/worker/*"
-            ],
+            "group": ["**/modules/*/worker/*", "../*/worker/*"],
             "message": "Worker internals are private to the jobs module. Use the module's public service instead."
           }
         ]
       }
-    ]
+    ],
+    "@stylistic/lines-between-class-members": [
+      "error",
+      "always",
+      {
+        "exceptAfterSingleLine": false
+      }
+    ],
+    "@stylistic/padding-line-between-statements": [
+      "error",
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": "return"
+      },
+      {
+        "blankLine": "always",
+        "prev": ["const", "let"],
+        "next": "*"
+      },
+      {
+        "blankLine": "any",
+        "prev": ["const", "let"],
+        "next": ["const", "let"]
+      },
+      {
+        "blankLine": "always",
+        "prev": "*",
+        "next": ["if", "for", "while", "try", "switch"]
+      },
+      {
+        "blankLine": "any",
+        "prev": ["if", "for", "while", "try", "switch"],
+        "next": ["if", "for", "while", "try", "switch"]
+      },
+      {
+        "blankLine": "always",
+        "prev": ["if", "for", "while", "try", "switch", "block-like"],
+        "next": "*"
+      }
+    ],
+    "import/newline-after-import": "error",
+    "import/first": "error",
+    "curly": ["error", "all"]
   },
   "overrides": [
     {
-      "files": [
-        "test/**",
-        "**/*.spec.ts",
-        "scripts/**"
-      ],
+      "files": ["test/**", "**/*.spec.ts", "scripts/**"],
       "rules": {
         "no-console": "off",
         "no-restricted-imports": "off"
       }
     }
-  ]
+  ],
+  "jsPlugins": ["@stylistic/eslint-plugin"]
 }

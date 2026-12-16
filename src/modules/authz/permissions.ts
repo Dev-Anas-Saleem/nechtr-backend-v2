@@ -53,6 +53,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<CompanyRole, ReadonlySet<Permissi
 
 export function roleHasPermissions(role: CompanyRole, required: readonly Permission[]): boolean {
   const granted = ROLE_PERMISSIONS[role];
+
   return required.every((permission) => granted.has(permission));
 }
 

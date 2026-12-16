@@ -9,12 +9,18 @@ describe('RBAC', () => {
 
   it('keeps roles strictly nested from viewer up to owner', () => {
     const ordered = ['viewer', 'sales', 'designer', 'admin', 'owner'] as const;
+
     for (let i = 1; i < ordered.length; i++) {
       const lower = ROLE_PERMISSIONS[ordered[i - 1]!];
       const higher = ROLE_PERMISSIONS[ordered[i]!];
-      for (const permission of lower) expect(higher.has(permission)).toBe(true);
+
+      for (const permission of lower) {
+        expect(higher.has(permission)).toBe(true);
+      }
+
       expect(higher.size).toBeGreaterThan(lower.size);
     }
+
     expect(COMPANY_ROLES).toHaveLength(ordered.length);
   });
 

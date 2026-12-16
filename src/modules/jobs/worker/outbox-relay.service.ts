@@ -6,6 +6,7 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
+
 import { APP_ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
 import { DatabaseService } from '../../../database/database.service.js';
@@ -23,7 +24,9 @@ const BATCH_SIZE = 100;
 @Injectable()
 export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdown {
   private readonly logger = new Logger(OutboxRelay.name);
+
   private timer?: NodeJS.Timeout;
+
   private running?: Promise<number>;
 
   constructor(
@@ -42,8 +45,12 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
   }
 
   private async tick(): Promise<void> {
-    if (this.running) return;
+    if (this.running) {
+      return;
+    }
+
     this.running = this.relayBatch();
+
     try {
       await this.running;
     } catch (error) {
@@ -65,6 +72,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
         .for('update', { skipLocked: true });
 
       let published = 0;
+
       for (const row of rows) {
         try {
           await this.publish(row.id, row.topic, row.payload);
@@ -78,6 +86,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
             .where(eq(outbox.id, row.id));
         }
       }
+
       return published;
     });
   }
@@ -87,8 +96,12 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
     topic: string,
     payload: Record<string, unknown>,
   ): Promise<void> {
-    if (topic !== JOB_DISPATCH_TOPIC) throw new Error(`No publisher for outbox topic ${topic}`);
+    if (topic !== JOB_DISPATCH_TOPIC) {
+      throw new Error(`No publisher for outbox topic ${topic}`);
+    }
+
     const dispatch = payload as unknown as JobDispatchPayload;
+
     await this.queues.get(dispatch.queue).add(
       dispatch.type,
       { jobId: dispatch.jobId },

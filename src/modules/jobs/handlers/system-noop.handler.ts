@@ -1,9 +1,10 @@
 import { Injectable } from '@nestjs/common';
+
 import {
-  type JobContext,
-  type JobHandler,
   JobHandlerFor,
   PermanentJobError,
+  type JobContext,
+  type JobHandler,
 } from '../job-handler.js';
 
 interface NoopPayload {
@@ -19,12 +20,15 @@ interface NoopPayload {
 export class SystemNoopHandler implements JobHandler<NoopPayload> {
   handle(ctx: JobContext<NoopPayload>): Promise<Record<string, unknown>> {
     const { payload, attempt } = ctx.job;
+
     if (payload.failPermanently) {
       return Promise.reject(new PermanentJobError('noop_refused', 'Asked to fail permanently'));
     }
+
     if (payload.failTimes && attempt <= payload.failTimes) {
       return Promise.reject(new Error(`Planned failure on attempt ${attempt}`));
     }
+
     return Promise.resolve({ ok: true, attempt, echo: payload.echo ?? null });
   }
 }

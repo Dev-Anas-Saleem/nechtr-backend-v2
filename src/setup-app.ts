@@ -1,8 +1,9 @@
-import { type INestApplication, ValidationPipe, VersioningType, HttpStatus } from '@nestjs/common';
-import { DocumentBuilder, type OpenAPIObject, SwaggerModule } from '@nestjs/swagger';
+import { HttpStatus, ValidationPipe, VersioningType, type INestApplication } from '@nestjs/common';
+import { DocumentBuilder, SwaggerModule, type OpenAPIObject } from '@nestjs/swagger';
 import type { NextFunction, Request, Response } from 'express';
 import helmet from 'helmet';
 import { Logger } from 'nestjs-pino';
+
 import { AppError } from './common/errors/app-error.js';
 import { ProblemDetailsFilter } from './common/errors/problem-details.filter.js';
 import { newId } from './common/ids.js';
@@ -18,6 +19,7 @@ export function setupApp(app: INestApplication): void {
   // Request id first, so logs, the request context and error bodies all share it.
   app.use((req: Request & { id?: string }, res: Response, next: NextFunction) => {
     const incoming = req.headers['x-request-id'];
+
     req.id = typeof incoming === 'string' && REQUEST_ID.test(incoming) ? incoming : newId();
     res.setHeader('X-Request-Id', req.id);
     next();
@@ -65,5 +67,6 @@ export function buildOpenApi(app: INestApplication): OpenAPIObject {
     .setVersion('1')
     .addBearerAuth({ type: 'http', scheme: 'bearer', bearerFormat: 'Firebase ID token' })
     .build();
+
   return SwaggerModule.createDocument(app, config);
 }

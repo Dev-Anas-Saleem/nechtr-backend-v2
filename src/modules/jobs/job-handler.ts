@@ -1,5 +1,6 @@
-import { DiscoveryService } from '@nestjs/core';
 import type { Logger } from '@nestjs/common';
+import { DiscoveryService } from '@nestjs/core';
+
 import type { Tx } from '../../database/database.service.js';
 
 export interface JobContext<P = Record<string, unknown>> {

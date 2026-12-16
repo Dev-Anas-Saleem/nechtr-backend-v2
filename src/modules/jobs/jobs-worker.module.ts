@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
+
 import { SystemNoopHandler } from './handlers/system-noop.handler.js';
 import { JobHandlerRegistry } from './worker/job-handler-registry.service.js';
 import { JobRunner } from './worker/job-runner.service.js';

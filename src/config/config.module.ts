@@ -1,4 +1,5 @@
 import { Global, Module } from '@nestjs/common';
+
 import { loadEnv } from './env.js';
 
 /** Injection token for the validated environment. Inject with `@Inject(APP_ENV) env: Env`. */

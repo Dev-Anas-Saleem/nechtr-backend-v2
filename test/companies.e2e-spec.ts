@@ -9,6 +9,7 @@ import {
 
 describe('identity, companies, RBAC and audit', () => {
   let t: TestApp;
+
   beforeAll(async () => {
     t = await createTestApp();
   });
@@ -16,6 +17,7 @@ describe('identity, companies, RBAC and audit', () => {
 
   it('rejects requests without a token as problem details', async () => {
     const res = await t.http.get('/v1/me').expect(401);
+
     expect(res.headers['content-type']).toContain('application/problem+json');
     expect(res.body).toMatchObject({ code: 'missing_token', status: 401 });
     expect(res.body.requestId).toBeTruthy();
@@ -28,17 +30,21 @@ describe('identity, companies, RBAC and audit', () => {
   it('creates the user on first sign-in and lists their companies', async () => {
     const sara = newUser();
     const empty = await t.http.get('/v1/me').set(sara.auth).expect(200);
+
     expect(empty.body.memberships).toEqual([]);
 
     const companyId = await createCompany(t, sara, 'Glow Co');
     const me = await t.http.get('/v1/me').set(sara.auth).expect(200);
+
     expect(me.body.memberships).toEqual([{ companyId, companyName: 'Glow Co', role: 'owner' }]);
   });
 
   it('requires X-Company-Id for company routes', async () => {
     const sara = newUser();
+
     await createCompany(t, sara);
     const res = await t.http.get('/v1/companies/current').set(sara.auth).expect(400);
+
     expect(res.body.code).toBe('company_context_required');
   });
 
@@ -46,12 +52,14 @@ describe('identity, companies, RBAC and audit', () => {
     const sara = newUser();
     const mallory = newUser();
     const companyId = await createCompany(t, sara);
+
     await createCompany(t, mallory);
     const res = await t.http
       .get('/v1/companies/current')
       .set(mallory.auth)
       .set('X-Company-Id', companyId)
       .expect(403);
+
     expect(res.body.code).toBe('not_a_member');
   });
 
@@ -65,6 +73,7 @@ describe('identity, companies, RBAC and audit', () => {
       .set(headers)
       .send({ version: 1, name: 'Glow Lighting', settings: { units: 'ft' } })
       .expect(200);
+
     expect(updated.body).toMatchObject({
       name: 'Glow Lighting',
       version: 2,
@@ -76,10 +85,12 @@ describe('identity, companies, RBAC and audit', () => {
       .set(headers)
       .send({ version: 1, name: 'Other' })
       .expect(409);
+
     expect(stale.body.code).toBe('version_conflict');
     expect(stale.body.current.version).toBe(2);
 
     const history = await t.http.get('/v1/audit-events').set(headers).expect(200);
+
     expect(history.body.items.map((e: { action: string }) => e.action)).toEqual([
       'company.updated',
       'company.created',
@@ -95,6 +106,7 @@ describe('identity, companies, RBAC and audit', () => {
     const sara = newUser();
     const companyId = await createCompany(t, sara);
     const headers = { ...sara.auth, 'X-Company-Id': companyId };
+
     for (let version = 1; version <= 3; version++) {
       await t.http
         .patch('/v1/companies/current')
@@ -102,16 +114,20 @@ describe('identity, companies, RBAC and audit', () => {
         .send({ version, name: `Name ${version}` })
         .expect(200);
     }
+
     const first = await t.http.get('/v1/audit-events?limit=2').set(headers).expect(200);
+
     expect(first.body.items).toHaveLength(2);
     expect(first.body.nextCursor).toBeTruthy();
     const second = await t.http
       .get(`/v1/audit-events?limit=2&cursor=${first.body.nextCursor}`)
       .set(headers)
       .expect(200);
+
     expect(second.body.items).toHaveLength(2);
     expect(second.body.nextCursor).toBeNull();
     const ids = [...first.body.items, ...second.body.items].map((e: { id: string }) => e.id);
+
     expect(new Set(ids).size).toBe(4);
   });
 
@@ -122,6 +138,7 @@ describe('identity, companies, RBAC and audit', () => {
       .set(sara.auth)
       .send({ name: '', extra: true })
       .expect(422);
+
     expect(res.body.code).toBe('validation_failed');
     expect(res.body.errors.map((e: { field: string }) => e.field).sort()).toEqual([
       'extra',
@@ -133,6 +150,7 @@ describe('identity, companies, RBAC and audit', () => {
     const owner = newUser();
     const viewer = newUser();
     const companyId = await createCompany(t, owner);
+
     await addMember(t, companyId, viewer, 'viewer');
     const headers = { ...viewer.auth, 'X-Company-Id': companyId };
 
@@ -142,6 +160,7 @@ describe('identity, companies, RBAC and audit', () => {
       .set(headers)
       .send({ version: 1, name: 'x' })
       .expect(403);
+
     expect(denied.body.code).toBe('permission_denied');
     await t.http.get('/v1/audit-events').set(headers).expect(403);
     await t.http.get('/v1/companies/current/members').set(headers).expect(403);
@@ -150,18 +169,23 @@ describe('identity, companies, RBAC and audit', () => {
       .get('/v1/companies/current/members')
       .set({ ...owner.auth, 'X-Company-Id': companyId })
       .expect(200);
+
     expect(members.body.map((m: { role: string }) => m.role).sort()).toEqual(['owner', 'viewer']);
   });
 
   it('keeps admin routes for Nechtr staff', async () => {
     const contractor = newUser();
+
     await createCompany(t, contractor);
     const denied = await t.http.get('/v1/admin/companies').set(contractor.auth).expect(403);
+
     expect(denied.body.code).toBe('platform_role_required');
 
     const staff = newUser();
+
     await setPlatformRole(t, staff, 'support');
     const res = await t.http.get('/v1/admin/companies?limit=100').set(staff.auth).expect(200);
+
     expect(res.body.length).toBeGreaterThan(0);
   });
 });

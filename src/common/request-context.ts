@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { ClsService, type ClsStore } from 'nestjs-cls';
+
 import type { CompanyRole, PlatformRole } from '../modules/authz/permissions.js';
 import { AppError } from './errors/app-error.js';
 
@@ -51,13 +52,18 @@ export class RequestContext {
 
   requireActor(): Actor {
     const actor = this.actor;
-    if (!actor) throw AppError.unauthorized();
+
+    if (!actor) {
+      throw AppError.unauthorized();
+    }
+
     return actor;
   }
 
   /** The current company. The company always comes from a verified membership, never the body. */
   requireTenant(): TenantContext {
     const tenant = this.tenant;
+
     if (!tenant) {
       throw new AppError(
         HttpStatus.BAD_REQUEST,
@@ -65,6 +71,7 @@ export class RequestContext {
         'Send the X-Company-Id header to choose which company this request is for',
       );
     }
+
     return tenant;
   }
 }

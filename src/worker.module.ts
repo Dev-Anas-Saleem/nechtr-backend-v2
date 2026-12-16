@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+
 import { CoreModule } from './core.module.js';
 import { JobsWorkerModule } from './modules/jobs/jobs-worker.module.js';
 
