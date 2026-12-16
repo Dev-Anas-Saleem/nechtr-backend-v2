@@ -29,6 +29,7 @@ import {
   type JobDispatchPayload,
   type QueueName,
 } from '../job-definitions.js';
+import { queueJobFinishedFollowUps } from '../job-follow-ups.js';
 import { PermanentJobError } from '../job-handler.js';
 import { JobHandlerRegistry } from './job-handler-registry.service.js';
 import { QUEUE_PREFIX } from './queue-registry.service.js';
@@ -192,8 +193,8 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       error: JobError | null;
     },
   ): Promise<void> {
-    await this.db.system((tx) =>
-      tx
+    await this.db.system(async (tx) => {
+      const [finished] = await tx
         .update(jobs)
         .set({
           ...values,
@@ -201,9 +202,13 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
           updatedAt: new Date(),
           version: sql`${jobs.version} + 1`,
         })
-        .where(and(eq(jobs.id, job.id), inArray(jobs.status, [...ACTIVE_JOB_STATUSES]))),
-    );
-    // TODO(notifications): write a job.finished outbox event here for push + in-app (feature 9).
+        .where(and(eq(jobs.id, job.id), inArray(jobs.status, [...ACTIVE_JOB_STATUSES])))
+        .returning();
+
+      if (finished) {
+        await queueJobFinishedFollowUps(tx, finished);
+      }
+    });
   }
 
   private async handleFailure(job: JobRow, error: unknown): Promise<void> {

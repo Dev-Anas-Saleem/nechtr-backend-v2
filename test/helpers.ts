@@ -17,9 +17,12 @@ import {
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
+import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
+import { PushSender } from '../src/modules/notifications/push-sender.js';
 import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
 import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
 import { setupApp } from '../src/setup-app.js';
+import { FakePushSender } from './fakes/fake-push-sender.js';
 import { FakeReplicateClient } from './fakes/fake-replicate.js';
 import { MemoryObjectStorage } from './fakes/memory-object-storage.js';
 
@@ -31,6 +34,8 @@ export interface TestApp {
   storage: MemoryObjectStorage;
   /** Stands in for Replicate in every e2e test. */
   replicate: FakeReplicateClient;
+  /** Records pushes the worker sends. */
+  push: FakePushSender;
   close: () => Promise<void>;
 }
 
@@ -38,13 +43,18 @@ export interface TestApp {
 export async function createTestApp(options: { worker?: boolean } = {}): Promise<TestApp> {
   const storage = new MemoryObjectStorage();
   const replicate = new FakeReplicateClient();
+  const push = new FakePushSender();
   const moduleRef = await Test.createTestingModule({
-    imports: options.worker ? [AppModule, JobsWorkerModule, RenderingWorkerModule] : [AppModule],
+    imports: options.worker
+      ? [AppModule, JobsWorkerModule, RenderingWorkerModule, NotificationsWorkerModule]
+      : [AppModule],
   })
     .overrideProvider(ObjectStorage)
     .useValue(storage)
     .overrideProvider(ReplicateClient)
     .useValue(replicate)
+    .overrideProvider(PushSender)
+    .useValue(push)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
@@ -57,6 +67,7 @@ export async function createTestApp(options: { worker?: boolean } = {}): Promise
     http: request(app.getHttpServer()),
     storage,
     replicate,
+    push,
     close: () => app.close(),
   };
 }
