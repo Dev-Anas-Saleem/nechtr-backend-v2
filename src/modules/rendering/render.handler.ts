@@ -48,8 +48,8 @@ export class RenderHandler implements JobHandler<RenderPayload> {
   ) {}
 
   async handle(ctx: JobContext<RenderPayload>): Promise<Record<string, unknown>> {
-    const { job, signal, tenant, logger } = ctx;
-    const [render] = await tenant((tx) =>
+    const { job, signal, logger } = ctx;
+    const [render] = await ctx.tenant((tx) =>
       tx.select().from(renders).where(eq(renders.id, job.payload.renderId)),
     );
 
@@ -68,13 +68,13 @@ export class RenderHandler implements JobHandler<RenderPayload> {
     let predictionId = render.providerPredictionId;
 
     if (!predictionId) {
-      const source = await tenant((tx) =>
-        this.media.requireInTx(tx, render.projectId, render.sourceMediaId),
-      ).catch((error: unknown) => {
-        throw error instanceof AppError
-          ? new PermanentJobError('source_unavailable', 'The scene photo is no longer available')
-          : error;
-      });
+      const source = await ctx
+        .tenant((tx) => this.media.requireInTx(tx, render.projectId, render.sourceMediaId))
+        .catch((error: unknown) => {
+          throw error instanceof AppError
+            ? new PermanentJobError('source_unavailable', 'The scene photo is no longer available')
+            : error;
+        });
       const prediction = await this.replicate.createPrediction(
         render.model,
         buildModelInput(render.model, render.prompt, await this.media.downloadUrl(source)),
@@ -82,7 +82,7 @@ export class RenderHandler implements JobHandler<RenderPayload> {
       );
 
       predictionId = prediction.id;
-      await tenant((tx) =>
+      await ctx.tenant((tx) =>
         tx
           .update(renders)
           .set({ providerPredictionId: predictionId, updatedAt: new Date() })
@@ -115,7 +115,7 @@ export class RenderHandler implements JobHandler<RenderPayload> {
       file.contentType,
     );
 
-    await tenant(async (tx) => {
+    await ctx.tenant(async (tx) => {
       await this.media.insertGeneratedInTx(tx, {
         id: mediaId,
         projectId: render.projectId,
