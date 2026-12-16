@@ -9,12 +9,12 @@ import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { fixtureBrands, fixtures } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import type {
-  AdminFixtureQueryDto,
   BrandDto,
   CreateBrandDto,
   CreateFixtureDto,
   FixtureDto,
   FixturePageDto,
+  FixtureQueryDto,
   UpdateBrandDto,
   UpdateFixtureDto,
 } from './catalog.dto.js';
@@ -77,10 +77,10 @@ export class CatalogService {
   }
 
   /** Sorted by name. Inactive fixtures and brands are hidden unless an admin asks for them. */
-  async listFixtures(query: AdminFixtureQueryDto): Promise<FixturePageDto> {
+  async listFixtures(query: FixtureQueryDto, includeInactive = false): Promise<FixturePageDto> {
     const filters: SQL[] = [];
 
-    if (!query.includeInactive) {
+    if (!includeInactive) {
       filters.push(eq(fixtures.active, true), eq(fixtureBrands.active, true));
     }
 
