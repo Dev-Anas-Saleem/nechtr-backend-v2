@@ -1,5 +1,11 @@
 import { AppError } from '../errors/app-error.js';
-import { decodeCursor, encodeCursor, toPage } from './cursor.js';
+import {
+  decodeCursor,
+  decodeTextCursor,
+  encodeCursor,
+  encodeTextCursor,
+  toPage,
+} from './cursor.js';
 
 describe('cursor', () => {
   it('round-trips a timestamp and id', () => {
@@ -23,5 +29,12 @@ describe('cursor', () => {
 
     expect(page.items).toHaveLength(2);
     expect(decodeCursor(page.nextCursor!)).toEqual({ at, id: '2' });
+  });
+
+  it('round-trips a text key, including separators', () => {
+    const cursor = encodeTextCursor('Spot | 12V', 'id-1');
+
+    expect(decodeTextCursor(cursor)).toEqual({ value: 'Spot | 12V', id: 'id-1' });
+    expect(() => decodeTextCursor('bm9wZQ')).toThrow(AppError);
   });
 });

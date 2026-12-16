@@ -17,8 +17,8 @@ export interface AuditRecordInput {
   before?: Record<string, unknown> | null;
   after?: Record<string, unknown> | null;
   metadata?: Record<string, unknown>;
-  /** Defaults to the current tenant. */
-  companyId?: string;
+  /** Defaults to the current tenant. Null for platform events (catalog edits by Nechtr staff). */
+  companyId?: string | null;
 }
 
 export interface AuditQuery {
@@ -43,7 +43,8 @@ export class AuditService {
   ) {}
 
   async record(tx: Tx, input: AuditRecordInput): Promise<void> {
-    const companyId = input.companyId ?? this.context.requireTenant().companyId;
+    const companyId =
+      input.companyId === undefined ? this.context.requireTenant().companyId : input.companyId;
     const actor = this.context.actor;
     const hasSnapshots = input.before !== undefined || input.after !== undefined;
 

@@ -1,0 +1,116 @@
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
+import { businessColumns } from './columns.js';
+
+/**
+ * The curated fixture catalog. Global, not per company: Nechtr staff (platform role
+ * catalog_editor) maintain it and every contractor reads it. No RLS; the app role may only read.
+ */
+export const fixtureBrands = pgTable(
+  'fixture_brands',
+  {
+    id: uuid('id').primaryKey(),
+    name: text('name').notNull(),
+    website: text('website'),
+    active: boolean('active').notNull().default(true),
+    ...businessColumns(),
+  },
+  (t) => [unique('fixture_brands_name_key').on(t.name)],
+);
+
+/** What a fixture is for. Drives how it is drawn in the render prompt. */
+export const FIXTURE_TYPES = [
+  'path',
+  'spot',
+  'flood',
+  'well',
+  'wall_wash',
+  'downlight',
+  'step',
+  'hardscape',
+  'bollard',
+  'underwater',
+  'string',
+] as const;
+export type FixtureType = (typeof FIXTURE_TYPES)[number];
+
+/** The shape of the light it throws. */
+export const BEAM_TYPES = [
+  'narrow_spot',
+  'spot',
+  'narrow_flood',
+  'flood',
+  'wide_flood',
+  'wash',
+  'omni',
+  'downward',
+] as const;
+export type BeamType = (typeof BEAM_TYPES)[number];
+
+/** Optional hints the render prompt builder uses beyond the plain specs. */
+export interface RenderHints {
+  /** e.g. "warm white", "amber" */
+  lightColor?: string;
+  /** 0 to 1, relative brightness in the render */
+  intensity?: number;
+  /** Free text appended to the prompt for this fixture */
+  prompt?: string;
+}
+
+export const fixtures = pgTable(
+  'fixtures',
+  {
+    id: uuid('id').primaryKey(),
+    brandId: uuid('brand_id')
+      .notNull()
+      .references(() => fixtureBrands.id),
+    /** The manufacturer's model or part number, as it goes on a parts list. */
+    model: text('model').notNull(),
+    name: text('name').notNull(),
+    fixtureType: text('fixture_type').$type<FixtureType>().notNull(),
+    beamType: text('beam_type').$type<BeamType>(),
+    beamAngleDeg: integer('beam_angle_deg'),
+    lumens: integer('lumens'),
+    wattage: doublePrecision('wattage'),
+    colorTempK: integer('color_temp_k'),
+    voltage: text('voltage'),
+    finish: text('finish'),
+    ipRating: text('ip_rating'),
+    description: text('description'),
+    imageUrl: text('image_url'),
+    renderHints: jsonb('render_hints').$type<RenderHints>().notNull().default({}),
+    active: boolean('active').notNull().default(true),
+    ...businessColumns(),
+  },
+  (t) => [
+    unique('fixtures_brand_model_key').on(t.brandId, t.model),
+    index('fixtures_type_idx').on(t.fixtureType, t.name),
+    check(
+      'fixtures_type_check',
+      sql`${t.fixtureType} IN ('path', 'spot', 'flood', 'well', 'wall_wash', 'downlight', 'step', 'hardscape', 'bollard', 'underwater', 'string')`,
+    ),
+    check(
+      'fixtures_beam_type_check',
+      sql`${t.beamType} IS NULL OR ${t.beamType} IN ('narrow_spot', 'spot', 'narrow_flood', 'flood', 'wide_flood', 'wash', 'omni', 'downward')`,
+    ),
+    check(
+      'fixtures_specs_check',
+      sql`(${t.beamAngleDeg} IS NULL OR ${t.beamAngleDeg} BETWEEN 1 AND 360)
+        AND (${t.lumens} IS NULL OR ${t.lumens} >= 0)
+        AND (${t.wattage} IS NULL OR ${t.wattage} >= 0)
+        AND (${t.colorTempK} IS NULL OR ${t.colorTempK} BETWEEN 1000 AND 10000)`,
+    ),
+  ],
+);
