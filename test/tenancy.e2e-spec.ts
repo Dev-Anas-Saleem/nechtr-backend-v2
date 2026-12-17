@@ -4,6 +4,8 @@ import { newId } from '../src/common/ids.js';
 import {
   auditEvents,
   companies,
+  fixtureBrands,
+  fixtures,
   mediaAssets,
   projects,
   scenes,
@@ -179,6 +181,22 @@ describe('tenant isolation (row-level security)', () => {
       ),
       /scenes_photo_fk/,
     );
+  });
+
+  it('lets the app role read the global catalog but never change it', async () => {
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.insert(fixtureBrands).values({ id: newId(), name: `Forged ${newId()}` }),
+        { companyId: companyA, userId: null },
+      ),
+      /permission denied/,
+    );
+    await expect(
+      t.db.tenant((tx) => tx.select().from(fixtures).limit(1), {
+        companyId: companyA,
+        userId: null,
+      }),
+    ).resolves.toBeDefined();
   });
 
   it('keeps the audit log append-only for the app role', async () => {

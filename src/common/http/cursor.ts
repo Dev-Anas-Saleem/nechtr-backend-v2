@@ -41,3 +41,27 @@ export function toPage<T>(
 
   return { items, nextCursor: encodeCursor(at, id) };
 }
+
+/** Cursor for lists sorted by a text column (a name), then id. */
+export function encodeTextCursor(value: string, id: string): string {
+  return Buffer.from(JSON.stringify([value, id])).toString('base64url');
+}
+
+export function decodeTextCursor(cursor: string): { value: string; id: string } {
+  try {
+    const parsed: unknown = JSON.parse(Buffer.from(cursor, 'base64url').toString('utf8'));
+
+    if (
+      Array.isArray(parsed) &&
+      parsed.length === 2 &&
+      typeof parsed[0] === 'string' &&
+      typeof parsed[1] === 'string'
+    ) {
+      return { value: parsed[0], id: parsed[1] };
+    }
+  } catch {
+    // Fall through to the error below.
+  }
+
+  throw AppError.badRequest('invalid_cursor', 'The pagination cursor is not valid');
+}

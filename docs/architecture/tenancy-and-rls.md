@@ -43,6 +43,12 @@ can consult memberships without recursing into the memberships policy.
    and explicit `GRANT`s to `nechtr_app` and `nechtr_system`. Grant only what is needed.
 3. Add a case to `test/tenancy.e2e-spec.ts` proving another company's rows stay invisible.
 
+## Global tables
+
+The fixture catalog (`fixture_brands`, `fixtures`) is shared by every company and has no RLS.
+`nechtr_app` may only `SELECT` it; staff edits go through `/v1/admin` with the system role and are
+written to the audit log with `company_id` null.
+
 ## Keeping child rows in their company
 
 RLS filters what a company can read, but a foreign key check is not filtered. A child row that
