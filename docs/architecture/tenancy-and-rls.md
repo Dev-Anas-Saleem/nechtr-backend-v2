@@ -43,6 +43,13 @@ can consult memberships without recursing into the memberships policy.
    and explicit `GRANT`s to `nechtr_app` and `nechtr_system`. Grant only what is needed.
 3. Add a case to `test/tenancy.e2e-spec.ts` proving another company's rows stay invisible.
 
+## Keeping child rows in their company
+
+RLS filters what a company can read, but a foreign key check is not filtered. A child row that
+points at a parent (a scene at its project) therefore uses a composite foreign key on
+`(company_id, parent_id)` against a `UNIQUE (company_id, id)` on the parent. Even with a known id
+from another company, the insert fails.
+
 ## Audit log partitions
 
 `audit_events` is range-partitioned by month. The worker calls `ensure_audit_partitions(2)` at

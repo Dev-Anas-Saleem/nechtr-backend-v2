@@ -33,6 +33,16 @@ export class AppError extends HttpException {
     return new AppError(HttpStatus.CONFLICT, code, message, extensions);
   }
 
+  /** 409 for an update that carried a stale `version`. `current` is the record as it is now. */
+  static versionConflict(entity: string, current: unknown): AppError {
+    return new AppError(
+      HttpStatus.CONFLICT,
+      'version_conflict',
+      `The ${entity} was changed by someone else. Reload it and try again.`,
+      { current },
+    );
+  }
+
   static badRequest(code: string, message: string): AppError {
     return new AppError(HttpStatus.BAD_REQUEST, code, message);
   }

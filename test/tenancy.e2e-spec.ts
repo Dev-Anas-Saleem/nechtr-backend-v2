@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 
-import { auditEvents, companies } from '../src/database/schema/index.js';
+import { newId } from '../src/common/ids.js';
+import { auditEvents, companies, projects, scenes } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
 
 /** Drizzle wraps driver errors; the PostgreSQL message is on `cause`. */
@@ -87,6 +88,43 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /row-level security/,
+    );
+  });
+
+  it("hides another company's projects and scenes, and refuses cross-company scenes", async () => {
+    const projectB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx
+          .insert(scenes)
+          .values({ id: newId(), companyId: companyB, projectId: projectB, name: 'Front' });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        projects: await tx.select().from(projects),
+        scenes: await tx.select().from(scenes),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.projects.every((p) => p.companyId === companyA)).toBe(true);
+    expect(visible.scenes.every((s) => s.companyId === companyA)).toBe(true);
+
+    // Company A cannot attach a scene to company B's project, even knowing its id.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(scenes)
+            .values({ id: newId(), companyId: companyA, projectId: projectB, name: 'x' }),
+        { companyId: companyA, userId: null },
+      ),
+      /scenes_project_fk/,
     );
   });
 

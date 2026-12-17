@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { and, desc, eq, lt, or, type SQL } from 'drizzle-orm';
 
-import { AppError } from '../../common/errors/app-error.js';
+import { decodeCursor, toPage } from '../../common/http/cursor.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
@@ -81,12 +81,12 @@ export class AuditService {
     }
 
     if (query.cursor) {
-      const { occurredAt, id } = decodeCursor(query.cursor);
+      const { at, id } = decodeCursor(query.cursor);
 
       filters.push(
         or(
-          lt(auditEvents.occurredAt, occurredAt),
-          and(eq(auditEvents.occurredAt, occurredAt), lt(auditEvents.id, id)),
+          lt(auditEvents.occurredAt, at),
+          and(eq(auditEvents.occurredAt, at), lt(auditEvents.id, id)),
         )!,
       );
     }
@@ -100,25 +100,6 @@ export class AuditService {
         .limit(query.limit + 1),
     );
 
-    const items = rows.slice(0, query.limit);
-    const last = items.at(-1);
-    const nextCursor = rows.length > query.limit && last ? encodeCursor(last) : null;
-
-    return { items, nextCursor };
+    return toPage(rows, query.limit, (row) => ({ at: row.occurredAt, id: row.id }));
   }
-}
-
-function encodeCursor(row: Pick<AuditRow, 'occurredAt' | 'id'>): string {
-  return Buffer.from(`${row.occurredAt.toISOString()}|${row.id}`).toString('base64url');
-}
-
-function decodeCursor(cursor: string): { occurredAt: Date; id: string } {
-  const [iso, id] = Buffer.from(cursor, 'base64url').toString('utf8').split('|');
-  const occurredAt = new Date(iso ?? '');
-
-  if (!id || Number.isNaN(occurredAt.getTime())) {
-    throw AppError.badRequest('invalid_cursor', 'The pagination cursor is not valid');
-  }
-
-  return { occurredAt, id };
 }

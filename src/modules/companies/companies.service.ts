@@ -1,4 +1,4 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
@@ -87,14 +87,7 @@ export class CompaniesService {
       }
 
       if (before.version !== input.version) {
-        throw new AppError(
-          HttpStatus.CONFLICT,
-          'version_conflict',
-          'The company was changed by someone else',
-          {
-            current: toDto(before),
-          },
-        );
+        throw AppError.versionConflict('company', toDto(before));
       }
 
       const [after] = await tx

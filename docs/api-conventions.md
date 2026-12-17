@@ -17,6 +17,12 @@ One REST API serves the mobile app, the web app and the web admin controls.
 | Tracing     | Send or receive `X-Request-Id`; it appears in logs and error bodies.                                                                              |
 | Contract    | OpenAPI 3 generated from code at `/docs/openapi.json` (non-production) or `npm run openapi:export`. Mobile and web clients are generated from it. |
 
+## Offline creates
+
+Projects and scenes accept an optional client-made UUID v7 `id`. Sending the same create again
+(for example after a dropped connection) returns the record the first request made. An id that
+another company already used returns `409 id_conflict`; generate a new one.
+
 ## Error shape
 
 ```json
@@ -34,19 +40,27 @@ One REST API serves the mobile app, the web app and the web admin controls.
 Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token`,
 `invalid_token`, `company_context_required`, `invalid_company_id`, `not_a_member`,
 `permission_denied`, `platform_role_required`, `validation_failed` (with `errors[]`),
-`version_conflict` (with `current`), `invalid_cursor`, `company_not_found`, `job_not_found`,
-`internal_error`.
+`version_conflict` (with `current`), `id_conflict`, `invalid_cursor`, `company_not_found`,
+`project_not_found`, `scene_not_found`, `job_not_found`, `internal_error`.
 
 ## Endpoints so far
 
-| Method and path                         | Permission                          | Purpose                                    |
-| --------------------------------------- | ----------------------------------- | ------------------------------------------ |
-| `GET /health/live`, `GET /health/ready` | public                              | probes                                     |
-| `GET /v1/me`                            | signed in                           | user and memberships                       |
-| `POST /v1/companies`                    | signed in                           | create a company; caller becomes owner     |
-| `GET /v1/companies/current`             | `company.read`                      | current company                            |
-| `PATCH /v1/companies/current`           | `company.settings.edit`             | update name, settings, branding            |
-| `GET /v1/companies/current/members`     | `company.members.read`              | members                                    |
-| `GET /v1/audit-events`                  | `audit.read`                        | audit history, filter by target or project |
-| `GET /v1/jobs/{id}`                     | `job.read`                          | job status and result                      |
-| `GET /v1/admin/companies`               | platform `super_admin` or `support` | admin list of companies                    |
+| Method and path                                         | Permission                          | Purpose                                    |
+| ------------------------------------------------------- | ----------------------------------- | ------------------------------------------ |
+| `GET /health/live`, `GET /health/ready`                 | public                              | probes                                     |
+| `GET /v1/me`                                            | signed in                           | user and memberships                       |
+| `POST /v1/companies`                                    | signed in                           | create a company; caller becomes owner     |
+| `GET /v1/companies/current`                             | `company.read`                      | current company                            |
+| `PATCH /v1/companies/current`                           | `company.settings.edit`             | update name, settings, branding            |
+| `GET /v1/companies/current/members`                     | `company.members.read`              | members                                    |
+| `GET /v1/audit-events`                                  | `audit.read`                        | audit history, filter by target or project |
+| `POST /v1/projects`                                     | `project.edit`                      | create a project (client-made id allowed)  |
+| `GET /v1/projects`                                      | `project.read`                      | list; filter by `status`, search with `q`  |
+| `GET /v1/projects/{id}`                                 | `project.read`                      | one project                                |
+| `PATCH /v1/projects/{id}`                               | `project.edit`                      | update with `version`                      |
+| `DELETE /v1/projects/{id}`                              | `project.delete`                    | soft delete                                |
+| `POST /v1/projects/{id}/scenes`                         | `project.edit`                      | add a scene                                |
+| `GET /v1/projects/{id}/scenes`                          | `project.read`                      | scenes in display order                    |
+| `GET, PATCH, DELETE /v1/projects/{id}/scenes/{sceneId}` | `project.read` / `project.edit`     | one scene                                  |
+| `GET /v1/jobs/{id}`                                     | `job.read`                          | job status and result                      |
+| `GET /v1/admin/companies`                               | platform `super_admin` or `support` | admin list of companies                    |
