@@ -57,6 +57,20 @@
       "when": 1797437537946,
       "tag": "0007_fixture_catalog_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797437742435,
+      "tag": "0008_fixture_placements",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797437743100,
+      "tag": "0009_fixture_placements_rls",
+      "breakpoints": true
     }
   ]
 }

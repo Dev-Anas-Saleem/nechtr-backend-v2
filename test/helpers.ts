@@ -8,7 +8,12 @@ import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
 import { newId } from '../src/common/ids.js';
 import { DatabaseService } from '../src/database/database.service.js';
-import { companyMemberships, users } from '../src/database/schema/index.js';
+import {
+  companyMemberships,
+  fixtureBrands,
+  fixtures,
+  users,
+} from '../src/database/schema/index.js';
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
@@ -116,4 +121,64 @@ export async function waitFor<T>(
   }
 
   throw new Error(`Condition not met within ${timeoutMs} ms`);
+}
+
+/** Adds a brand and an active fixture straight to the catalog (as staff would). */
+export async function createCatalogFixture(
+  t: TestApp,
+  values: Partial<typeof fixtures.$inferInsert> = {},
+): Promise<string> {
+  const brandId = newId();
+  const fixtureId = newId();
+
+  await t.db.system(async (tx) => {
+    await tx.insert(fixtureBrands).values({ id: brandId, name: `Test brand ${brandId}` });
+    await tx.insert(fixtures).values({
+      id: fixtureId,
+      brandId,
+      model: `M-${fixtureId.slice(-6)}`,
+      name: 'Brass bullet spot',
+      fixtureType: 'spot',
+      beamType: 'narrow_flood',
+      beamAngleDeg: 35,
+      colorTempK: 2700,
+      ...values,
+    });
+  });
+
+  return fixtureId;
+}
+
+/** A project with one scene whose photo is uploaded and chosen. */
+export async function createSceneWithPhoto(
+  t: TestApp,
+  headers: Record<string, string>,
+): Promise<{ projectId: string; sceneId: string; photoId: string }> {
+  const project = await t.http.post('/v1/projects').set(headers).send({ name: 'Job' }).expect(201);
+  const projectId = (project.body as { id: string }).id;
+  const scene = await t.http
+    .post(`/v1/projects/${projectId}/scenes`)
+    .set(headers)
+    .send({ name: 'Front yard' })
+    .expect(201);
+  const sceneId = (scene.body as { id: string }).id;
+  const upload = await t.http
+    .post(`/v1/projects/${projectId}/media/uploads`)
+    .set(headers)
+    .send({ contentType: 'image/jpeg', byteSize: 1000, width: 4000, height: 3000 })
+    .expect(201);
+  const { media, upload: put } = upload.body as { media: { id: string }; upload: { url: string } };
+
+  t.storage.simulateUpload(new URL(put.url).pathname.slice(1), 1000, 'image/jpeg');
+  await t.http
+    .post(`/v1/projects/${projectId}/media/${media.id}/complete`)
+    .set(headers)
+    .expect(200);
+  await t.http
+    .put(`/v1/projects/${projectId}/scenes/${sceneId}/photo`)
+    .set(headers)
+    .send({ mediaId: media.id, version: 1 })
+    .expect(200);
+
+  return { projectId, sceneId, photoId: media.id };
 }
