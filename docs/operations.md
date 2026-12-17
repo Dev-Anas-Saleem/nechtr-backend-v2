@@ -22,7 +22,7 @@ wrong.
 | `FIREBASE_SERVICE_ACCOUNT_JSON`       | optional                             | otherwise application default credentials                                       |
 | `AWS_REGION`                          | `us-east-1`                          | media bucket region                                                             |
 | `S3_BUCKET`                           | required in production               | media bucket                                                                    |
-| `S3_ENDPOINT` / `S3_FORCE_PATH_STYLE` | unset / `false`                      | only for MinIO or LocalStack in development                                     |
+| `S3_ENDPOINT` / `S3_FORCE_PATH_STYLE` | unset / `false`                      | only for a local S3 stand-in (S3Mock) in development                            |
 | `MEDIA_UPLOAD_URL_TTL_SECONDS`        | `900`                                | presigned PUT lifetime                                                          |
 | `MEDIA_DOWNLOAD_URL_TTL_SECONDS`      | `3600`                               | presigned GET lifetime                                                          |
 | `MEDIA_MAX_UPLOAD_BYTES`              | `31457280` (30 MB)                   | per photo                                                                       |

@@ -46,7 +46,7 @@ export const envSchema = z
     /** Media bucket. Credentials come from the default AWS chain (the ECS task role in AWS). */
     AWS_REGION: z.string().min(1).default('us-east-1'),
     S3_BUCKET: z.string().min(1).optional(),
-    /** Only for S3-compatible stores in development (MinIO, LocalStack). */
+    /** Only for S3-compatible stores in development (S3Mock, MinIO, LocalStack). */
     S3_ENDPOINT: z.url().optional(),
     S3_FORCE_PATH_STYLE: bool.default(false),
     MEDIA_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(900),

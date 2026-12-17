@@ -13,8 +13,8 @@ You need Docker and Node 22.
 
 ```bash
 npm install
-cp .env.example .env               # local defaults: dev sign-in, MinIO, fake renders, logged pushes
-docker compose up -d postgres redis minio minio-setup
+cp .env.example .env               # local defaults: dev sign-in, local S3, fake renders, logged pushes
+docker compose up -d postgres redis s3
 npm run db:migrate
 npm run db:seed                    # adds the "Nechtr Demo" brand with 6 sample fixtures
 ```
@@ -45,8 +45,8 @@ read the "render ready" notification and the project's audit history. It ends wi
 
 - **Swagger UI**: http://localhost:3000/docs. Click **Authorize** and enter `dev:anas:anas@example.com`
   as the token, then add the `X-Company-Id` header on company routes.
-- **Stored files**: MinIO console at http://localhost:9001 (user `nechtr`, password
-  `nechtr-dev-secret`), bucket `nechtr-media-dev`.
+- **Stored files**: http://localhost:9090/nechtr-media-dev lists the bucket (S3Mock has no
+  console). Open a file with http://localhost:9090/nechtr-media-dev/<key>.
 - **Pushes**: the worker log shows `Push (not sent: PUSH_PROVIDER=log)` with the title and data.
 
 ## 2. The flow by hand, with curl
@@ -94,7 +94,7 @@ curl -s "$API/v1/audit-events?projectId=$PROJECT" "${H[@]}" | jq '[.items[].acti
 ## 3. Real night renders (Replicate)
 
 Replicate downloads the scene photo from a URL, so the photo must be somewhere the internet can
-reach. MinIO on `localhost` is not, so use a real S3 bucket for this level.
+reach. The local S3Mock is not, so use a real S3 bucket for this level.
 
 1. **Replicate key**: create one at replicate.com (Account, API tokens). Billing must be set up.
 2. **S3 bucket**: create a private bucket (for example `nechtr-media-dev`) and an IAM user or
