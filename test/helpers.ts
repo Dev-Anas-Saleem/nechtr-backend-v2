@@ -11,20 +11,28 @@ import { DatabaseService } from '../src/database/database.service.js';
 import { companyMemberships, users } from '../src/database/schema/index.js';
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
+import { ObjectStorage } from '../src/modules/media/object-storage.js';
 import { setupApp } from '../src/setup-app.js';
+import { MemoryObjectStorage } from './fakes/memory-object-storage.js';
 
 export interface TestApp {
   app: INestApplication;
   db: DatabaseService;
   http: ReturnType<typeof request>;
+  /** Stands in for S3 in every e2e test. */
+  storage: MemoryObjectStorage;
   close: () => Promise<void>;
 }
 
 /** The real API (and optionally the worker) in one process, against the test database. */
 export async function createTestApp(options: { worker?: boolean } = {}): Promise<TestApp> {
+  const storage = new MemoryObjectStorage();
   const moduleRef = await Test.createTestingModule({
     imports: options.worker ? [AppModule, JobsWorkerModule] : [AppModule],
-  }).compile();
+  })
+    .overrideProvider(ObjectStorage)
+    .useValue(storage)
+    .compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
   setupApp(app);
@@ -34,6 +42,7 @@ export async function createTestApp(options: { worker?: boolean } = {}): Promise
     app,
     db: app.get(DatabaseService),
     http: request(app.getHttpServer()),
+    storage,
     close: () => app.close(),
   };
 }

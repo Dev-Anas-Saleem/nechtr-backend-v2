@@ -53,6 +53,13 @@ export class SceneDto {
   @ApiPropertyOptional({ nullable: true })
   notes: string | null;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'Site photo. Set with PUT /v1/projects/{id}/scenes/{sceneId}/photo',
+  })
+  photoMediaId: string | null;
+
   @ApiProperty()
   version: number;
 

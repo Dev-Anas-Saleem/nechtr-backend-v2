@@ -1,7 +1,13 @@
 import { sql } from 'drizzle-orm';
 
 import { newId } from '../src/common/ids.js';
-import { auditEvents, companies, projects, scenes } from '../src/database/schema/index.js';
+import {
+  auditEvents,
+  companies,
+  mediaAssets,
+  projects,
+  scenes,
+} from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
 
 /** Drizzle wraps driver errors; the PostgreSQL message is on `cause`. */
@@ -125,6 +131,53 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /scenes_project_fk/,
+    );
+  });
+
+  it("hides another company's media and refuses it as a scene photo", async () => {
+    const projectB = newId();
+    const mediaB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(mediaAssets).values({
+          id: mediaB,
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'site_photo',
+          status: 'ready',
+          storageKey: `companies/${companyB}/projects/${projectB}/media/${mediaB}.jpg`,
+          contentType: 'image/jpeg',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant((tx) => tx.select().from(mediaAssets), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(visible.every((m) => m.companyId === companyA)).toBe(true);
+
+    const projectA = newId();
+
+    await expectDbError(
+      t.db.tenant(
+        async (tx) => {
+          await tx.insert(projects).values({ id: projectA, companyId: companyA, name: 'A job' });
+          await tx.insert(scenes).values({
+            id: newId(),
+            companyId: companyA,
+            projectId: projectA,
+            name: 'Front',
+            photoMediaId: mediaB,
+          });
+        },
+        { companyId: companyA, userId: null },
+      ),
+      /scenes_photo_fk/,
     );
   });
 

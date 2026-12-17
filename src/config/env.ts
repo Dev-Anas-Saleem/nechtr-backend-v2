@@ -43,6 +43,20 @@ export const envSchema = z
     /** Optional service account JSON. Without it, Google application default credentials are used. */
     FIREBASE_SERVICE_ACCOUNT_JSON: z.string().min(1).optional(),
 
+    /** Media bucket. Credentials come from the default AWS chain (the ECS task role in AWS). */
+    AWS_REGION: z.string().min(1).default('us-east-1'),
+    S3_BUCKET: z.string().min(1).optional(),
+    /** Only for S3-compatible stores in development (MinIO, LocalStack). */
+    S3_ENDPOINT: z.url().optional(),
+    S3_FORCE_PATH_STYLE: bool.default(false),
+    MEDIA_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(900),
+    MEDIA_DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),
+    MEDIA_MAX_UPLOAD_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30 * 1024 * 1024),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
@@ -56,6 +70,14 @@ export const envSchema = z
         code: 'custom',
         path: ['AUTH_MODE'],
         message: 'AUTH_MODE=dev is not allowed in production',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && !env.S3_BUCKET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['S3_BUCKET'],
+        message: 'S3_BUCKET is required in production',
       });
     }
 

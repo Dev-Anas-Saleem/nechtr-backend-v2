@@ -152,6 +152,47 @@ export class ScenesService {
   }
 
   /**
+   * For the media module: sets or clears the scene's site photo. The caller has checked that the
+   * photo is a ready site photo of this project.
+   */
+  async setPhotoInTx(
+    tx: Tx,
+    projectId: string,
+    sceneId: string,
+    photoMediaId: string | null,
+    version: number,
+  ): Promise<SceneRow> {
+    const actor = this.context.requireActor();
+    const before = await this.requireInTx(tx, projectId, sceneId, true);
+
+    if (before.version !== version) {
+      throw AppError.versionConflict('scene', toSceneDto(before));
+    }
+
+    const [after] = await tx
+      .update(scenes)
+      .set({
+        photoMediaId,
+        updatedAt: new Date(),
+        updatedBy: actor.userId,
+        version: sql`${scenes.version} + 1`,
+      })
+      .where(eq(scenes.id, sceneId))
+      .returning();
+
+    await this.audit.record(tx, {
+      action: 'scene.photo_changed',
+      targetType: 'scene',
+      targetId: sceneId,
+      projectId,
+      before: { photoMediaId: before.photoMediaId },
+      after: { photoMediaId },
+    });
+
+    return after!;
+  }
+
+  /**
    * For other modules: a live scene of a live project in the current company, inside their
    * transaction. Throws 404 `project_not_found` or `scene_not_found`.
    */
@@ -210,6 +251,7 @@ export function toSceneDto(row: SceneRow): SceneDto {
     name: row.name,
     position: row.position,
     notes: row.notes,
+    photoMediaId: row.photoMediaId,
     version: row.version,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,

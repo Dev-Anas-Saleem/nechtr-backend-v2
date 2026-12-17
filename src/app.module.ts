@@ -7,6 +7,7 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { MediaModule } from './modules/media/media.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 
 /**
@@ -23,6 +24,7 @@ import { ProjectsModule } from './modules/projects/projects.module.js';
     JobsModule,
     AdminModule,
     ProjectsModule,
+    MediaModule,
   ],
 })
 export class AppModule {}

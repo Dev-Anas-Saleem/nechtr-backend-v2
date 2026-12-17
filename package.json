@@ -31,6 +31,8 @@
     "lint:fix": "oxlint --type-aware --fix src/ test/"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1191.0",
+    "@aws-sdk/s3-request-presigner": "^3.1191.0",
     "@nestjs/common": "^12.7.1",
     "@nestjs/core": "^12.7.1",
     "@nestjs/platform-express": "^12.7.1",
