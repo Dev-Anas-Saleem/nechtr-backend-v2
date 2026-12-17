@@ -49,7 +49,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 `version_conflict` (with `current`), `id_conflict`, `invalid_cursor`, `company_not_found`,
 `project_not_found`, `scene_not_found`, `media_not_found`, `file_too_large`, `upload_missing`,
 `upload_rejected`, `upload_closed`, `media_not_usable`, `storage_not_configured`,
-`fixture_not_found`, `brand_not_found`, `placement_not_found`, `scene_has_no_photo`, `fixture_unavailable`, `fixture_exists`, `brand_exists`, `job_not_found`,
+`fixture_not_found`, `brand_not_found`, `placement_not_found`, `scene_has_no_photo`, `scene_has_no_fixtures`, `render_not_found`,
+`invalid_idempotency_key`, `fixture_unavailable`, `fixture_exists`, `brand_exists`, `job_not_found`,
 `internal_error`.
 
 ## Endpoints so far
@@ -77,6 +78,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `PUT /v1/projects/{id}/scenes/{sceneId}/photo`            | `project.edit`                             | choose or clear a scene's photo                     |
 | `GET, POST /v1/projects/{id}/scenes/{sceneId}/placements` | `project.read` / `project.edit`            | fixtures placed on the photo                        |
 | `PATCH, DELETE …/placements/{placementId}`                | `project.edit`                             | move, aim, swap or remove                           |
+| `POST /v1/projects/{id}/scenes/{sceneId}/renders`         | `render.request`                           | request a night render (202 + job)                  |
+| `GET /v1/projects/{id}/renders[/{renderId}]`              | `project.read`                             | renders with status and image URL                   |
 | `GET /v1/catalog/brands`                                  | signed in                                  | fixture brands                                      |
 | `GET /v1/catalog/fixtures[/{id}]`                         | signed in                                  | search by `q`, `brandId`, `fixtureType`, `beamType` |
 | `GET, POST /v1/admin/catalog/brands`, `PATCH …/{id}`      | platform `super_admin` or `catalog_editor` | edit brands                                         |

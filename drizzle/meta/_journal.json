@@ -71,6 +71,20 @@
       "when": 1797437743100,
       "tag": "0009_fixture_placements_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797437958460,
+      "tag": "0010_renders",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797437959270,
+      "tag": "0011_renders_rls",
+      "breakpoints": true
     }
   ]
 }

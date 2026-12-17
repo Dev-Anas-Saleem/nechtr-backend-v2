@@ -10,6 +10,7 @@ export const TEST_ENV_DEFAULTS: Record<string, string> = {
   OUTBOX_POLL_INTERVAL_MS: '100',
   SWEEPER_INTERVAL_MS: '3600000',
   WORKER_CONCURRENCY: '2',
+  REPLICATE_POLL_INTERVAL_MS: '20',
 };
 
 export function applyTestEnv(): void {

@@ -179,6 +179,50 @@ export class MediaService {
   }
 
   /**
+   * For the worker: stores a generated file (a render) in object storage. Call `insertGeneratedInTx`
+   * afterwards to record it; an object without a row is harmless and cleaned up by lifecycle rules.
+   */
+  async uploadGenerated(
+    projectId: string,
+    mediaId: string,
+    body: Uint8Array,
+    contentType: string,
+  ): Promise<string> {
+    const { companyId } = this.context.requireTenant();
+    const key = storageKey(companyId, projectId, mediaId, extensionFor(contentType));
+
+    await this.storage.put(key, body, contentType);
+
+    return key;
+  }
+
+  async insertGeneratedInTx(
+    tx: Tx,
+    values: {
+      id: string;
+      projectId: string;
+      kind: MediaRow['kind'];
+      storageKey: string;
+      contentType: string;
+      byteSize: number;
+    },
+  ): Promise<MediaRow> {
+    const { companyId } = this.context.requireTenant();
+    const [row] = await tx
+      .insert(mediaAssets)
+      .values({ ...values, companyId, status: 'ready', uploadedAt: new Date() })
+      .onConflictDoNothing({ target: mediaAssets.id })
+      .returning();
+
+    return row ?? this.requireInTx(tx, values.projectId, values.id);
+  }
+
+  /** A download URL for the worker to hand to a provider. */
+  async downloadUrl(row: MediaRow): Promise<string> {
+    return (await this.storage.presignDownload(row.storageKey)).url;
+  }
+
+  /**
    * For other modules: a live file of a live project in the current company. Throws 404
    * `project_not_found` or `media_not_found`.
    */
@@ -277,6 +321,10 @@ export function storageKey(
   extension: string,
 ): string {
   return `companies/${companyId}/projects/${projectId}/media/${mediaId}.${extension}`;
+}
+
+function extensionFor(contentType: string): string {
+  return (PHOTO_CONTENT_TYPES as Record<string, string>)[contentType] ?? 'bin';
 }
 
 function tooLarge(max: number): AppError {
