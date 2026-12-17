@@ -1,8 +1,9 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
-import { applicationDefault, cert, getApps, initializeApp, type App } from 'firebase-admin/app';
+import type { App } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
 import { AppError } from '../../common/errors/app-error.js';
+import { getFirebaseApp } from '../../common/firebase.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 
@@ -26,19 +27,7 @@ export class FirebaseTokenVerifier extends TokenVerifier {
 
   constructor(@Inject(APP_ENV) env: Env) {
     super();
-    const existing = getApps().find((app) => app.name === 'nechtr');
-
-    this.app =
-      existing ??
-      initializeApp(
-        {
-          projectId: env.FIREBASE_PROJECT_ID,
-          credential: env.FIREBASE_SERVICE_ACCOUNT_JSON
-            ? cert(JSON.parse(env.FIREBASE_SERVICE_ACCOUNT_JSON) as Record<string, string>)
-            : applicationDefault(),
-        },
-        'nechtr',
-      );
+    this.app = getFirebaseApp(env);
   }
 
   async verify(token: string): Promise<VerifiedToken> {

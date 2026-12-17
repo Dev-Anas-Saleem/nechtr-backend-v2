@@ -67,6 +67,9 @@ export const envSchema = z
       .default('black-forest-labs/flux-kontext-pro'),
     REPLICATE_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
 
+    /** `fcm` sends push notifications through Firebase Cloud Messaging; `log` only logs them. */
+    PUSH_PROVIDER: z.enum(['fcm', 'log']).default('log'),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
@@ -88,6 +91,14 @@ export const envSchema = z
         code: 'custom',
         path: ['S3_BUCKET'],
         message: 'S3_BUCKET is required in production',
+      });
+    }
+
+    if (env.PUSH_PROVIDER === 'fcm' && !env.FIREBASE_PROJECT_ID) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['FIREBASE_PROJECT_ID'],
+        message: 'FIREBASE_PROJECT_ID is required when PUSH_PROVIDER=fcm',
       });
     }
 

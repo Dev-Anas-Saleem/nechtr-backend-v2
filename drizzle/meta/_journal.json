@@ -85,6 +85,20 @@
       "when": 1797437959270,
       "tag": "0011_renders_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797438378333,
+      "tag": "0012_notifications",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797438379327,
+      "tag": "0013_notifications_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -10,6 +10,7 @@ import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { MediaModule } from './modules/media/media.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { RenderingModule } from './modules/rendering/rendering.module.js';
 
@@ -31,6 +32,7 @@ import { RenderingModule } from './modules/rendering/rendering.module.js';
     CatalogModule,
     DesignModule,
     RenderingModule,
+    NotificationsModule,
   ],
 })
 export class AppModule {}

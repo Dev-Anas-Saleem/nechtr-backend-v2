@@ -7,3 +7,4 @@ export * from './media.js';
 export * from './catalog.js';
 export * from './design.js';
 export * from './rendering.js';
+export * from './notifications.js';

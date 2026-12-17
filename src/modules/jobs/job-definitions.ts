@@ -13,6 +13,8 @@ export interface JobDefinition {
   deadlineSeconds?: number;
   /** Per-attempt time limit for the handler. */
   attemptTimeoutSeconds: number;
+  /** Tell the user who asked when it ends (in-app notification and push). */
+  notifyOnFinish?: boolean;
 }
 
 export const JOB_DEFINITIONS = {
@@ -22,8 +24,16 @@ export const JOB_DEFINITIONS = {
   'render.generate': {
     queue: 'render',
     maxAttempts: 3,
-    attemptTimeoutSeconds: 300,
+    attemptTimeoutSeconds: 240,
     deadlineSeconds: 900,
+    notifyOnFinish: true,
+  },
+  /** Written when a job with notifyOnFinish ends: in-app notification plus push. */
+  'notify.job_finished': {
+    queue: 'notify',
+    maxAttempts: 5,
+    attemptTimeoutSeconds: 30,
+    deadlineSeconds: 3600,
   },
 } as const satisfies Record<string, JobDefinition>;
 

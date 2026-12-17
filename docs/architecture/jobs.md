@@ -53,9 +53,17 @@ worker: JobSweeper (every 30 s)
    `await this.jobs.enqueue(tx, { type: 'render.generate', payload, idempotencyKey })`.
 5. Return `202 Accepted` with the job; clients follow `GET /v1/jobs/{id}` (and push, later).
 
+## Telling the user when a job ends
+
+A job type with `notifyOnFinish: true` (today: `render.generate`) gets one follow-up job,
+`notify.job_finished`, written in the **same transaction** that moves it to `succeeded` or `failed`,
+whether the runner or the sweeper ends it (`job-follow-ups.ts`). Its idempotency key is
+`job.finished:<jobId>`, so it is queued once. The notifications module's handler writes an in-app
+notification for the user who started the job and pushes it to their devices through FCM.
+The words for each job type live in `describe()` in `job-finished.handler.ts`.
+
 ## Still to come
 
 - Provider webhooks (`waiting_provider` → `finalizing`) and polling fallback
-- `job.finished` outbox event → push and in-app notification (feature 9)
 - Per-provider and per-company concurrency limits, circuit breakers, cost recording
 - Firestore mirror of job status for live updates in the app

@@ -13,6 +13,7 @@ import type { Env } from '../../../config/env.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import { ACTIVE_JOB_STATUSES, jobs, outbox } from '../../../database/schema/index.js';
 import { JOB_DISPATCH_TOPIC, type JobDispatchPayload, type QueueName } from '../job-definitions.js';
+import { queueJobFinishedFollowUps } from '../job-follow-ups.js';
 
 const DAY_MS = 24 * 3600 * 1000;
 
@@ -87,7 +88,11 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
           version: sql`${jobs.version} + 1`,
         })
         .where(and(inArray(jobs.status, [...ACTIVE_JOB_STATUSES]), lt(jobs.deadlineAt, sql`now()`)))
-        .returning({ id: jobs.id });
+        .returning();
+
+      for (const job of expired) {
+        await queueJobFinishedFollowUps(tx, job);
+      }
 
       const stalledBefore = sql`now() - make_interval(secs => ${this.env.JOB_STALLED_AFTER_SECONDS})`;
       const stalled = await tx
@@ -114,6 +119,7 @@ export class JobSweeper implements OnApplicationBootstrap, OnApplicationShutdown
               version: sql`${jobs.version} + 1`,
             })
             .where(eq(jobs.id, job.id));
+          await queueJobFinishedFollowUps(tx, { ...job, status: 'failed' });
           stalledFailed++;
         } else {
           await tx

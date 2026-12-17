@@ -8,6 +8,7 @@ import {
   fixturePlacements,
   fixtures,
   mediaAssets,
+  notifications,
   projects,
   scenes,
 } from '../src/database/schema/index.js';
@@ -217,6 +218,36 @@ describe('tenant isolation (row-level security)', () => {
       ),
       /fixture_placements_scene_fk/,
     );
+  });
+
+  it("keeps each user's notifications to themself", async () => {
+    await t.db.system((tx) =>
+      tx.insert(notifications).values({
+        id: newId(),
+        companyId: companyA,
+        userId: userA,
+        type: 'test',
+        title: 'For A only',
+        body: 'x',
+      }),
+    );
+
+    const asOther = await t.db.tenant((tx) => tx.select().from(notifications), {
+      companyId: companyA,
+      userId: newId(),
+    });
+    const asOwner = await t.db.tenant((tx) => tx.select().from(notifications), {
+      companyId: companyA,
+      userId: userA,
+    });
+    const otherCompany = await t.db.tenant((tx) => tx.select().from(notifications), {
+      companyId: companyB,
+      userId: null,
+    });
+
+    expect(asOther).toEqual([]);
+    expect(asOwner.map((n) => n.title)).toContain('For A only');
+    expect(otherCompany.every((n) => n.companyId === companyB)).toBe(true);
   });
 
   it('lets the app role read the global catalog but never change it', async () => {
