@@ -84,8 +84,8 @@ export class RendersService {
           jobId: job.id,
           design,
           prompt: buildRenderPrompt(design),
-          provider: 'replicate',
-          model: this.env.REPLICATE_RENDER_MODEL,
+          provider: this.env.RENDER_PROVIDER,
+          model: this.env.RENDER_PROVIDER === 'fake' ? 'none' : this.env.REPLICATE_RENDER_MODEL,
           createdBy: actor.userId,
           updatedBy: actor.userId,
         })

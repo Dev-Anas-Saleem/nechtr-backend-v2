@@ -1,3 +1,5 @@
+import { APP_ENV } from '../src/config/config.module.js';
+import type { Env } from '../src/config/env.js';
 import { processing, succeeded } from './fakes/fake-replicate.js';
 import {
   addMember,
@@ -192,5 +194,24 @@ describe('night renders through Replicate', () => {
       .expect(202);
 
     await finished(projectId, res.body.render.id);
+  });
+
+  it('copies the photo as the render with RENDER_PROVIDER=fake', async () => {
+    const env = t.app.get<Env>(APP_ENV);
+    const created = t.replicate.created.length;
+
+    env.RENDER_PROVIDER = 'fake';
+
+    try {
+      const { projectId, sceneId } = await designedScene();
+      const { render } = await requestRender(projectId, sceneId);
+      const done = await finished(projectId, render.id);
+
+      expect(done.status).toBe('succeeded');
+      expect(done.output).toMatchObject({ kind: 'render' });
+      expect(t.replicate.created).toHaveLength(created);
+    } finally {
+      env.RENDER_PROVIDER = 'replicate';
+    }
   });
 });

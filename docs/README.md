@@ -10,6 +10,7 @@ implements it.
 - [Media](architecture/media.md): presigned uploads and downloads in S3
 - [Rendering](architecture/rendering.md): night renders through Replicate
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
+- [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push
 - [Development](development.md): local setup, tests, adding a module or migration
 - [Operations](operations.md): environment variables, database roles, deploy order
 - [Architecture decision records](adr/)

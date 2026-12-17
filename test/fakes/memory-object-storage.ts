@@ -38,6 +38,19 @@ export class MemoryObjectStorage extends ObjectStorage {
     );
   }
 
+  get(key: string): Promise<{ body: Uint8Array; contentType: string } | null> {
+    const object = this.objects.get(key);
+
+    return Promise.resolve(
+      object
+        ? {
+            body: object.body ?? new Uint8Array(object.byteSize),
+            contentType: object.contentType ?? 'application/octet-stream',
+          }
+        : null,
+    );
+  }
+
   put(key: string, body: Uint8Array, contentType: string): Promise<void> {
     this.objects.set(key, { byteSize: body.byteLength, contentType, body });
 
