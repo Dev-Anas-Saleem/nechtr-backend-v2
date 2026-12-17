@@ -1,5 +1,5 @@
 # Local development stack.
-#   docker compose up -d postgres redis minio   databases and local S3 (run the API with npm run start:dev)
+#   docker compose up -d postgres redis s3   databases and local S3 (run the API with npm run start:dev)
 #   docker compose up --build                everything: migrations, API on :3000, worker
 name: nechtr
 
@@ -38,30 +38,17 @@ services:
       timeout: 3s
       retries: 30
 
-  # Local stand-in for S3. Console: http://localhost:9001 (nechtr / nechtr-dev-secret).
-  minio:
-    image: minio/minio:latest
-    command: ['server', '/data', '--console-address', ':9001']
+  # Local stand-in for S3 (S3Mock). Creates the media bucket on start and accepts any keys.
+  # Browse files: http://localhost:9090/nechtr-media-dev
+  s3:
+    image: adobe/s3mock:5.2.3
     environment:
-      MINIO_ROOT_USER: nechtr
-      MINIO_ROOT_PASSWORD: nechtr-dev-secret
-    ports: ['9000:9000', '9001:9001']
+      COM_ADOBE_TESTING_S3MOCK_STORE_INITIAL_BUCKETS: nechtr-media-dev
+      COM_ADOBE_TESTING_S3MOCK_STORE_ROOT: /s3mockroot
+      COM_ADOBE_TESTING_S3MOCK_STORE_RETAIN_FILES_ON_EXIT: 'true'
+    ports: ['9090:9090']
     volumes:
-      - miniodata:/data
-    healthcheck:
-      test: ['CMD', 'mc', 'ready', 'local']
-      interval: 2s
-      timeout: 3s
-      retries: 30
-
-  # Creates the media bucket once MinIO is up.
-  minio-setup:
-    image: minio/mc:latest
-    depends_on:
-      minio: { condition: service_healthy }
-    entrypoint: >
-      /bin/sh -c "mc alias set local http://minio:9000 nechtr nechtr-dev-secret &&
-      mc mb --ignore-existing local/nechtr-media-dev"
+      - s3data:/s3mockroot
 
   migrate:
     build: .
@@ -94,4 +81,4 @@ services:
 
 volumes:
   pgdata:
-  miniodata:
+  s3data:

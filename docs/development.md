@@ -5,7 +5,7 @@
 ```bash
 npm install
 cp .env.example .env                  # read automatically by the API, worker and db scripts
-docker compose up -d postgres redis minio minio-setup
+docker compose up -d postgres redis s3
 npm run db:migrate
 npm run db:seed                       # demo fixture catalog
 npm run start:dev                     # API, http://localhost:3000, Swagger UI at /docs
