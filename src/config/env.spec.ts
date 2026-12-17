@@ -49,6 +49,18 @@ describe('loadEnv', () => {
     expect(env.OPENAPI_ENABLED).toBe(false);
   });
 
+  it('refuses fake renders in production', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        NODE_ENV: 'production',
+        FIREBASE_PROJECT_ID: 'nechtr-prod',
+        S3_BUCKET: 'nechtr-media-prod',
+        RENDER_PROVIDER: 'fake',
+      }),
+    ).toThrow(/RENDER_PROVIDER=fake/);
+  });
+
   it('requires a media bucket in production', () => {
     expect(() =>
       loadEnv({ ...base, NODE_ENV: 'production', FIREBASE_PROJECT_ID: 'nechtr-prod' }),

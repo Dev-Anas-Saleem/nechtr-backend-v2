@@ -26,6 +26,9 @@ export abstract class ObjectStorage {
   /** The object's size and type, or null when nothing was uploaded under the key. */
   abstract head(key: string): Promise<StoredObject | null>;
 
+  /** Reads an object's bytes, or null when nothing is stored under the key. */
+  abstract get(key: string): Promise<{ body: Uint8Array; contentType: string } | null>;
+
   /** Writes bytes from the server side (the worker storing a render). */
   abstract put(key: string, body: Uint8Array, contentType: string): Promise<void>;
 

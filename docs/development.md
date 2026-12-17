@@ -4,12 +4,16 @@
 
 ```bash
 npm install
-cp .env.example .env
-docker compose up -d postgres redis
+cp .env.example .env                  # read automatically by the API, worker and db scripts
+docker compose up -d postgres redis minio minio-setup
 npm run db:migrate
-npm run start:dev          # API, http://localhost:3000, Swagger UI at /docs
-npm run start:worker:dev   # worker
+npm run db:seed                       # demo fixture catalog
+npm run start:dev                     # API, http://localhost:3000, Swagger UI at /docs
+npm run start:worker:dev              # worker
+npm run smoke                         # walks the whole render flow against them
 ```
+
+See [testing.md](testing.md) for real renders, real sign-in and push.
 
 `docker compose` runs `scripts/db/roles.sql` on first start to create the `nechtr_app` and
 `nechtr_system` login roles. If you use your own PostgreSQL, run `npm run db:roles` once.

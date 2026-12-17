@@ -217,6 +217,17 @@ export class MediaService {
     return row ?? this.requireInTx(tx, values.projectId, values.id);
   }
 
+  /** The bytes of a stored file, for the worker. */
+  async read(row: MediaRow): Promise<{ body: Uint8Array; contentType: string }> {
+    const object = await this.storage.get(row.storageKey);
+
+    if (!object) {
+      throw AppError.notFound('media');
+    }
+
+    return object;
+  }
+
   /** A download URL for the worker to hand to a provider. */
   async downloadUrl(row: MediaRow): Promise<string> {
     return (await this.storage.presignDownload(row.storageKey)).url;

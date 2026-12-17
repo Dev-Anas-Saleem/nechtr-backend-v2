@@ -26,6 +26,7 @@ wrong.
 | `MEDIA_UPLOAD_URL_TTL_SECONDS`        | `900`                                | presigned PUT lifetime                                                          |
 | `MEDIA_DOWNLOAD_URL_TTL_SECONDS`      | `3600`                               | presigned GET lifetime                                                          |
 | `MEDIA_MAX_UPLOAD_BYTES`              | `31457280` (30 MB)                   | per photo                                                                       |
+| `RENDER_PROVIDER`                     | `replicate`                          | `fake` copies the photo as the render (development only, refused in production) |
 | `REPLICATE_API_TOKEN`                 | unset                                | worker; without it renders fail with `provider_not_configured`                  |
 | `REPLICATE_API_URL`                   | `https://api.replicate.com/v1`       |                                                                                 |
 | `REPLICATE_RENDER_MODEL`              | `black-forest-labs/flux-kontext-pro` | owner/name; inputs mapped in `replicate.client.ts`                              |

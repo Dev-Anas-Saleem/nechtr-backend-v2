@@ -2,6 +2,7 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  NoSuchKey,
   NotFound,
   PutObjectCommand,
   S3Client,
@@ -64,6 +65,23 @@ export class S3ObjectStorage extends ObjectStorage {
       return { byteSize: res.ContentLength ?? 0, contentType: res.ContentType ?? null };
     } catch (error) {
       if (error instanceof NotFound) {
+        return null;
+      }
+
+      throw error;
+    }
+  }
+
+  async get(key: string): Promise<{ body: Uint8Array; contentType: string } | null> {
+    try {
+      const res = await this.client.send(new GetObjectCommand({ Bucket: this.bucket(), Key: key }));
+
+      return {
+        body: await res.Body!.transformToByteArray(),
+        contentType: res.ContentType ?? 'application/octet-stream',
+      };
+    } catch (error) {
+      if (error instanceof NoSuchKey) {
         return null;
       }
 

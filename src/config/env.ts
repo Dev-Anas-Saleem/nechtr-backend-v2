@@ -57,6 +57,11 @@ export const envSchema = z
       .positive()
       .default(30 * 1024 * 1024),
 
+    /**
+     * `replicate` makes real night renders. `fake` (development only) skips the AI and stores a
+     * copy of the photo as the render, so the whole flow can be tried without a Replicate key.
+     */
+    RENDER_PROVIDER: z.enum(['replicate', 'fake']).default('replicate'),
     /** Replicate (render provider). Without a token, render jobs fail with provider_not_configured. */
     REPLICATE_API_TOKEN: z.string().min(1).optional(),
     REPLICATE_API_URL: z.url().default('https://api.replicate.com/v1'),
@@ -91,6 +96,14 @@ export const envSchema = z
         code: 'custom',
         path: ['S3_BUCKET'],
         message: 'S3_BUCKET is required in production',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && env.RENDER_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['RENDER_PROVIDER'],
+        message: 'RENDER_PROVIDER=fake is not allowed in production',
       });
     }
 
