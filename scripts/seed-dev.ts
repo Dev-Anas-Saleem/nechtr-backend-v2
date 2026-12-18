@@ -1,22 +1,32 @@
 /**
- * Development seed: a demo brand with a few typical landscape lighting fixtures, so the catalog
- * is not empty when trying the app locally. The specs are generic examples, not a real product
- * line. Safe to run more than once. Refuses to run with NODE_ENV=production.
+ * Development seed: a demo brand with a few typical landscape lighting fixtures and accessories,
+ * Nechtr default bundle rules, and a demo supplier with prices, so the catalog, BOMs and pricing
+ * are not empty when trying the app locally. The specs and prices are generic examples, not a
+ * real product line. Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
  */
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
 import { newId } from '../src/common/ids.js';
-import { fixtureBrands, fixtures } from '../src/database/schema/index.js';
+import { normalizePhrase } from '../src/common/phrase.js';
+import {
+  accessories,
+  bundleRules,
+  fixtureBrands,
+  fixtures,
+  supplierItems,
+  suppliers,
+} from '../src/database/schema/index.js';
 
 const BRAND = 'Nechtr Demo';
 
 const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   {
     model: 'DEMO-PATH-1',
+    aliases: ['mushroom', 'mushroom light'],
     name: 'Demo path light',
     fixtureType: 'path',
     beamType: 'downward',
@@ -29,6 +39,7 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   },
   {
     model: 'DEMO-SPOT-35',
+    aliases: ['bullet', 'brass bullet', 'narrow bullet'],
     name: 'Demo bullet spotlight, 35°',
     fixtureType: 'spot',
     beamType: 'narrow_flood',
@@ -42,6 +53,7 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   },
   {
     model: 'DEMO-SPOT-60',
+    aliases: ['wide bullet'],
     name: 'Demo bullet spotlight, 60°',
     fixtureType: 'spot',
     beamType: 'flood',
@@ -54,6 +66,7 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   },
   {
     model: 'DEMO-WELL-1',
+    aliases: ['well light', 'in grade'],
     name: 'Demo in-ground well light',
     fixtureType: 'well',
     beamType: 'flood',
@@ -66,6 +79,7 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   },
   {
     model: 'DEMO-WASH-1',
+    aliases: ['wall washer'],
     name: 'Demo wall wash light',
     fixtureType: 'wall_wash',
     beamType: 'wash',
@@ -77,6 +91,7 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
   },
   {
     model: 'DEMO-HARD-1',
+    aliases: ['step light', 'paver light'],
     name: 'Demo hardscape step light',
     fixtureType: 'hardscape',
     beamType: 'downward',
@@ -86,6 +101,74 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     voltage: '12V',
   },
 ];
+
+const ACCESSORIES: Omit<typeof accessories.$inferInsert, 'id' | 'brandId'>[] = [
+  {
+    model: 'DEMO-TX-300',
+    name: 'Demo 300 W transformer',
+    kind: 'transformer',
+    capacityW: 300,
+    aliases: ['transformer', '300 watt transformer'],
+  },
+  {
+    model: 'DEMO-WIRE-12',
+    name: 'Demo 12/2 direct burial wire',
+    kind: 'wire',
+    unit: 'ft',
+    packSize: 250,
+    aliases: ['wire', '12 2 wire'],
+  },
+  { model: 'DEMO-CONN', name: 'Demo waterproof wire connector', kind: 'connector' },
+  { model: 'DEMO-STAKE', name: 'Demo ground stake', kind: 'stake', aliases: ['stake'] },
+];
+
+/** Nechtr defaults every company gets (a company can replace any of them). */
+const RULES: Array<
+  Pick<
+    typeof bundleRules.$inferInsert,
+    'name' | 'fixtureType' | 'mode' | 'quantity' | 'loadFactor'
+  > & {
+    accessoryModel: string;
+  }
+> = [
+  { name: 'Connector per fixture', accessoryModel: 'DEMO-CONN', mode: 'per_fixture', quantity: 1 },
+  {
+    name: '25 ft of wire per fixture',
+    accessoryModel: 'DEMO-WIRE-12',
+    mode: 'per_fixture',
+    quantity: 25,
+  },
+  {
+    name: 'Stake per spotlight',
+    accessoryModel: 'DEMO-STAKE',
+    fixtureType: 'spot',
+    mode: 'per_fixture',
+    quantity: 1,
+  },
+  {
+    name: 'Transformers by load',
+    accessoryModel: 'DEMO-TX-300',
+    mode: 'per_watts',
+    quantity: 1,
+    loadFactor: 0.8,
+  },
+];
+
+const SUPPLIER = 'Demo Lighting Supply';
+
+/** List prices in cents, by model. Wire is per foot. */
+const PRICES: Record<string, number> = {
+  'DEMO-PATH-1': 7900,
+  'DEMO-SPOT-35': 8900,
+  'DEMO-SPOT-60': 8900,
+  'DEMO-WELL-1': 12900,
+  'DEMO-WASH-1': 11900,
+  'DEMO-HARD-1': 6900,
+  'DEMO-TX-300': 34900,
+  'DEMO-WIRE-12': 45,
+  'DEMO-CONN': 250,
+  'DEMO-STAKE': 600,
+};
 
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
@@ -111,7 +194,76 @@ async function main(): Promise<void> {
         await tx
           .insert(fixtures)
           .values({ ...fixture, id: newId(), brandId: brand!.id })
+          .onConflictDoUpdate({
+            target: [fixtures.brandId, fixtures.model],
+            set: { aliases: (fixture.aliases ?? []).map(normalizePhrase) },
+          });
+      }
+
+      for (const accessory of ACCESSORIES) {
+        await tx
+          .insert(accessories)
+          .values({
+            ...accessory,
+            aliases: (accessory.aliases ?? []).map(normalizePhrase),
+            id: newId(),
+            brandId: brand!.id,
+          })
           .onConflictDoNothing();
+      }
+
+      const parts = await tx
+        .select({ id: accessories.id, model: accessories.model })
+        .from(accessories)
+        .where(eq(accessories.brandId, brand!.id));
+      const partIds = new Map(parts.map((part) => [part.model, part.id]));
+
+      for (const { accessoryModel, ...rule } of RULES) {
+        const [existing] = await tx
+          .select({ id: bundleRules.id })
+          .from(bundleRules)
+          .where(and(isNull(bundleRules.companyId), eq(bundleRules.name, rule.name)));
+
+        if (!existing) {
+          await tx
+            .insert(bundleRules)
+            .values({ ...rule, id: newId(), accessoryId: partIds.get(accessoryModel)! });
+        }
+      }
+
+      await tx.insert(suppliers).values({ id: newId(), name: SUPPLIER }).onConflictDoNothing();
+
+      const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.name, SUPPLIER));
+      const priced = await tx
+        .select({ fixtureId: supplierItems.fixtureId, accessoryId: supplierItems.accessoryId })
+        .from(supplierItems)
+        .where(eq(supplierItems.supplierId, supplier!.id));
+      const alreadyPriced = new Set(priced.map((row) => row.fixtureId ?? row.accessoryId));
+      const items = await tx
+        .select({ id: fixtures.id, model: fixtures.model })
+        .from(fixtures)
+        .where(eq(fixtures.brandId, brand!.id));
+
+      for (const [kind, list] of [
+        ['fixture', items],
+        ['accessory', parts],
+      ] as const) {
+        for (const item of list) {
+          const price = PRICES[item.model];
+
+          if (price === undefined || alreadyPriced.has(item.id)) {
+            continue;
+          }
+
+          await tx.insert(supplierItems).values({
+            id: newId(),
+            supplierId: supplier!.id,
+            fixtureId: kind === 'fixture' ? item.id : null,
+            accessoryId: kind === 'accessory' ? item.id : null,
+            sku: `DLS-${item.model.slice(5)}`,
+            unitPriceCents: price,
+          });
+        }
       }
 
       const rows = await tx
@@ -124,6 +276,10 @@ async function main(): Promise<void> {
       for (const row of rows) {
         console.log(`  ${row.model}  ${row.id}`);
       }
+
+      console.log(
+        `${parts.length} accessories, ${RULES.length} default bundle rules, supplier "${SUPPLIER}".`,
+      );
     });
   } finally {
     await pool.end();
