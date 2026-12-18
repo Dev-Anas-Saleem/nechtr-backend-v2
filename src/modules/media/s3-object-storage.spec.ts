@@ -28,6 +28,19 @@ describe('S3ObjectStorage', () => {
     expect(upload).toMatchObject({ method: 'PUT', headers: { 'Content-Type': 'image/jpeg' } });
   });
 
+  it('signs with S3_PUBLIC_ENDPOINT when the server reaches the store elsewhere', async () => {
+    const storage = new S3ObjectStorage({
+      ...env,
+      S3_ENDPOINT: 'http://s3:9090',
+      S3_PUBLIC_ENDPOINT: 'http://localhost:9090',
+      S3_FORCE_PATH_STYLE: true,
+    });
+    const download = new URL((await storage.presignDownload('k.jpg')).url);
+
+    expect(download.origin).toBe('http://localhost:9090');
+    expect(download.pathname).toBe('/nechtr-media-test/k.jpg');
+  });
+
   it('refuses to sign without a bucket', async () => {
     const storage = new S3ObjectStorage({ ...env, S3_BUCKET: undefined });
 

@@ -20,19 +20,21 @@ import { ObjectStorage, type PresignedRequest, type StoredObject } from './objec
 export class S3ObjectStorage extends ObjectStorage {
   private readonly client: S3Client;
 
+  /** Signs the URLs handed to clients. Same as `client` unless S3_PUBLIC_ENDPOINT is set. */
+  private readonly presignClient: S3Client;
+
   constructor(@Inject(APP_ENV) private readonly env: Env) {
     super();
-    this.client = new S3Client({
-      region: env.AWS_REGION,
-      endpoint: env.S3_ENDPOINT,
-      forcePathStyle: env.S3_FORCE_PATH_STYLE,
-    });
+    this.client = this.createClient(env.S3_ENDPOINT);
+    this.presignClient = env.S3_PUBLIC_ENDPOINT
+      ? this.createClient(env.S3_PUBLIC_ENDPOINT)
+      : this.client;
   }
 
   async presignUpload(key: string, contentType: string): Promise<PresignedRequest> {
     const ttl = this.env.MEDIA_UPLOAD_URL_TTL_SECONDS;
     const url = await getSignedUrl(
-      this.client,
+      this.presignClient,
       new PutObjectCommand({ Bucket: this.bucket(), Key: key, ContentType: contentType }),
       { expiresIn: ttl, signableHeaders: new Set(['content-type']) },
     );
@@ -48,7 +50,7 @@ export class S3ObjectStorage extends ObjectStorage {
   async presignDownload(key: string): Promise<PresignedRequest> {
     const ttl = this.env.MEDIA_DOWNLOAD_URL_TTL_SECONDS;
     const url = await getSignedUrl(
-      this.client,
+      this.presignClient,
       new GetObjectCommand({ Bucket: this.bucket(), Key: key }),
       { expiresIn: ttl },
     );
@@ -102,6 +104,14 @@ export class S3ObjectStorage extends ObjectStorage {
 
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket(), Key: key }));
+  }
+
+  private createClient(endpoint: string | undefined): S3Client {
+    return new S3Client({
+      region: this.env.AWS_REGION,
+      endpoint,
+      forcePathStyle: this.env.S3_FORCE_PATH_STYLE,
+    });
   }
 
   private bucket(): string {
