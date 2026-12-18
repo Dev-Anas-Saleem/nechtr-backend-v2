@@ -16,6 +16,7 @@ import {
   notifications,
   projects,
   scenes,
+  voiceCaptures,
 } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
 
@@ -340,6 +341,47 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /bom_lines_bom_fk/,
+    );
+  });
+
+  it("refuses a voice capture on another company's BOM and hides its captures", async () => {
+    const projectB = newId();
+    const bomB = newId();
+    const captureB = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+      await tx
+        .insert(boms)
+        .values({ id: bomB, companyId: companyB, projectId: projectB, name: 'B' });
+      await tx.insert(voiceCaptures).values({
+        id: captureB,
+        companyId: companyB,
+        projectId: projectB,
+        bomId: bomB,
+        transcript: 'secret',
+      });
+    });
+
+    const seenByA = await t.db.tenant((tx) => tx.select().from(voiceCaptures), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(seenByA.map((row) => row.id)).not.toContain(captureB);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(voiceCaptures).values({
+            id: newId(),
+            companyId: companyA,
+            projectId: projectB,
+            bomId: bomB,
+            transcript: 'forged',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /voice_captures_bom_fk/,
     );
   });
 

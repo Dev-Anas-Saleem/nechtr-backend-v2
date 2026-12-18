@@ -100,3 +100,33 @@ deleted, since the next recompute would bring them back.
 
 `GET .../boms/:bomId/export.csv` gives Type, Brand, Model, Name, Quantity, Unit, Source and Notes,
 leaving out lines at 0 and escaping cells that a spreadsheet would run as formulas.
+
+## Voice-to-BOM
+
+1. The app turns speech into text on the phone (iOS and Android both have on-device
+   speech-to-text) and sends the transcript: `POST /v1/projects/:projectId/boms/:bomId/voice`
+   (`bom.edit`, `Idempotency-Key` supported). It returns `202` with the capture and its job.
+2. The worker's `bom.voice_parse` job (queue `voice`) splits the transcript into items and
+   matches each phrase as above, then marks the capture `ready`.
+3. The app shows each item with its matches (`GET .../voice/:captureId`). High-confidence items
+   can be ticked by default; the contractor fixes the rest, picking another match or any catalog
+   fixture or accessory.
+4. `POST .../voice/:captureId/apply` adds the chosen items as `voice` lines (bundle rules are
+   reapplied) and returns the BOM. A capture is applied once.
+
+**Learning:** when the contractor picks anything but a confident top match, the item's words
+become a company nickname for the fixture they picked (`nickname.learned` in the audit log), so
+the same words match straight away next time.
+
+**Parsers** (`VOICE_PARSER`):
+
+- `rules` (default, free, no network): items end at commas, full stops and new lines, and at
+  "and" / "plus" when a quantity follows. Reads digits, number words ("twenty four"), "a dozen",
+  "a couple of", and trailing counts ("x 8"); a number followed by a unit ("4 watt") is a spec,
+  not a count. Filler like "okay so we'll need" is dropped.
+- `anthropic`: Claude (`VOICE_PARSER_MODEL`, default `claude-opus-5-5`, effort `low`) returns the
+  items as structured output. It copes better with rambling speech and changes of mind ("make
+  that eight"). Any failure, including a refusal, falls back to the rules, so a parse never fails
+  because of the LLM. Matching stays deterministic either way: the LLM only splits the sentence.
+
+A capture whose job failed reports `status: failed`.

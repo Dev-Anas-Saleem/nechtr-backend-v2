@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -111,6 +111,67 @@ export class NicknamesService {
         before: { phrase: before.phrase, fixtureId: before.fixtureId },
       });
     });
+  }
+
+  /**
+   * For voice corrections: makes `phrase` name `fixtureId` for the company, adding the nickname
+   * or pointing an existing one at the new fixture. Returns the normalized phrase when something
+   * changed, null when it already named that fixture or normalizes to nothing.
+   */
+  async learnInTx(tx: Tx, text: string, fixtureId: string): Promise<string | null> {
+    const { companyId } = this.context.requireTenant();
+    const actor = this.context.requireActor();
+    const phrase = normalizePhrase(text);
+
+    if (phrase.length === 0) {
+      return null;
+    }
+
+    const [existing] = await tx
+      .select()
+      .from(companyNicknames)
+      .where(eq(companyNicknames.phrase, phrase))
+      .for('update');
+
+    if (existing?.fixtureId === fixtureId) {
+      return null;
+    }
+
+    if (existing) {
+      await tx
+        .update(companyNicknames)
+        .set({
+          fixtureId,
+          updatedAt: new Date(),
+          updatedBy: actor.userId,
+          version: sql`${companyNicknames.version} + 1`,
+        })
+        .where(eq(companyNicknames.id, existing.id));
+    }
+
+    const id = existing?.id ?? newId();
+
+    if (!existing) {
+      await tx.insert(companyNicknames).values({
+        id,
+        companyId,
+        phrase,
+        fixtureId,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      });
+    }
+
+    await this.audit.record(tx, {
+      action: 'nickname.learned',
+      targetType: 'nickname',
+      targetId: id,
+      before: existing ? { phrase, fixtureId: existing.fixtureId } : null,
+      after: { phrase, fixtureId },
+      metadata: { from: 'voice' },
+    });
+
+    return phrase;
   }
 
   /** Normalized phrase → fixture id, for the matcher. */

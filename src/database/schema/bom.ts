@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   text,
   unique,
@@ -176,5 +177,61 @@ export const bomLines = pgTable(
         OR (${t.itemType} = 'custom' AND ${t.description} IS NOT NULL AND ${t.fixtureId} IS NULL AND ${t.accessoryId} IS NULL)`,
     ),
     check('bom_lines_quantity_check', sql`${t.quantity} >= 0`),
+  ],
+);
+
+/** A catalog fixture the matcher offered for a spoken item. */
+export interface VoiceMatch {
+  fixtureId: string;
+  score: number;
+  confidence: 'high' | 'medium' | 'low';
+  reason: 'nickname' | 'alias' | 'model' | 'name';
+}
+
+/** One item of a spoken parts list after parsing and matching. */
+export interface VoiceItem {
+  index: number;
+  raw: string;
+  quantity: number;
+  phrase: string;
+  matches: VoiceMatch[];
+}
+
+export const VOICE_CAPTURE_STATUSES = ['parsing', 'ready', 'applied', 'failed'] as const;
+export type VoiceCaptureStatus = (typeof VOICE_CAPTURE_STATUSES)[number];
+
+/**
+ * A spoken parts list for a BOM. The app does speech-to-text on the phone and sends the
+ * transcript; a `bom.voice_parse` job splits it into items and matches them; the contractor then
+ * confirms which lines to add.
+ */
+export const voiceCaptures = pgTable(
+  'voice_captures',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    bomId: uuid('bom_id').notNull(),
+    transcript: text('transcript').notNull(),
+    status: text('status').$type<VoiceCaptureStatus>().notNull().default('parsing'),
+    /** `rules` or `anthropic`: what split the transcript. */
+    parser: text('parser'),
+    items: jsonb('items').$type<VoiceItem[]>().notNull().default([]),
+    jobId: uuid('job_id'),
+    appliedAt: timestamptz('applied_at'),
+    ...businessColumns(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'voice_captures_bom_fk',
+      columns: [t.companyId, t.bomId],
+      foreignColumns: [boms.companyId, boms.id],
+    }).onDelete('cascade'),
+    index('voice_captures_bom_idx').on(t.bomId, t.createdAt),
+    unique('voice_captures_job_key').on(t.jobId),
+    check(
+      'voice_captures_status_check',
+      sql`${t.status} IN ('parsing', 'ready', 'applied', 'failed')`,
+    ),
   ],
 );

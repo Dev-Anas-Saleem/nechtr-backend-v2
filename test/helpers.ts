@@ -15,6 +15,7 @@ import {
   users,
 } from '../src/database/schema/index.js';
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
+import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
 import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
@@ -46,7 +47,13 @@ export async function createTestApp(options: { worker?: boolean } = {}): Promise
   const push = new FakePushSender();
   const moduleRef = await Test.createTestingModule({
     imports: options.worker
-      ? [AppModule, JobsWorkerModule, RenderingWorkerModule, NotificationsWorkerModule]
+      ? [
+          AppModule,
+          JobsWorkerModule,
+          RenderingWorkerModule,
+          NotificationsWorkerModule,
+          BomWorkerModule,
+        ]
       : [AppModule],
   })
     .overrideProvider(ObjectStorage)
