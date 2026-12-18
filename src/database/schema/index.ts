@@ -8,3 +8,4 @@ export * from './catalog.js';
 export * from './design.js';
 export * from './rendering.js';
 export * from './notifications.js';
+export * from './bom.js';

@@ -4,6 +4,7 @@ import { newId } from '../src/common/ids.js';
 import {
   auditEvents,
   companies,
+  companyNicknames,
   fixtureBrands,
   fixturePlacements,
   fixtures,
@@ -217,6 +218,38 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /fixture_placements_scene_fk/,
+    );
+  });
+
+  it("hides another company's nicknames and refuses writing one for it", async () => {
+    const brandId = newId();
+    const fixtureId = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Brand ${brandId}` });
+      await tx
+        .insert(fixtures)
+        .values({ id: fixtureId, brandId, model: 'N', name: 'N', fixtureType: 'path' });
+      await tx
+        .insert(companyNicknames)
+        .values({ id: newId(), companyId: companyB, phrase: `secret ${brandId}`, fixtureId });
+    });
+
+    const seenByA = await t.db.tenant((tx) => tx.select().from(companyNicknames), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(seenByA.every((row) => row.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(companyNicknames)
+            .values({ id: newId(), companyId: companyB, phrase: 'forged', fixtureId }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
     );
   });
 
