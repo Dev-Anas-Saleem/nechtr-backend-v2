@@ -9,6 +9,7 @@ implements it.
 - [Job framework](architecture/jobs.md): outbox, queue, worker, sweeper
 - [Media](architecture/media.md): presigned uploads and downloads in S3
 - [Rendering](architecture/rendering.md): night renders through Replicate
+- [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push
 - [Development](development.md): local setup, tests, adding a module or migration

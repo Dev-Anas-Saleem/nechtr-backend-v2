@@ -4,6 +4,7 @@ import { and, asc, eq, gt, ilike, inArray, or, sql, type SQL } from 'drizzle-orm
 import { AppError } from '../../common/errors/app-error.js';
 import { decodeTextCursor, encodeTextCursor } from '../../common/http/cursor.js';
 import { newId } from '../../common/ids.js';
+import { normalizePhrase } from '../../common/phrase.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { fixtureBrands, fixtures } from '../../database/schema/index.js';
@@ -38,6 +39,7 @@ const FIXTURE_FIELDS = [
   'description',
   'imageUrl',
   'renderHints',
+  'aliases',
   'active',
 ] as const;
 
@@ -47,6 +49,7 @@ const REQUIRED_FIXTURE_FIELDS = new Set<string>([
   'name',
   'fixtureType',
   'renderHints',
+  'aliases',
   'active',
 ]);
 
@@ -164,6 +167,13 @@ export class CatalogService {
     }
 
     return found;
+  }
+
+  /** For matching a spoken or typed parts list: every fixture a contractor can still order. */
+  async listActiveFixtures(tx: Tx): Promise<FixtureWithBrand[]> {
+    return this.selectWithBrand(tx)
+      .where(and(eq(fixtures.active, true), eq(fixtureBrands.active, true)))
+      .orderBy(asc(fixtures.name), asc(fixtures.id));
   }
 
   /** The same lookup without the active check, for showing what a past design used. */
@@ -399,6 +409,7 @@ const FIXTURE_COLUMNS = {
   description: fixtures.description,
   imageUrl: fixtures.imageUrl,
   renderHints: fixtures.renderHints,
+  aliases: fixtures.aliases,
   active: fixtures.active,
   createdAt: fixtures.createdAt,
   createdBy: fixtures.createdBy,
@@ -417,10 +428,20 @@ function pickFixtureInput(input: CreateFixtureDto | UpdateFixtureDto): Partial<F
       continue;
     }
 
-    values[key] = key === 'renderHints' ? { ...(value as object) } : value;
+    if (key === 'renderHints') {
+      values[key] = { ...(value as object) };
+    } else if (key === 'aliases') {
+      values[key] = normalizeAliases(value as string[]);
+    } else {
+      values[key] = value;
+    }
   }
 
   return values as Partial<FixtureRow>;
+}
+
+function normalizeAliases(aliases: string[]): string[] {
+  return [...new Set(aliases.map(normalizePhrase).filter((alias) => alias.length > 0))];
 }
 
 function pickFixture(row: FixtureRow): Record<string, unknown> {
@@ -466,6 +487,7 @@ export function toFixtureDto(row: FixtureWithBrand): FixtureDto {
     description: row.description,
     imageUrl: row.imageUrl,
     renderHints: row.renderHints,
+    aliases: row.aliases,
     active: row.active,
     version: row.version,
   };

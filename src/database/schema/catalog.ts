@@ -91,6 +91,14 @@ export const fixtures = pgTable(
     description: text('description'),
     imageUrl: text('image_url'),
     renderHints: jsonb('render_hints').$type<RenderHints>().notNull().default({}),
+    /**
+     * Other names contractors use for this fixture ("brass bullet", "mushroom"), matched when a
+     * parts list is spoken or typed. Lower case; staff maintain them with the catalog.
+     */
+    aliases: text('aliases')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
     active: boolean('active').notNull().default(true),
     ...businessColumns(),
   },

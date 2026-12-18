@@ -1,6 +1,8 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
   IsBoolean,
   IsIn,
   IsInt,
@@ -175,6 +177,18 @@ export class CreateFixtureDto {
   @Type(() => RenderHintsDto)
   renderHints?: RenderHintsDto;
 
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['bullet', 'brass bullet'],
+    description: 'Other names contractors use for it. Stored normalized; replaces the whole list.',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(20)
+  @IsString({ each: true })
+  @Length(1, 60, { each: true })
+  aliases?: string[];
+
   @ApiPropertyOptional({ default: true })
   @IsOptional()
   @IsBoolean()
@@ -277,6 +291,9 @@ export class FixtureDto {
 
   @ApiProperty({ type: RenderHintsDto })
   renderHints: RenderHintsDto;
+
+  @ApiProperty({ type: [String] })
+  aliases: string[];
 
   @ApiProperty()
   active: boolean;

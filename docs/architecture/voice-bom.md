@@ -1,0 +1,52 @@
+# Voice-to-BOM
+
+A contractor says (or types) a parts list on site: "twelve brass bullets, six path lights and the
+big transformer". Nechtr turns it into a bill of materials (BOM) they can check and order from.
+The `bom` module owns this.
+
+```
+transcript ──▶ split into items ──▶ match each phrase ──▶ contractor confirms ──▶ BOM lines
+ (phone STT)    quantity + phrase    nicknames, aliases,    corrections become     + bundle rules
+                                     model, words, specs    company nicknames
+```
+
+## Matching phrases to the catalog
+
+`POST /v1/bom/match` takes phrases without quantities and returns up to three catalog fixtures
+for each, best first. The matcher (`src/modules/bom/fixture-matcher.ts`) is plain code, so every
+result is explainable through its `reason`:
+
+| Reason     | When                                                            | Score     |
+| ---------- | --------------------------------------------------------------- | --------- |
+| `nickname` | the phrase is, or contains, one of the company's nicknames      | 1.0 / 0.9 |
+| `alias`    | the phrase is one of the fixture's catalog aliases              | 0.95      |
+| `model`    | the phrase contains the model number (punctuation ignored)      | 0.95      |
+| `name`     | share of the phrase's words, fixture type and specs that fit it | ≤ 0.85    |
+
+For `name` matches:
+
+- Words are normalized first (`common/phrase.ts`): lower case, singular, and numbers joined to
+  their unit, so "4 Watt" is `4w`, "2700 Kelvin" is `2700k` and "60 degrees" is `60deg`.
+- Fixture type words count for more than other words: "uplight", "bullet" and "accent" mean
+  `spot`; "mushroom" and "pagoda" mean `path`; "in grade" means `well`; and so on. A fixture of a
+  different type keeps only 40% of its score.
+- A spec that disagrees (a 7w fixture for "4 watt") costs 20%.
+- A word one letter off a fixture's word still counts (speech-to-text slips), at 80%.
+- A phrase that only names a type ("path lights") is never more than `medium`, since it fits
+  every path light.
+
+Confidence is `high` from 0.8, `medium` from 0.5, otherwise `low`. The app adds `high` matches
+straight away and asks about the rest.
+
+## Aliases and nicknames
+
+- **Catalog aliases** are names everyone uses for a fixture ("bullet"). Nechtr staff keep them on
+  the fixture (`aliases` on `/v1/admin/catalog/fixtures`).
+- **Company nicknames** are what one crew calls it ("the big brass one"):
+  `GET/POST/DELETE /v1/bom/nicknames`, permission `bom.read` / `bom.edit`, audited. A phrase names
+  one fixture per company; a second one is refused with `409 nickname_exists`.
+
+Both are stored normalized, so "The Big Brass Ones" and "the big brass one" are the same nickname.
+
+The whole active catalog is loaded for each match call. That is fine at a few thousand fixtures;
+cache it when the catalog grows past that.
