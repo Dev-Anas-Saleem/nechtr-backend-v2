@@ -1,13 +1,15 @@
 /**
- * Walks the whole render flow against a running API and worker, the way the app will:
- * sign in, create a company and project, upload a photo, place fixtures, request a render,
- * wait for it, and read the notification. Prints each step.
+ * Walks the whole flow against a running API and worker, the way the app will: sign in, create a
+ * company and project, upload a photo, place fixtures, request a render, wait for it, read the
+ * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
+ * nickname, and price it with a supplier. Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
  *   npm run smoke -- path/to/yard.jpg   # uses your own JPEG
  *
- * Needs AUTH_MODE=dev on the API (the default in .env.example) and a seeded catalog
- * (npm run db:seed). API_URL defaults to http://localhost:3000.
+ * Needs AUTH_MODE=dev on the API (the default in .env.example) and the seeded demo catalog,
+ * bundle rules and supplier (npm run db:seed). No paid keys: fake renders, the rule-based voice
+ * parser. API_URL defaults to http://localhost:3000.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -22,6 +24,17 @@ let companyId = '';
 type Json = Record<string, any>;
 
 async function call(method: string, path: string, body?: unknown, extra: Json = {}): Promise<Json> {
+  const text = await callText(method, path, body, extra);
+
+  return (text ? JSON.parse(text) : {}) as Json;
+}
+
+async function callText(
+  method: string,
+  path: string,
+  body?: unknown,
+  extra: Json = {},
+): Promise<string> {
   const res = await fetch(`${API}${path}`, {
     method,
     headers: {
@@ -33,13 +46,12 @@ async function call(method: string, path: string, body?: unknown, extra: Json = 
     body: body === undefined ? undefined : JSON.stringify(body),
   });
   const text = await res.text();
-  const json = (text ? JSON.parse(text) : {}) as Json;
 
   if (!res.ok) {
-    throw new Error(`${method} ${path} -> ${res.status}\n${JSON.stringify(json, null, 2)}`);
+    throw new Error(`${method} ${path} -> ${res.status}\n${text}`);
   }
 
-  return json;
+  return text;
 }
 
 function step(title: string, detail = ''): void {
@@ -149,7 +161,126 @@ async function main(): Promise<void> {
       .reverse()
       .join(', '),
   );
+
+  await voiceToBom(project.id as string);
   console.log('\nAll steps passed.');
+}
+
+/** Voice-to-BOM: a BOM from the design, a spoken list, a correction, and supplier pricing. */
+async function voiceToBom(projectId: string): Promise<void> {
+  const bom = await call('POST', `/v1/projects/${projectId}/boms`, { name: 'Front yard parts' });
+  const bomPath = `/v1/projects/${projectId}/boms/${bom.id}`;
+
+  step('Started a BOM from the design (bundle rules add the accessories)', lines(bom));
+
+  const transcript =
+    'Okay so we need six mushroom lights, four brass bullets and two wall washers. ' +
+    'Also two of the big brass ones';
+  const requested = await call(
+    'POST',
+    `${bomPath}/voice`,
+    { transcript },
+    {
+      'Idempotency-Key': randomUUID(),
+    },
+  );
+
+  step('Sent a spoken parts list', `"${transcript}"`);
+
+  let capture: Json = requested.capture;
+
+  for (let i = 0; i < 30 && capture.status === 'parsing'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    capture = await call('GET', `${bomPath}/voice/${capture.id}`);
+  }
+
+  if (capture.status !== 'ready') {
+    throw new Error(`The spoken list was not read:\n${JSON.stringify(capture, null, 2)}`);
+  }
+
+  step(
+    `Read it with the ${capture.parser} parser and matched each item`,
+    (capture.items as Json[])
+      .map((item) => {
+        const top = item.matches[0];
+
+        return top
+          ? `${item.quantity} × "${item.phrase}" → ${top.fixture.name} (${top.confidence}, ${top.reason})`
+          : `${item.quantity} × "${item.phrase}" → no match`;
+      })
+      .join('\n  '),
+  );
+
+  // "The big brass ones" is what this crew calls the wide bullet: pick it by hand.
+  const wide = await call('GET', '/v1/catalog/fixtures?q=DEMO-SPOT-60');
+
+  if (!wide.items[0]) {
+    throw new Error('The demo catalog is missing. Run: npm run db:seed');
+  }
+
+  const choices = (capture.items as Json[]).flatMap((item) => {
+    if (item.phrase.includes('big brass')) {
+      return [{ index: item.index, fixtureId: wide.items[0].id, quantity: item.quantity }];
+    }
+
+    const top = item.matches[0];
+
+    return top && top.confidence !== 'low'
+      ? [{ index: item.index, fixtureId: top.fixture.id, quantity: item.quantity }]
+      : [];
+  });
+  const applied = await call('POST', `${bomPath}/voice/${capture.id}/apply`, { items: choices });
+
+  step(
+    'Confirmed the items; the correction became a company nickname',
+    `learned: ${(applied.learnedNicknames as string[]).join(', ') || 'nothing'}\n  ${lines(applied.bom)}`,
+  );
+
+  const again = await call('POST', '/v1/bom/match', { phrases: ['big brass ones'] });
+
+  step(
+    'The nickname now matches straight away',
+    `"big brass ones" → ${again[0].matches[0].fixture.name} (${again[0].matches[0].reason})`,
+  );
+
+  const suppliers = (await call('GET', '/v1/suppliers')) as unknown as Json[];
+  const supplier = suppliers.find((s) => s.name === 'Demo Lighting Supply');
+
+  if (!supplier) {
+    throw new Error('The demo supplier is missing. Run: npm run db:seed');
+  }
+
+  await call('PUT', `/v1/company-suppliers/${supplier.id}`, {
+    accountNumber: 'SMOKE-1',
+    discountPct: 10,
+    preferred: true,
+  });
+
+  const [quote] = (await call('GET', `${bomPath}/pricing`)) as unknown as Json[];
+
+  step(
+    `Priced it with ${quote!.supplier.name} at 10% off`,
+    `list ${money(quote!.listSubtotalCents)}, net ${money(quote!.subtotalCents)} ` +
+      `${quote!.supplier.currency}, ${quote!.missingLineIds.length} line(s) without a price`,
+  );
+
+  const csv = await callText('GET', `${bomPath}/export.csv?supplierId=${supplier.id}`);
+
+  step('Exported the order CSV', csv.trim().split('\r\n').slice(0, 4).join('\n  ') + '\n  …');
+}
+
+function lines(bom: Json): string {
+  return (bom.lines as Json[])
+    .map((line) => {
+      const name = line.fixture?.name ?? line.accessory?.name ?? line.description;
+
+      return `${line.quantity} ${line.unit === 'ft' ? 'ft' : '×'} ${name} [${line.source}]`;
+    })
+    .join('\n  ');
+}
+
+function money(cents: number): string {
+  return (cents / 100).toFixed(2);
 }
 
 async function waitForNotification(renderId: string): Promise<Json> {

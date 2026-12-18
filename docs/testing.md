@@ -16,14 +16,14 @@ npm install
 cp .env.example .env               # local defaults: dev sign-in, local S3, fake renders, logged pushes
 docker compose up -d postgres redis s3
 npm run db:migrate
-npm run db:seed                    # adds the "Nechtr Demo" brand with 6 sample fixtures
+npm run db:seed                    # demo brand, 6 fixtures, accessories, bundle rules, a supplier
 ```
 
 Then, in two terminals:
 
 ```bash
 npm run start:dev                  # API on http://localhost:3000
-npm run start:worker:dev           # worker: runs renders and notifications
+npm run start:worker:dev           # worker: runs renders, voice parsing and notifications
 ```
 
 `.env` is read automatically by the API, the worker, `db:migrate` and `db:seed`.
@@ -38,8 +38,13 @@ npm run smoke                      # or: npm run smoke -- ~/Pictures/yard.jpg
 
 It does what the app will do and prints each step: sign in, create a company, a project and a
 scene, upload a photo to storage, place two catalog fixtures, request a render, wait for it,
-read the "render ready" notification and the project's audit history. It ends with
-`All steps passed.`
+read the "render ready" notification and the project's audit history. Then the Voice-to-BOM
+part: start a parts list (BOM) from the design, send a spoken list as text, confirm the matches
+(one by hand, which teaches the company a nickname), price it with the demo supplier and export
+the order CSV. It ends with `All steps passed.`
+
+Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
+rules. `db:seed` is safe to run again; it updates the demo data in place.
 
 ### If something fails
 
@@ -99,6 +104,66 @@ curl -s $API/v1/projects/$PROJECT/renders/$RENDER "${H[@]}" | jq '{status, error
 curl -s $API/v1/notifications "${H[@]}" | jq '.items[0], .unreadCount'
 curl -s "$API/v1/audit-events?projectId=$PROJECT" "${H[@]}" | jq '[.items[].action]'
 ```
+
+### Voice-to-BOM by hand
+
+Continuing in the same shell, with `$PROJECT` from above:
+
+```bash
+# Start a BOM from the placed fixtures; bundle rules add wire, transformers, connectors, stakes
+BOM=$(curl -s -X POST $API/v1/projects/$PROJECT/boms "${H[@]}" -d '{"name":"Parts"}' | jq -r .id)
+
+# The phone turns speech into text and sends the transcript (202 Accepted, parsed by the worker)
+CAPTURE=$(curl -s -X POST $API/v1/projects/$PROJECT/boms/$BOM/voice "${H[@]}" \
+  -H "Idempotency-Key: $(uuidgen)" \
+  -d '{"transcript":"six mushroom lights and four brass bullets"}' | jq -r .capture.id)
+curl -s $API/v1/projects/$PROJECT/boms/$BOM/voice/$CAPTURE "${H[@]}" \
+  | jq '.status, [.items[] | {index, quantity, phrase, top: .matches[0].fixture.name}]'
+
+# Confirm: one entry per item, with the fixture you mean (a different one than the top match
+# is remembered as a company nickname)
+curl -s -X POST $API/v1/projects/$PROJECT/boms/$BOM/voice/$CAPTURE/apply "${H[@]}" \
+  -d '{"items":[{"index":0,"fixtureId":"<id>","quantity":6}]}' | jq .learnedNicknames
+
+# Suppliers, pricing and the order file
+curl -s $API/v1/suppliers "${H[@]}" | jq '.[] | {id, name}'
+curl -s -X PUT $API/v1/company-suppliers/<supplier id> "${H[@]}" -d '{"discountPct":10,"preferred":true}'
+curl -s $API/v1/projects/$PROJECT/boms/$BOM/pricing "${H[@]}" | jq '.[0] | {subtotalCents, missingLineIds}'
+curl -s "$API/v1/projects/$PROJECT/boms/$BOM/export.csv?supplierId=<supplier id>" "${H[@]}"
+```
+
+### On Windows (PowerShell)
+
+`npm run smoke` works the same in PowerShell. For calls by hand, `Invoke-RestMethod` replaces
+curl and jq:
+
+```powershell
+$API = "http://localhost:3000"
+$H = @{ Authorization = "Bearer dev:anas:anas@example.com" }
+$company = Invoke-RestMethod -Method Post "$API/v1/companies" -Headers $H `
+  -ContentType "application/json" -Body '{"name":"Glow Lighting"}'
+$H["X-Company-Id"] = $company.id
+
+$project = Invoke-RestMethod -Method Post "$API/v1/projects" -Headers $H `
+  -ContentType "application/json" -Body '{"name":"Johnson residence"}'
+$bom = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/boms" -Headers $H `
+  -ContentType "application/json" -Body '{"name":"Parts","fromDesign":false}'
+
+$voice = @{ transcript = "six mushroom lights and four brass bullets" } | ConvertTo-Json
+$req = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/boms/$($bom.id)/voice" `
+  -Headers ($H + @{ "Idempotency-Key" = [guid]::NewGuid().ToString() }) `
+  -ContentType "application/json" -Body $voice
+Start-Sleep 2
+$capture = Invoke-RestMethod "$API/v1/projects/$($project.id)/boms/$($bom.id)/voice/$($req.capture.id)" -Headers $H
+$capture.items | Select-Object quantity, phrase, @{ n = "match"; e = { $_.matches[0].fixture.name } }
+```
+
+### Using Claude to read transcripts (optional)
+
+The rules parser handles plain lists ("six path lights and two wall washers"). For messier
+speech, set `VOICE_PARSER=anthropic` and `ANTHROPIC_API_KEY=...` in `.env` and restart the
+worker. Claude only turns the words into items; matching to the catalog stays the same. If the
+call fails, the worker falls back to the rules parser, so a capture never fails because of it.
 
 ## 3. Real night renders (Replicate)
 
