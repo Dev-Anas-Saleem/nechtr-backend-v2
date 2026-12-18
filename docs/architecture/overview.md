@@ -18,18 +18,19 @@ worker on queue depth.
 Modules follow business areas and talk to each other only through exported services, never each
 other's tables. That keeps a later split into services possible.
 
-| Module                    | Status  | Owns                                                          |
-| ------------------------- | ------- | ------------------------------------------------------------- |
-| identity                  | built   | users, Firebase token verification, the global auth guard     |
-| authz                     | built   | company roles, platform roles, permissions, permissions guard |
-| companies                 | built   | companies (tenants), memberships, settings, branding          |
-| audit                     | built   | append-only audit events (feature 7)                          |
-| jobs                      | built   | job table, outbox, queues, runner, sweeper                    |
-| admin                     | started | `/v1/admin` routes for Nechtr staff                           |
-| projects                  | built   | projects (one per client property) and their scenes           |
-| health                    | built   | liveness and readiness                                        |
-| bom                       | started | nicknames, phrase matching, bills of materials, Voice-to-BOM  |
-| video, suppliers, billing | planned | see the roadmap phases in the system design                   |
+| Module         | Status  | Owns                                                          |
+| -------------- | ------- | ------------------------------------------------------------- |
+| identity       | built   | users, Firebase token verification, the global auth guard     |
+| authz          | built   | company roles, platform roles, permissions, permissions guard |
+| companies      | built   | companies (tenants), memberships, settings, branding          |
+| audit          | built   | append-only audit events (feature 7)                          |
+| jobs           | built   | job table, outbox, queues, runner, sweeper                    |
+| admin          | started | `/v1/admin` routes for Nechtr staff                           |
+| projects       | built   | projects (one per client property) and their scenes           |
+| health         | built   | liveness and readiness                                        |
+| bom            | built   | nicknames, matching, bundle rules, BOMs, Voice-to-BOM         |
+| suppliers      | built   | suppliers, price lists, company accounts and discounts        |
+| video, billing | planned | see the roadmap phases in the system design                   |
 
 ## Request flow
 

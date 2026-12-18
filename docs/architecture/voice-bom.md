@@ -130,3 +130,22 @@ the same words match straight away next time.
   because of the LLM. Matching stays deterministic either way: the LLM only splits the sentence.
 
 A capture whose job failed reports `status: failed`.
+
+## Suppliers and pricing
+
+The `suppliers` module owns suppliers and their price lists. Like the catalog they are global and
+kept by Nechtr staff (`/v1/admin/suppliers`, `PUT .../:supplierId/items` adds or updates prices
+per fixture or accessory, in cents per unit, per foot for wire). Contractors see active
+suppliers at `GET /v1/suppliers`.
+
+A company links the suppliers it buys from at `PUT /v1/company-suppliers/:supplierId` (account
+number, discount off list price, and one `preferred`), permission `company.settings.edit`,
+audited. RLS keeps a company's accounts and discounts to itself.
+
+`GET .../boms/:bomId/pricing` prices a BOM by every linked supplier (or one, with
+`?supplierId=`): net unit price after the discount, line totals, list and net subtotals, and
+`missingLineIds` for catalog lines the supplier has no price for. The preferred supplier comes
+first, then the one with fewest missing lines, then the cheapest. Custom lines are never priced.
+`export.csv?supplierId=` adds the supplier's SKU, unit price, line total and a subtotal row.
+
+Placing orders with suppliers (multi-brand ordering) is the next roadmap step.

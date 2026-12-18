@@ -9,6 +9,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
   Res,
 } from '@nestjs/common';
 import {
@@ -24,8 +25,10 @@ import {
 import type { Response } from 'express';
 
 import { RequirePermissions } from '../authz/decorators.js';
+import { SupplierQuoteDto } from '../suppliers/suppliers.dto.js';
 import {
   BomDto,
+  BomPricingQueryDto,
   BomSummaryDto,
   CreateBomDto,
   CreateBomLineDto,
@@ -79,18 +82,38 @@ export class BomsController {
   @RequirePermissions('bom.read')
   @ApiOperation({ summary: 'The BOM as a CSV file' })
   @ApiProduces('text/csv')
-  @ApiOkResponse({ description: 'Type, Brand, Model, Name, Quantity, Unit, Source, Notes' })
+  @ApiOkResponse({
+    description:
+      'Type, Brand, Model, Name, Quantity, Unit, Source, Notes; with supplierId also Supplier ' +
+      'SKU, Unit price, Line total and a subtotal row',
+  })
   async exportCsv(
     @Param(PROJECT, new ParseUUIDPipe()) projectId: string,
     @Param(BOM, new ParseUUIDPipe()) bomId: string,
+    @Query() query: BomPricingQueryDto,
     @Res({ passthrough: true }) res: Response,
   ): Promise<string> {
-    const { filename, csv } = await this.boms.exportCsv(projectId, bomId);
+    const { filename, csv } = await this.boms.exportCsv(projectId, bomId, query.supplierId);
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
 
     return csv;
+  }
+
+  @Get(':bomId/pricing')
+  @RequirePermissions('bom.read')
+  @ApiOperation({
+    summary: 'Price the BOM by supplier, with the company discount',
+    description: 'Without supplierId: every supplier the company buys from, preferred first.',
+  })
+  @ApiOkResponse({ type: [SupplierQuoteDto] })
+  pricing(
+    @Param(PROJECT, new ParseUUIDPipe()) projectId: string,
+    @Param(BOM, new ParseUUIDPipe()) bomId: string,
+    @Query() query: BomPricingQueryDto,
+  ): Promise<SupplierQuoteDto[]> {
+    return this.boms.pricing(projectId, bomId, query.supplierId);
   }
 
   @Patch(':bomId')
