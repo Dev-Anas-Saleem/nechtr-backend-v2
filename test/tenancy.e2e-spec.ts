@@ -9,6 +9,7 @@ import {
   bundleRules,
   companies,
   companyNicknames,
+  companySuppliers,
   fixtureBrands,
   fixturePlacements,
   fixtures,
@@ -16,6 +17,7 @@ import {
   notifications,
   projects,
   scenes,
+  suppliers,
   voiceCaptures,
 } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
@@ -382,6 +384,35 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /voice_captures_bom_fk/,
+    );
+  });
+
+  it("hides another company's supplier accounts", async () => {
+    const supplierId = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(suppliers).values({ id: supplierId, name: `Supplier ${supplierId}` });
+      await tx.insert(companySuppliers).values({
+        id: newId(),
+        companyId: companyB,
+        supplierId,
+        accountNumber: 'B-SECRET',
+      });
+    });
+
+    const seenByA = await t.db.tenant((tx) => tx.select().from(companySuppliers), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(seenByA.every((row) => row.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(companySuppliers).values({ id: newId(), companyId: companyB, supplierId }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
     );
   });
 

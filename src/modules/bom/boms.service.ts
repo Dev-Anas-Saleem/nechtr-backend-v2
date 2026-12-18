@@ -11,6 +11,9 @@ import { AccessoriesService, type AccessoryWithBrand } from '../catalog/accessor
 import { CatalogService, type FixtureWithBrand } from '../catalog/catalog.service.js';
 import { PlacementsService } from '../design/placements.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { priceBom } from '../suppliers/pricing.js';
+import type { SupplierQuoteDto } from '../suppliers/suppliers.dto.js';
+import { SuppliersService } from '../suppliers/suppliers.service.js';
 import type {
   BomDto,
   BomLineDto,
@@ -54,6 +57,7 @@ export class BomsService {
     private readonly catalog: CatalogService,
     private readonly accessories: AccessoriesService,
     private readonly rules: BundleRulesService,
+    private readonly suppliers: SuppliersService,
   ) {}
 
   async list(projectId: string): Promise<BomSummaryDto[]> {
@@ -326,17 +330,46 @@ export class BomsService {
     });
   }
 
-  /** The BOM as CSV, for a supplier's order form or a spreadsheet. Lines at 0 are left out. */
-  async exportCsv(projectId: string, bomId: string): Promise<{ filename: string; csv: string }> {
-    const bom = await this.get(projectId, bomId);
+  /**
+   * The BOM priced by one supplier, or by each supplier the company buys from: preferred first,
+   * then cheapest. Lines a supplier has no price for are listed in `missingLineIds`.
+   */
+  async pricing(
+    projectId: string,
+    bomId: string,
+    supplierId?: string,
+  ): Promise<SupplierQuoteDto[]> {
+    return this.db.tenant(async (tx) => {
+      await this.requireInTx(tx, projectId, bomId);
+
+      return this.pricingInTx(tx, bomId, supplierId);
+    });
+  }
+
+  /**
+   * The BOM as CSV, for a supplier's order form or a spreadsheet. With a supplier, adds its part
+   * numbers and net prices. Lines at 0 are left out.
+   */
+  async exportCsv(
+    projectId: string,
+    bomId: string,
+    supplierId?: string,
+  ): Promise<{ filename: string; csv: string }> {
+    const { bom, quote } = await this.db.tenant(async (tx) => {
+      const row = await this.requireInTx(tx, projectId, bomId);
+      const [first] = supplierId ? await this.pricingInTx(tx, bomId, supplierId) : [];
+
+      return { bom: await this.toDto(tx, row), quote: first };
+    });
+    const prices = new Map(quote?.lines.map((line) => [line.lineId, line]));
+    const header = ['Type', 'Brand', 'Model', 'Name', 'Quantity', 'Unit', 'Source', 'Notes'];
     const rows = [
-      ['Type', 'Brand', 'Model', 'Name', 'Quantity', 'Unit', 'Source', 'Notes'],
+      quote ? [...header, 'Supplier SKU', 'Unit price', 'Line total'] : header,
       ...bom.lines
         .filter((line) => line.quantity > 0)
         .map((line) => {
           const item = line.fixture ?? line.accessory;
-
-          return [
+          const cells = [
             line.itemType,
             item?.brandName ?? '',
             item?.model ?? '',
@@ -346,9 +379,40 @@ export class BomsService {
             line.source,
             line.notes ?? '',
           ];
+
+          if (!quote) {
+            return cells;
+          }
+
+          const price = prices.get(line.id);
+
+          return [
+            ...cells,
+            price?.sku ?? '',
+            formatCents(price?.netUnitPriceCents),
+            formatCents(price?.totalCents),
+          ];
         }),
     ];
-    const safeName = bom.name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'bom';
+
+    if (quote) {
+      rows.push([
+        '',
+        '',
+        '',
+        `Subtotal (${quote.supplier.currency})`,
+        '',
+        '',
+        '',
+        '',
+        '',
+        '',
+        formatCents(quote.subtotalCents),
+      ]);
+    }
+
+    const name = quote ? `${bom.name} ${quote.supplier.name}` : bom.name;
+    const safeName = name.replace(/[^\w.-]+/g, '-').replace(/^-+|-+$/g, '') || 'bom';
 
     return { filename: `${safeName}.csv`, csv: `${rows.map(toCsvRow).join('\r\n')}\r\n` };
   }
@@ -419,6 +483,35 @@ export class BomsService {
   }
 
   // ---- Internals ----
+
+  private async pricingInTx(
+    tx: Tx,
+    bomId: string,
+    supplierId?: string,
+  ): Promise<SupplierQuoteDto[]> {
+    const lines = await tx.select().from(bomLines).where(eq(bomLines.bomId, bomId));
+    const pricingLines = lines.map((line) => ({
+      lineId: line.id,
+      fixtureId: line.fixtureId,
+      accessoryId: line.accessoryId,
+      quantity: line.quantity,
+    }));
+    const suppliers = await this.suppliers.pricingInTx(tx, supplierId);
+
+    return suppliers
+      .map((entry) => ({
+        supplier: entry.supplier,
+        discountPct: entry.discountPct,
+        preferred: entry.preferred,
+        ...priceBom(pricingLines, entry.priceList, entry.discountPct),
+      }))
+      .sort(
+        (a, b) =>
+          Number(b.preferred) - Number(a.preferred) ||
+          a.missingLineIds.length - b.missingLineIds.length ||
+          a.subtotalCents - b.subtotalCents,
+      );
+  }
 
   private async syncDesignInTx(tx: Tx, bom: BomRow): Promise<BomRow> {
     const counts = await this.placements.countByFixtureInTx(tx, bom.projectId);
@@ -591,6 +684,10 @@ function pickLine(row: BomLineRow): Record<string, unknown> {
     source: row.source,
     notes: row.notes,
   };
+}
+
+function formatCents(cents: number | null | undefined): string {
+  return cents === null || cents === undefined ? '' : (cents / 100).toFixed(2);
 }
 
 function lineName(line: BomLineDto): string {

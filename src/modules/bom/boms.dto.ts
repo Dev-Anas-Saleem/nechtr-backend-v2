@@ -197,3 +197,13 @@ export class BomDto extends BomSummaryDto {
   })
   lines: BomLineDto[];
 }
+
+export class BomPricingQueryDto {
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: 'One supplier. Leave out for every supplier the company buys from.',
+  })
+  @IsOptional()
+  @IsUUID()
+  supplierId?: string;
+}
