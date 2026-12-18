@@ -127,6 +127,20 @@
       "when": 1797568473201,
       "tag": "0017_accessories_and_bundle_rules_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797568867382,
+      "tag": "0018_boms",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797568868110,
+      "tag": "0019_boms_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -183,6 +183,29 @@ export class PlacementsService {
       .orderBy(asc(fixturePlacements.createdAt), asc(fixturePlacements.id));
 
     return this.withFixtures(tx, rows);
+  }
+
+  /**
+   * For BOMs: how many of each fixture are placed across the project's live scenes, inside the
+   * caller's transaction.
+   */
+  async countByFixtureInTx(tx: Tx, projectId: string): Promise<Map<string, number>> {
+    const sceneIds = await this.scenes.liveIdsInTx(tx, projectId);
+
+    if (sceneIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await tx
+      .select({
+        fixtureId: fixturePlacements.fixtureId,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(fixturePlacements)
+      .where(inArray(fixturePlacements.sceneId, sceneIds))
+      .groupBy(fixturePlacements.fixtureId);
+
+    return new Map(rows.map((row) => [row.fixtureId, row.count]));
   }
 
   private async withFixtures(tx: Tx, rows: PlacementRow[]): Promise<PlacementWithFixture[]> {

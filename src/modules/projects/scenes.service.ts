@@ -213,6 +213,16 @@ export class ScenesService {
     return row;
   }
 
+  /** For other modules: ids of the project's live scenes, inside their transaction. */
+  async liveIdsInTx(tx: Tx, projectId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ id: scenes.id })
+      .from(scenes)
+      .where(and(eq(scenes.projectId, projectId), isNull(scenes.deletedAt)));
+
+    return rows.map((row) => row.id);
+  }
+
   private async findRow(
     tx: Tx,
     projectId: string,

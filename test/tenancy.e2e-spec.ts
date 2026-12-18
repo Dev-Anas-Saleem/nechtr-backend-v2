@@ -4,6 +4,8 @@ import { newId } from '../src/common/ids.js';
 import {
   accessories,
   auditEvents,
+  bomLines,
+  boms,
   bundleRules,
   companies,
   companyNicknames,
@@ -304,6 +306,41 @@ describe('tenant isolation (row-level security)', () => {
     );
 
     expect(updated).toEqual([]);
+  });
+
+  it("refuses a BOM line on another company's BOM", async () => {
+    const projectB = newId();
+    const bomB = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+      await tx
+        .insert(boms)
+        .values({ id: bomB, companyId: companyB, projectId: projectB, name: 'B' });
+    });
+
+    const seenByA = await t.db.tenant((tx) => tx.select().from(boms), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(seenByA.map((row) => row.id)).not.toContain(bomB);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(bomLines).values({
+            id: newId(),
+            companyId: companyA,
+            bomId: bomB,
+            itemType: 'custom',
+            description: 'forged',
+            quantity: 1,
+            source: 'manual',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /bom_lines_bom_fk/,
+    );
   });
 
   it("keeps each user's notifications to themself", async () => {
