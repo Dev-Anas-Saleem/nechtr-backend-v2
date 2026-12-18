@@ -113,6 +113,20 @@
       "when": 1797568124455,
       "tag": "0015_voice_bom_nicknames_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1797568472528,
+      "tag": "0016_accessories_and_bundle_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797568473201,
+      "tag": "0017_accessories_and_bundle_rules_rls",
+      "breakpoints": true
     }
   ]
 }

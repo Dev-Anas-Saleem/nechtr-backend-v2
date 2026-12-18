@@ -20,6 +20,14 @@ import {
 
 import { RequirePlatformRoles } from '../authz/decorators.js';
 import {
+  AccessoryDto,
+  AccessoryPageDto,
+  AdminAccessoryQueryDto,
+  CreateAccessoryDto,
+  UpdateAccessoryDto,
+} from './accessories.dto.js';
+import { AccessoriesService } from './accessories.service.js';
+import {
   AdminFixtureQueryDto,
   BrandDto,
   CreateBrandDto,
@@ -38,7 +46,10 @@ import { CatalogService } from './catalog.service.js';
 @ApiTags('admin')
 @Controller({ path: 'admin/catalog', version: '1' })
 export class CatalogAdminController {
-  constructor(private readonly catalog: CatalogService) {}
+  constructor(
+    private readonly catalog: CatalogService,
+    private readonly accessories: AccessoriesService,
+  ) {}
 
   @Get('brands')
   @RequirePlatformRoles('super_admin', 'catalog_editor')
@@ -96,5 +107,34 @@ export class CatalogAdminController {
     @Body() body: UpdateFixtureDto,
   ): Promise<FixtureDto> {
     return this.catalog.updateFixture(fixtureId, body);
+  }
+
+  @Get('accessories')
+  @RequirePlatformRoles('super_admin', 'catalog_editor')
+  @ApiOperation({ summary: 'Admin: search accessories, optionally including retired ones' })
+  @ApiOkResponse({ type: AccessoryPageDto })
+  listAccessories(@Query() query: AdminAccessoryQueryDto): Promise<AccessoryPageDto> {
+    return this.accessories.list(query, query.includeInactive);
+  }
+
+  @Post('accessories')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePlatformRoles('super_admin', 'catalog_editor')
+  @ApiOperation({ summary: 'Admin: add an accessory (audited)' })
+  @ApiCreatedResponse({ type: AccessoryDto })
+  @ApiConflictResponse({ description: 'accessory_exists: the brand already has this model' })
+  createAccessory(@Body() body: CreateAccessoryDto): Promise<AccessoryDto> {
+    return this.accessories.create(body);
+  }
+
+  @Patch('accessories/:accessoryId')
+  @RequirePlatformRoles('super_admin', 'catalog_editor')
+  @ApiOperation({ summary: 'Admin: edit or retire an accessory (audited)' })
+  @ApiOkResponse({ type: AccessoryDto })
+  updateAccessory(
+    @Param('accessoryId', new ParseUUIDPipe()) accessoryId: string,
+    @Body() body: UpdateAccessoryDto,
+  ): Promise<AccessoryDto> {
+    return this.accessories.update(accessoryId, body);
   }
 }

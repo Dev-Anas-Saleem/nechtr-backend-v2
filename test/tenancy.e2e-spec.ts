@@ -2,7 +2,9 @@ import { sql } from 'drizzle-orm';
 
 import { newId } from '../src/common/ids.js';
 import {
+  accessories,
   auditEvents,
+  bundleRules,
   companies,
   companyNicknames,
   fixtureBrands,
@@ -251,6 +253,57 @@ describe('tenant isolation (row-level security)', () => {
       ),
       /row-level security/,
     );
+  });
+
+  it("shares default bundle rules, hides another company's, and keeps defaults staff-only", async () => {
+    const brandId = newId();
+    const accessoryId = newId();
+    const defaultRule = newId();
+    const ruleOfB = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Brand ${brandId}` });
+      await tx
+        .insert(accessories)
+        .values({ id: accessoryId, brandId, model: 'C', name: 'C', kind: 'connector' });
+      await tx.insert(bundleRules).values([
+        // Inactive, so this default never shows up in other suites' BOMs.
+        { id: defaultRule, name: 'default', accessoryId, mode: 'per_fixture', active: false },
+        { id: ruleOfB, companyId: companyB, name: 'B', accessoryId, mode: 'per_fixture' },
+      ]);
+    });
+
+    const seenByA = await t.db.tenant((tx) => tx.select().from(bundleRules), {
+      companyId: companyA,
+      userId: null,
+    });
+    const seenIds = seenByA.map((row) => row.id);
+
+    expect(seenIds).toContain(defaultRule);
+    expect(seenIds).not.toContain(ruleOfB);
+    expect(seenByA.every((row) => row.companyId === null || row.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(bundleRules)
+            .values({ id: newId(), name: 'forged', accessoryId, mode: 'per_fixture' }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
+    );
+
+    const updated = await t.db.tenant(
+      (tx) =>
+        tx
+          .update(bundleRules)
+          .set({ quantity: 99 })
+          .where(sql`${bundleRules.id} = ${defaultRule}`)
+          .returning(),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(updated).toEqual([]);
   });
 
   it("keeps each user's notifications to themself", async () => {
