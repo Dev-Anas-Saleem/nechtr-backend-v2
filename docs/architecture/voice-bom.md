@@ -50,3 +50,31 @@ Both are stored normalized, so "The Big Brass Ones" and "the big brass one" are 
 
 The whole active catalog is loaded for each match call. That is fine at a few thousand fixtures;
 cache it when the catalog grows past that.
+
+## Accessories and bundle rules
+
+Accessories are catalog parts that go with fixtures: transformers (with `capacityW`), wire (unit
+`ft`, sold in packs such as a 250 ft spool), connectors, hubs, stakes, lamps, timers. They are
+global like fixtures: `GET /v1/catalog/accessories`, staff edit through
+`/v1/admin/catalog/accessories`.
+
+Bundle rules (`bundle_rules`) say which accessories a set of fixtures needs. A rule targets one
+fixture, one fixture type, or every fixture, and has a mode:
+
+| Mode          | Adds                                                             | Example                    |
+| ------------- | ---------------------------------------------------------------- | -------------------------- |
+| `per_fixture` | `quantity` for each matching fixture                             | 1 connector, 25 ft of wire |
+| `per_group`   | `quantity` for every `groupSize` matching fixtures, rounded up   | 1 hub per 6 fixtures       |
+| `per_watts`   | enough units for the fixtures' total watts at `loadFactor` (0.8) | 300 W transformers         |
+
+Quantities round up to whole units, then to whole packs. Every line carries an `explanation`
+("1 per fixture × 12 fixtures") so a contractor can check it.
+
+Rules with no company are **Nechtr defaults**: every company reads them, only staff change them
+(`/v1/admin/bundle-rules`). A company manages its own under `/v1/bom/bundle-rules` (permission
+`company.settings.edit`), and can **replace** a default with its own version through
+`replacesRuleId`; an inactive replacement switches the default off. RLS lets the app role read
+`company_id IS NULL` rows but write only its own.
+
+`POST /v1/bom/bundle-preview` shows what the company's rules add for a list of fixtures without
+saving anything. The rule engine is plain code in `src/modules/bom/bundle-rules.ts`.

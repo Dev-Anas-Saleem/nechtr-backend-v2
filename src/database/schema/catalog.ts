@@ -122,3 +122,62 @@ export const fixtures = pgTable(
     ),
   ],
 );
+
+/** What an accessory is. Transformers carry a capacity; wire is sold by the foot. */
+export const ACCESSORY_KINDS = [
+  'transformer',
+  'wire',
+  'connector',
+  'hub',
+  'mount',
+  'stake',
+  'lamp',
+  'timer',
+  'other',
+] as const;
+export type AccessoryKind = (typeof ACCESSORY_KINDS)[number];
+
+export const ACCESSORY_UNITS = ['each', 'ft'] as const;
+export type AccessoryUnit = (typeof ACCESSORY_UNITS)[number];
+
+/**
+ * Parts that go with fixtures on a parts list: transformers, wire, connectors, stakes, lamps.
+ * Global like fixtures; staff maintain them, bundle rules add them to a BOM.
+ */
+export const accessories = pgTable(
+  'accessories',
+  {
+    id: uuid('id').primaryKey(),
+    brandId: uuid('brand_id')
+      .notNull()
+      .references(() => fixtureBrands.id),
+    model: text('model').notNull(),
+    name: text('name').notNull(),
+    kind: text('kind').$type<AccessoryKind>().notNull(),
+    unit: text('unit').$type<AccessoryUnit>().notNull().default('each'),
+    /** Transformers: rated output in watts. */
+    capacityW: integer('capacity_w'),
+    /** Sold in packs of this many units (a 250 ft spool). Null when sold one at a time. */
+    packSize: integer('pack_size'),
+    description: text('description'),
+    aliases: text('aliases')
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    active: boolean('active').notNull().default(true),
+    ...businessColumns(),
+  },
+  (t) => [
+    unique('accessories_brand_model_key').on(t.brandId, t.model),
+    index('accessories_kind_idx').on(t.kind, t.name),
+    check(
+      'accessories_kind_check',
+      sql`${t.kind} IN ('transformer', 'wire', 'connector', 'hub', 'mount', 'stake', 'lamp', 'timer', 'other')`,
+    ),
+    check('accessories_unit_check', sql`${t.unit} IN ('each', 'ft')`),
+    check(
+      'accessories_numbers_check',
+      sql`(${t.capacityW} IS NULL OR ${t.capacityW} > 0) AND (${t.packSize} IS NULL OR ${t.packSize} > 0)`,
+    ),
+  ],
+);
