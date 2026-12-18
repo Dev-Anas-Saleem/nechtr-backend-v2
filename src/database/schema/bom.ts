@@ -3,6 +3,7 @@ import {
   boolean,
   check,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -13,8 +14,9 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { accessories, fixtures, type FixtureType } from './catalog.js';
-import { businessColumns } from './columns.js';
+import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
+import { projects } from './projects.js';
 
 /**
  * A company's own name for a catalog fixture ("the big brass one"). Matching a spoken or typed
@@ -95,5 +97,84 @@ export const bundleRules = pgTable(
       'bundle_rules_replaces_check',
       sql`${t.replacesRuleId} IS NULL OR ${t.companyId} IS NOT NULL`,
     ),
+  ],
+);
+
+/**
+ * A bill of materials for a project: what to order. A project can have several (options for the
+ * client, or phases of the install).
+ */
+export const boms = pgTable(
+  'boms',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    projectId: uuid('project_id').notNull(),
+    name: text('name').notNull(),
+    notes: text('notes'),
+    /** When fixture lines were last copied from the project's design. */
+    designSyncedAt: timestamptz('design_synced_at'),
+    ...businessColumns(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'boms_project_fk',
+      columns: [t.companyId, t.projectId],
+      foreignColumns: [projects.companyId, projects.id],
+    }),
+    unique('boms_company_id_key').on(t.companyId, t.id),
+    index('boms_project_idx').on(t.projectId, t.createdAt),
+  ],
+);
+
+export const BOM_ITEM_TYPES = ['fixture', 'accessory', 'custom'] as const;
+export type BomItemType = (typeof BOM_ITEM_TYPES)[number];
+
+/**
+ * Where a line came from:
+ * - design: counted from fixtures placed on the project's scenes; replaced on each design sync
+ * - bundle: added by a bundle rule; recomputed whenever fixture lines change
+ * - voice: confirmed from a spoken parts list
+ * - manual: added or overridden by hand. A manual line with a `rule_id` overrides that rule.
+ */
+export const BOM_LINE_SOURCES = ['design', 'bundle', 'voice', 'manual'] as const;
+export type BomLineSource = (typeof BOM_LINE_SOURCES)[number];
+
+export const bomLines = pgTable(
+  'bom_lines',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    bomId: uuid('bom_id').notNull(),
+    itemType: text('item_type').$type<BomItemType>().notNull(),
+    fixtureId: uuid('fixture_id').references(() => fixtures.id),
+    accessoryId: uuid('accessory_id').references(() => accessories.id),
+    /** What a custom line is ("trenching, 40 ft"). */
+    description: text('description'),
+    quantity: integer('quantity').notNull(),
+    source: text('source').$type<BomLineSource>().notNull(),
+    /** The bundle rule behind a bundle line, or the rule a manual line overrides. */
+    ruleId: uuid('rule_id'),
+    /** Why a bundle line has this quantity ("1 per fixture × 12 fixtures"). */
+    explanation: text('explanation'),
+    notes: text('notes'),
+    ...businessColumns(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'bom_lines_bom_fk',
+      columns: [t.companyId, t.bomId],
+      foreignColumns: [boms.companyId, boms.id],
+    }).onDelete('cascade'),
+    index('bom_lines_bom_idx').on(t.bomId),
+    check('bom_lines_item_type_check', sql`${t.itemType} IN ('fixture', 'accessory', 'custom')`),
+    check('bom_lines_source_check', sql`${t.source} IN ('design', 'bundle', 'voice', 'manual')`),
+    check(
+      'bom_lines_item_check',
+      sql`(${t.itemType} = 'fixture' AND ${t.fixtureId} IS NOT NULL AND ${t.accessoryId} IS NULL)
+        OR (${t.itemType} = 'accessory' AND ${t.accessoryId} IS NOT NULL AND ${t.fixtureId} IS NULL)
+        OR (${t.itemType} = 'custom' AND ${t.description} IS NOT NULL AND ${t.fixtureId} IS NULL AND ${t.accessoryId} IS NULL)`,
+    ),
+    check('bom_lines_quantity_check', sql`${t.quantity} >= 0`),
   ],
 );

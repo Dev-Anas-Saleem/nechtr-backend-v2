@@ -78,3 +78,25 @@ Rules with no company are **Nechtr defaults**: every company reads them, only st
 
 `POST /v1/bom/bundle-preview` shows what the company's rules add for a list of fixtures without
 saving anything. The rule engine is plain code in `src/modules/bom/bundle-rules.ts`.
+
+## Bills of materials
+
+A project can have several BOMs (options for the client, or install phases):
+`/v1/projects/:projectId/boms`, permissions `bom.read` and `bom.edit`, every change audited
+against the project. Each line is a catalog fixture, a catalog accessory, or a custom line
+("Trenching, 40 ft"), and records where it came from:
+
+| Source   | Comes from                                   | Changes when                                |
+| -------- | -------------------------------------------- | ------------------------------------------- |
+| `design` | fixtures placed on the project's live scenes | `POST .../sync-design` replaces them        |
+| `bundle` | bundle rules over all fixture lines          | any fixture line is added, changed, removed |
+| `voice`  | a confirmed spoken parts list                | only by hand                                |
+| `manual` | added or changed by hand                     | only by hand                                |
+
+Creating a BOM copies the design by default (`fromDesign: false` starts it empty). Changing the
+quantity of a bundle line turns it into a manual line that keeps its `ruleId`, and from then on
+that rule is skipped for this BOM; set it to 0 to drop the accessory. Bundle lines cannot be
+deleted, since the next recompute would bring them back.
+
+`GET .../boms/:bomId/export.csv` gives Type, Brand, Model, Name, Quantity, Unit, Source and Notes,
+leaving out lines at 0 and escaping cells that a spreadsheet would run as formulas.
