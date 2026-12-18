@@ -32,6 +32,9 @@ wrong.
 | `REPLICATE_API_URL`                   | `https://api.replicate.com/v1`       |                                                                                                  |
 | `REPLICATE_RENDER_MODEL`              | `black-forest-labs/flux-kontext-pro` | owner/name; inputs mapped in `replicate.client.ts`                                               |
 | `REPLICATE_POLL_INTERVAL_MS`          | `2000`                               | status polling while a render runs                                                               |
+| `VOICE_PARSER`                        | `rules`                              | `anthropic` splits spoken parts lists with Claude, falling back to `rules` on any failure        |
+| `ANTHROPIC_API_KEY`                   | unset                                | worker; required when `VOICE_PARSER=anthropic`                                                   |
+| `VOICE_PARSER_MODEL`                  | `claude-opus-5-5`                    | Claude model for the voice parser                                                                |
 | `PUSH_PROVIDER`                       | `log`                                | `fcm` sends push through Firebase Cloud Messaging (needs `FIREBASE_PROJECT_ID`)                  |
 | `JOB_DEFAULT_DEADLINE_SECONDS`        | `900`                                | hard deadline per job                                                                            |
 | `JOB_STALLED_AFTER_SECONDS`           | `300`                                | running with no update → sweeper steps in                                                        |

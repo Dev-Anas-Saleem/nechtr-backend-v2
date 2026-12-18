@@ -77,6 +77,15 @@ export const envSchema = z
       .default('black-forest-labs/flux-kontext-pro'),
     REPLICATE_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
 
+    /**
+     * How a spoken parts list is split into quantities and phrases. `rules` is plain code and
+     * free; `anthropic` asks Claude, which copes better with rambling speech, and falls back to
+     * `rules` if the call fails.
+     */
+    VOICE_PARSER: z.enum(['rules', 'anthropic']).default('rules'),
+    ANTHROPIC_API_KEY: z.string().min(1).optional(),
+    VOICE_PARSER_MODEL: z.string().min(1).default('claude-opus-5-5'),
+
     /** `fcm` sends push notifications through Firebase Cloud Messaging; `log` only logs them. */
     PUSH_PROVIDER: z.enum(['fcm', 'log']).default('log'),
 
@@ -109,6 +118,14 @@ export const envSchema = z
         code: 'custom',
         path: ['RENDER_PROVIDER'],
         message: 'RENDER_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (env.VOICE_PARSER === 'anthropic' && !env.ANTHROPIC_API_KEY) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ANTHROPIC_API_KEY'],
+        message: 'ANTHROPIC_API_KEY is required when VOICE_PARSER=anthropic',
       });
     }
 

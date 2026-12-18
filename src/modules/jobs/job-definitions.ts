@@ -28,6 +28,13 @@ export const JOB_DEFINITIONS = {
     deadlineSeconds: 900,
     notifyOnFinish: true,
   },
+  /** Splits a spoken parts list and matches it to the catalog. Seconds; the LLM parser at most a minute. */
+  'bom.voice_parse': {
+    queue: 'voice',
+    maxAttempts: 3,
+    attemptTimeoutSeconds: 120,
+    deadlineSeconds: 600,
+  },
   /** Written when a job with notifyOnFinish ends: in-app notification plus push. */
   'notify.job_finished': {
     queue: 'notify',
