@@ -48,6 +48,11 @@ export const envSchema = z
     S3_BUCKET: z.string().min(1).optional(),
     /** Only for S3-compatible stores in development (S3Mock, MinIO, LocalStack). */
     S3_ENDPOINT: z.url().optional(),
+    /**
+     * Endpoint put in presigned URLs, when clients reach the store at another address than the
+     * server does (the API in docker compose talks to http://s3:9090, a phone uses localhost).
+     */
+    S3_PUBLIC_ENDPOINT: z.url().optional(),
     S3_FORCE_PATH_STYLE: bool.default(false),
     MEDIA_UPLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(900),
     MEDIA_DOWNLOAD_URL_TTL_SECONDS: z.coerce.number().int().positive().default(3600),

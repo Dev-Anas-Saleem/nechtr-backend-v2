@@ -41,6 +41,15 @@ scene, upload a photo to storage, place two catalog fixtures, request a render, 
 read the "render ready" notification and the project's audit history. It ends with
 `All steps passed.`
 
+### If something fails
+
+- **`storage_not_configured` (503) on upload**: the API running on port 3000 has no `S3_BUCKET`.
+  Usually an older API is still holding the port: a `docker compose up --build` API container or
+  another terminal. Stop it (`docker compose --profile app down`, close other terminals), then start
+  the API again from the repo folder. Its first log lines warn when `S3_BUCKET` is missing.
+- **Postgres "superuser password is not specified"**: a Postgres container that compose did not
+  create. `docker compose down -v`, remove it with `docker rm -f <name>`, then start again.
+
 ### Look around
 
 - **Swagger UI**: http://localhost:3000/docs. Click **Authorize** and enter `dev:anas:anas@example.com`

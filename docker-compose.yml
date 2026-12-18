@@ -11,6 +11,15 @@ x-app-env: &app-env
   DATABASE_SYSTEM_URL: postgres://nechtr_system:nechtr_system@postgres:5432/nechtr
   REDIS_URL: redis://redis:6379
   CORS_ORIGINS: http://localhost:8080
+  # Local S3 (the s3 service). The API reaches it as s3:9090; presigned URLs use localhost:9090.
+  S3_BUCKET: nechtr-media-dev
+  S3_ENDPOINT: http://s3:9090
+  S3_PUBLIC_ENDPOINT: http://localhost:9090
+  S3_FORCE_PATH_STYLE: 'true'
+  AWS_ACCESS_KEY_ID: local
+  AWS_SECRET_ACCESS_KEY: local
+  RENDER_PROVIDER: fake
+  PUSH_PROVIDER: log
 
 services:
   postgres:
@@ -68,6 +77,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      s3: { condition: service_started }
     profiles: [app]
 
   worker:
@@ -77,6 +87,7 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+      s3: { condition: service_started }
     profiles: [app]
 
 volumes:
