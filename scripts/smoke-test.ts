@@ -1,6 +1,6 @@
 /**
  * Walks the whole flow against a running API and worker, the way the app will: sign in, create a
- * company and project, upload a photo, place fixtures, request a render, wait for it, read the
+ * company, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
  * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
  * nickname, and price it with a supplier. Prints each step.
  *
@@ -75,10 +75,19 @@ async function main(): Promise<void> {
   companyId = company.id;
   step('Signed in and created a company', `user ${uid}, company ${companyId}`);
 
+  const customer = await call('POST', '/v1/customers', {
+    name: 'Pat Johnson',
+    email: 'pat@example.com',
+    phone: '+15125550100',
+    property: { label: 'Home', addressLine1: '12 Oak Lane', city: 'Austin', region: 'TX' },
+  });
+  const property = customer.properties[0] as Json;
+
+  step('Added a client and their property', `${customer.name}, ${property.formattedAddress}`);
+
   const project = await call('POST', '/v1/projects', {
     name: 'Johnson residence',
-    clientName: 'Pat Johnson',
-    address: '12 Oak Lane',
+    propertyId: property.id,
   });
   const scene = await call('POST', `/v1/projects/${project.id}/scenes`, { name: 'Front yard' });
 

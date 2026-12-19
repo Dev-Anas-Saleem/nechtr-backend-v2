@@ -1,13 +1,17 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, desc, eq, ilike, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
+import { Injectable } from '@nestjs/common';
+import { and, desc, eq, ilike, inArray, isNull, lt, or, sql, type SQL } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { decodeCursor, toPage } from '../../common/http/cursor.js';
 import { newId } from '../../common/ids.js';
+import { escapeLike } from '../../common/like.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { projects } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
+import type { ClientSummaryDto } from '../customers/customers.dto.js';
+import { CustomersService } from '../customers/customers.service.js';
+import { PropertiesService } from '../customers/properties.service.js';
 import type {
   CreateProjectDto,
   ProjectDto,
@@ -19,17 +23,7 @@ import type {
 export type ProjectRow = typeof projects.$inferSelect;
 
 /** Fields copied from create and update requests, and recorded in the audit log. */
-const EDITABLE = [
-  'name',
-  'status',
-  'clientName',
-  'clientEmail',
-  'clientPhone',
-  'address',
-  'latitude',
-  'longitude',
-  'notes',
-] as const;
+const EDITABLE = ['name', 'status', 'propertyId', 'notes'] as const;
 
 /** Fields that cannot be cleared: a null in a PATCH leaves them unchanged. */
 const REQUIRED = new Set<string>(['name', 'status']);
@@ -40,6 +34,8 @@ export class ProjectsService {
     private readonly db: DatabaseService,
     private readonly audit: AuditService,
     private readonly context: RequestContext,
+    private readonly customers: CustomersService,
+    private readonly properties: PropertiesService,
   ) {}
 
   async create(input: CreateProjectDto): Promise<ProjectDto> {
@@ -48,9 +44,11 @@ export class ProjectsService {
     const id = input.id ?? newId();
     const values = pickEditable(input);
 
-    assertCoordinates(values.latitude ?? null, values.longitude ?? null);
+    return this.db.tenant(async (tx) => {
+      if (values.propertyId) {
+        await this.properties.requireInTx(tx, values.propertyId);
+      }
 
-    const row = await this.db.tenant(async (tx) => {
       const [created] = await tx
         .insert(projects)
         .values({
@@ -66,7 +64,7 @@ export class ProjectsService {
 
       if (!created) {
         // A retried offline create: return what the first request made.
-        return this.requireRow(tx, id, () => idTaken());
+        return this.toDto(tx, await this.requireRow(tx, id, () => idTaken()));
       }
 
       await this.audit.record(tx, {
@@ -77,10 +75,8 @@ export class ProjectsService {
         after: pickAudited(created),
       });
 
-      return created;
+      return this.toDto(tx, created);
     });
-
-    return toProjectDto(row);
   }
 
   async list(query: ProjectQueryDto): Promise<ProjectPageDto> {
@@ -91,10 +87,25 @@ export class ProjectsService {
       filters.push(eq(projects.status, query.status));
     }
 
+    if (query.propertyId) {
+      filters.push(eq(projects.propertyId, query.propertyId));
+    }
+
+    if (query.customerId) {
+      filters.push(
+        inArray(projects.propertyId, this.customers.propertyIdsOfCustomer(query.customerId)),
+      );
+    }
+
     if (query.q) {
       const pattern = `%${escapeLike(query.q)}%`;
 
-      filters.push(or(ilike(projects.name, pattern), ilike(projects.clientName, pattern))!);
+      filters.push(
+        or(
+          ilike(projects.name, pattern),
+          inArray(projects.propertyId, this.customers.propertyIdsMatchingClient(query.q)),
+        )!,
+      );
     }
 
     if (query.cursor) {
@@ -105,39 +116,45 @@ export class ProjectsService {
       );
     }
 
-    const rows = await this.db.tenant((tx) =>
-      tx
+    return this.db.tenant(async (tx) => {
+      const rows = await tx
         .select()
         .from(projects)
         .where(and(...filters))
         .orderBy(desc(projects.createdAt), desc(projects.id))
-        .limit(query.limit + 1),
-    );
-    const page = toPage(rows, query.limit, (row) => ({ at: row.createdAt, id: row.id }));
+        .limit(query.limit + 1);
+      const page = toPage(rows, query.limit, (row) => ({ at: row.createdAt, id: row.id }));
+      const clients = await this.customers.clientSummaries(
+        tx,
+        page.items.flatMap((row) => (row.propertyId ? [row.propertyId] : [])),
+      );
 
-    return { items: page.items.map(toProjectDto), nextCursor: page.nextCursor };
+      return {
+        items: page.items.map((row) => toProjectDto(row, clients)),
+        nextCursor: page.nextCursor,
+      };
+    });
   }
 
   async get(id: string): Promise<ProjectDto> {
-    return toProjectDto(await this.db.tenant((tx) => this.requireRow(tx, id)));
+    return this.db.tenant(async (tx) => this.toDto(tx, await this.requireRow(tx, id)));
   }
 
   async update(id: string, input: UpdateProjectDto): Promise<ProjectDto> {
     const actor = this.context.requireActor();
 
-    const row = await this.db.tenant(async (tx) => {
+    return this.db.tenant(async (tx) => {
       const before = await this.requireRow(tx, id, undefined, true);
 
       if (before.version !== input.version) {
-        throw AppError.versionConflict('project', toProjectDto(before));
+        throw AppError.versionConflict('project', await this.toDto(tx, before));
       }
 
       const changes = pickEditable(input);
 
-      assertCoordinates(
-        changes.latitude !== undefined ? changes.latitude : before.latitude,
-        changes.longitude !== undefined ? changes.longitude : before.longitude,
-      );
+      if (changes.propertyId && changes.propertyId !== before.propertyId) {
+        await this.properties.requireInTx(tx, changes.propertyId);
+      }
 
       const [after] = await tx
         .update(projects)
@@ -159,10 +176,8 @@ export class ProjectsService {
         after: pickAudited(after!),
       });
 
-      return after!;
+      return this.toDto(tx, after!);
     });
-
-    return toProjectDto(row);
   }
 
   /** Soft delete: the project disappears from the app but stays in the database and audit log. */
@@ -197,6 +212,15 @@ export class ProjectsService {
    */
   async requireInTx(tx: Tx, id: string, forUpdate = false): Promise<ProjectRow> {
     return this.requireRow(tx, id, undefined, forUpdate);
+  }
+
+  private async toDto(tx: Tx, row: ProjectRow): Promise<ProjectDto> {
+    const clients = await this.customers.clientSummaries(
+      tx,
+      row.propertyId ? [row.propertyId] : [],
+    );
+
+    return toProjectDto(row, clients);
   }
 
   private async requireRow(
@@ -241,38 +265,20 @@ function pickAudited(row: ProjectRow): Record<string, unknown> {
   return Object.fromEntries(EDITABLE.map((key) => [key, row[key]]));
 }
 
-function assertCoordinates(latitude: number | null, longitude: number | null): void {
-  if ((latitude === null) !== (longitude === null)) {
-    throw new AppError(
-      HttpStatus.UNPROCESSABLE_ENTITY,
-      'validation_failed',
-      'Send latitude and longitude together',
-      {
-        errors: [{ field: 'latitude', messages: ['latitude and longitude go together'] }],
-      },
-    );
-  }
-}
-
 function idTaken(): AppError {
   return AppError.conflict('id_conflict', 'This id is already used. Generate a new one.');
 }
 
-function escapeLike(value: string): string {
-  return value.replace(/[\\%_]/g, (char) => `\\${char}`);
-}
-
-export function toProjectDto(row: ProjectRow): ProjectDto {
+export function toProjectDto(
+  row: ProjectRow,
+  clients: ReadonlyMap<string, ClientSummaryDto> = new Map(),
+): ProjectDto {
   return {
     id: row.id,
     name: row.name,
     status: row.status,
-    clientName: row.clientName,
-    clientEmail: row.clientEmail,
-    clientPhone: row.clientPhone,
-    address: row.address,
-    latitude: row.latitude,
-    longitude: row.longitude,
+    propertyId: row.propertyId,
+    client: (row.propertyId && clients.get(row.propertyId)) || null,
     notes: row.notes,
     version: row.version,
     createdAt: row.createdAt,

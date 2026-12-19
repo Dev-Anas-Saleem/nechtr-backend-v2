@@ -21,7 +21,7 @@ describe('RBAC', () => {
       expect(higher.size).toBeGreaterThan(lower.size);
     }
 
-    expect(COMPANY_ROLES).toHaveLength(ordered.length);
+    expect(COMPANY_ROLES).toHaveLength(ordered.length + 1); // plus installer, outside the chain
   });
 
   it('lets only owners manage billing', () => {
@@ -32,6 +32,16 @@ describe('RBAC', () => {
   it('lets viewers read but not edit', () => {
     expect(roleHasPermissions('viewer', ['project.read'])).toBe(true);
     expect(roleHasPermissions('viewer', ['project.read', 'project.edit'])).toBe(false);
+  });
+
+  it('lets installers see the job and the client but no prices', () => {
+    expect(roleHasPermissions('installer', ['project.read', 'customer.read'])).toBe(true);
+    expect(roleHasPermissions('installer', ['bom.read'])).toBe(false);
+    expect(roleHasPermissions('installer', ['project.edit'])).toBe(false);
+
+    for (const permission of ROLE_PERMISSIONS.installer) {
+      expect(ROLE_PERMISSIONS.viewer.has(permission)).toBe(true);
+    }
   });
 
   it('lets sales request renders but not edit company settings', () => {

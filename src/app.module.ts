@@ -6,6 +6,7 @@ import { AuditModule } from './modules/audit/audit.module.js';
 import { BomModule } from './modules/bom/bom.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { CustomersModule } from './modules/customers/customers.module.js';
 import { DesignModule } from './modules/design/design.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
@@ -29,6 +30,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
     AuditModule,
     JobsModule,
     AdminModule,
+    CustomersModule,
     ProjectsModule,
     MediaModule,
     CatalogModule,

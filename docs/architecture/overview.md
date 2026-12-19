@@ -26,7 +26,8 @@ other's tables. That keeps a later split into services possible.
 | audit          | built   | append-only audit events (feature 7)                          |
 | jobs           | built   | job table, outbox, queues, runner, sweeper                    |
 | admin          | started | `/v1/admin` routes for Nechtr staff                           |
-| projects       | built   | projects (one per client property) and their scenes           |
+| customers      | built   | clients (homeowners) and their properties                     |
+| projects       | built   | projects (one per job at a client property) and their scenes  |
 | health         | built   | liveness and readiness                                        |
 | bom            | built   | nicknames, matching, bundle rules, BOMs, Voice-to-BOM         |
 | suppliers      | built   | suppliers, price lists, company accounts and discounts        |

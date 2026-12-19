@@ -33,7 +33,7 @@ export const companyMemberships = pgTable(
     index('company_memberships_user_idx').on(t.userId),
     check(
       'company_memberships_role_check',
-      sql`${t.role} IN ('owner', 'admin', 'designer', 'sales', 'viewer')`,
+      sql`${t.role} IN ('owner', 'admin', 'designer', 'sales', 'viewer', 'installer')`,
     ),
     check('company_memberships_status_check', sql`${t.status} IN ('active', 'invited', 'removed')`),
   ],
