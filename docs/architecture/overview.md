@@ -32,6 +32,8 @@ other's tables. That keeps a later split into services possible.
 | bom            | built   | nicknames, matching, bundle rules, BOMs, Voice-to-BOM         |
 | suppliers      | built   | suppliers, price lists, company accounts and discounts        |
 | documents      | built   | branded PDFs rendered by the worker and stored in S3          |
+| client-links   | built   | homeowner links (no sign-in), sending documents by email/SMS  |
+| notifications  | built   | in-app notifications, push, email and SMS to clients          |
 | video, billing | planned | see the roadmap phases in the system design                   |
 
 ## Request flow

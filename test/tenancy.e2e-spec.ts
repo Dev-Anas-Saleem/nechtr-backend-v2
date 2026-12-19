@@ -7,6 +7,7 @@ import {
   bomLines,
   boms,
   bundleRules,
+  clientLinks,
   companies,
   companyNicknames,
   companySettings,
@@ -17,6 +18,7 @@ import {
   fixturePlacements,
   fixtures,
   mediaAssets,
+  messages,
   notifications,
   projects,
   properties,
@@ -555,6 +557,65 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /documents_project_fk/,
+    );
+  });
+
+  it("hides another company's client links and messages", async () => {
+    const projectB = newId();
+    const documentB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(documents).values({
+          id: documentB,
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'project_summary',
+          title: 'B doc',
+          storageKey: `companies/${companyB}/documents/${documentB}.pdf`,
+        });
+        await tx.insert(clientLinks).values({
+          id: newId(),
+          companyId: companyB,
+          purpose: 'document',
+          documentId: documentB,
+          expiresAt: new Date(Date.now() + 86_400_000),
+        });
+        await tx.insert(messages).values({
+          id: newId(),
+          companyId: companyB,
+          channel: 'sms',
+          recipient: '+15125550100',
+          body: 'hi',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        links: await tx.select().from(clientLinks),
+        messages: await tx.select().from(messages),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.links.every((l) => l.companyId === companyA)).toBe(true);
+    expect(visible.messages.every((m) => m.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(clientLinks).values({
+            id: newId(),
+            companyId: companyA,
+            purpose: 'document',
+            documentId: documentB,
+            expiresAt: new Date(),
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /client_links_document_fk/,
     );
   });
 

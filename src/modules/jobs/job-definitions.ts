@@ -51,6 +51,13 @@ export const JOB_DEFINITIONS = {
     attemptTimeoutSeconds: 60,
     deadlineSeconds: 900,
   },
+  /** Sends one email or text to a client through SES or Twilio. */
+  'message.send': {
+    queue: 'notify',
+    maxAttempts: 5,
+    attemptTimeoutSeconds: 30,
+    deadlineSeconds: 3600,
+  },
   /** Hands one domain event to one subscriber (see events/domain-events.ts). */
   'event.deliver': {
     queue: 'events',

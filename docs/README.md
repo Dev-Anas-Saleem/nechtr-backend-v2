@@ -10,6 +10,7 @@ implements it.
 - [Media](architecture/media.md): presigned uploads and downloads in S3
 - [Rendering](architecture/rendering.md): night renders through Replicate
 - [Documents](architecture/documents.md): branded PDFs made by the worker
+- [Client links, email and SMS](architecture/client-links.md): reaching homeowners without sign-in
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push

@@ -90,6 +90,11 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `GET /v1/projects/{id}/renders[/{renderId}]`                          | `project.read`                             | renders with status and image URL                                    |
 | `POST /v1/projects/{id}/documents`                                    | `document.create`                          | make a PDF (202 + job)                                               |
 | `GET /v1/projects/{id}/documents`, `GET /v1/documents/{id}`           | `document.read`                            | documents with download link when ready                              |
+| `POST /v1/documents/{id}/send`                                        | `document.send`                            | email or text a secure link (or only make one)                       |
+| `GET /v1/documents/{id}/links`                                        | `document.read`                            | links with view counts                                               |
+| `POST /v1/client-links/{id}/revoke`                                   | `document.send`                            | turn a link off                                                      |
+| `GET /v1/messages/{id}`                                               | `document.read`                            | an email or text and whether it went out                             |
+| `GET /v1/public/links/{token}[/document]`                             | public, rate limited                       | what a homeowner's link opens                                        |
 | `GET /v1/notifications?unreadOnly=`                                   | `company.read`                             | the caller's notifications, with `unreadCount`                       |
 | `POST /v1/notifications/{id}/read`, `POST /v1/notifications/read-all` | `company.read`                             | mark read                                                            |
 | `POST /v1/me/devices`, `DELETE /v1/me/devices/{id}`                   | signed in                                  | register a device for push, or stop                                  |

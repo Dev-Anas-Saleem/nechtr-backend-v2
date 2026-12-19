@@ -34,6 +34,23 @@ describe('loadEnv', () => {
     );
   });
 
+  it('refuses the development link secret in production', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        NODE_ENV: 'production',
+        FIREBASE_PROJECT_ID: 'p',
+        S3_BUCKET: 'b',
+      }),
+    ).toThrow(/CLIENT_LINK_SECRET/);
+  });
+
+  it('requires Twilio credentials for SMS_PROVIDER=twilio', () => {
+    expect(() => loadEnv({ ...base, AUTH_MODE: 'dev', SMS_PROVIDER: 'twilio' })).toThrow(
+      /TWILIO_ACCOUNT_SID/,
+    );
+  });
+
   it('requires a Firebase project id in firebase mode', () => {
     expect(() => loadEnv({ ...base, AUTH_MODE: 'firebase' })).toThrow(/FIREBASE_PROJECT_ID/);
   });
@@ -44,6 +61,7 @@ describe('loadEnv', () => {
       NODE_ENV: 'production',
       FIREBASE_PROJECT_ID: 'nechtr-prod',
       S3_BUCKET: 'nechtr-media-prod',
+      CLIENT_LINK_SECRET: 'x'.repeat(48),
     });
 
     expect(env.OPENAPI_ENABLED).toBe(false);

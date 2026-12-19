@@ -19,11 +19,14 @@ import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
 import { DocumentsWorkerModule } from '../src/modules/documents/documents.module.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
+import { EmailSender } from '../src/modules/notifications/channels/email-sender.js';
+import { SmsSender } from '../src/modules/notifications/channels/sms-sender.js';
 import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
 import { PushSender } from '../src/modules/notifications/push-sender.js';
 import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
 import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
 import { setupApp } from '../src/setup-app.js';
+import { FakeEmailSender, FakeSmsSender } from './fakes/fake-message-senders.js';
 import { FakePushSender } from './fakes/fake-push-sender.js';
 import { FakeReplicateClient } from './fakes/fake-replicate.js';
 import { MemoryObjectStorage } from './fakes/memory-object-storage.js';
@@ -38,6 +41,9 @@ export interface TestApp {
   replicate: FakeReplicateClient;
   /** Records pushes the worker sends. */
   push: FakePushSender;
+  /** Records emails and texts the worker sends. */
+  email: FakeEmailSender;
+  sms: FakeSmsSender;
   close: () => Promise<void>;
 }
 
@@ -48,6 +54,8 @@ export async function createTestApp(
   const storage = new MemoryObjectStorage();
   const replicate = new FakeReplicateClient();
   const push = new FakePushSender();
+  const email = new FakeEmailSender();
+  const sms = new FakeSmsSender();
   const moduleRef = await Test.createTestingModule({
     imports: options.worker
       ? [
@@ -67,6 +75,10 @@ export async function createTestApp(
     .useValue(replicate)
     .overrideProvider(PushSender)
     .useValue(push)
+    .overrideProvider(EmailSender)
+    .useValue(email)
+    .overrideProvider(SmsSender)
+    .useValue(sms)
     .compile();
   const app = moduleRef.createNestApplication({ logger: false });
 
@@ -80,6 +92,8 @@ export async function createTestApp(
     storage,
     replicate,
     push,
+    email,
+    sms,
     close: () => app.close(),
   };
 }

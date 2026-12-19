@@ -218,6 +218,20 @@
       "when": 1797652264346,
       "tag": "0030_documents_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797652623401,
+      "tag": "0031_client_links_and_messages",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797652624050,
+      "tag": "0032_client_links_and_messages_rls",
+      "breakpoints": true
     }
   ]
 }

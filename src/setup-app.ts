@@ -25,6 +25,14 @@ export function setupApp(app: INestApplication): void {
     next();
   });
 
+  if (env.TRUST_PROXY_HOPS > 0) {
+    // Behind a load balancer: req.ip is the client's, which public rate limits count by.
+    (app.getHttpAdapter().getInstance() as { set: (key: string, value: number) => void }).set(
+      'trust proxy',
+      env.TRUST_PROXY_HOPS,
+    );
+  }
+
   app.useLogger(app.get(Logger));
   app.use(helmet());
   app.enableCors({ origin: env.CORS_ORIGINS, exposedHeaders: ['X-Request-Id'] });
