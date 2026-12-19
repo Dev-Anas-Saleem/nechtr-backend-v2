@@ -16,14 +16,15 @@ npm install
 cp .env.example .env               # local defaults: dev sign-in, local S3, fake renders, logged pushes
 docker compose up -d postgres redis s3
 npm run db:migrate
-npm run db:seed                    # demo brand, 6 fixtures, accessories, bundle rules, a supplier
+npm run db:seed                    # demo brand, 6 fixtures, accessories, bundle rules, a supplier,
+                                   # and a demo company with two clients for dev:anas
 ```
 
 Then, in two terminals:
 
 ```bash
 npm run start:dev                  # API on http://localhost:3000
-npm run start:worker:dev           # worker: runs renders, voice parsing and notifications
+npm run start:worker:dev           # worker: renders, voice parsing, PDFs, email/SMS, notifications
 ```
 
 `.env` is read automatically by the API, the worker, `db:migrate` and `db:seed`.
@@ -41,10 +42,23 @@ scene, upload a photo to storage, place two catalog fixtures, request a render, 
 read the "render ready" notification and the project's audit history. Then the Voice-to-BOM
 part: start a parts list (BOM) from the design, send a spoken list as text, confirm the matches
 (one by hand, which teaches the company a nickname), price it with the demo supplier and export
-the order CSV. It ends with `All steps passed.`
+the order CSV. Then the business side: create the client and their property first (the project
+belongs to that property), set the company's labor rate, markup, tax and deposit, move the project
+to the `proposed` stage, make a branded PDF, email it to the client as a secure link, open that
+link as the homeowner (no sign-in) and read the "opened your link" notification. It ends with
+`All steps passed.` and prints the client link, which you can open in a browser to see the PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
 rules. `db:seed` is safe to run again; it updates the demo data in place.
+
+Email and SMS need no keys either: `EMAIL_PROVIDER=log` and `SMS_PROVIDER=log` (the defaults)
+print each message, with its link, in the worker log as `Email (not sent: ...)`. Set
+`EMAIL_PROVIDER=ses` or `SMS_PROVIDER=twilio` to send for real (see
+[operations](operations.md#environment-variables)).
+
+`db:seed` also makes "Demo Landscape Lighting", owned by the dev user `anas`, with two clients,
+their properties and a project each. It prints the `X-Company-Id` to use with
+`dev:anas:anas@example.com`.
 
 ### If something fails
 
@@ -76,8 +90,15 @@ COMPANY=$(curl -s -X POST $API/v1/companies -H "$AUTH" -H 'Content-Type: applica
   -d '{"name":"Glow Lighting"}' | jq -r .id)
 H=(-H "$AUTH" -H "X-Company-Id: $COMPANY" -H 'Content-Type: application/json')
 
+# Client and their property (one call), then a project at that property
+CUSTOMER=$(curl -s -X POST $API/v1/customers "${H[@]}" -d '{"name":"Dana Johnson",
+  "email":"dana@example.com","phone":"(512) 555-0100","preferredChannel":"email",
+  "property":{"addressLine1":"12 Oak Lane","city":"Austin","region":"TX","postalCode":"78701"}}')
+PROPERTY=$(echo "$CUSTOMER" | jq -r '.properties[0].id')
+
 # Project and scene
-PROJECT=$(curl -s -X POST $API/v1/projects "${H[@]}" -d '{"name":"Johnson residence"}' | jq -r .id)
+PROJECT=$(curl -s -X POST $API/v1/projects "${H[@]}" \
+  -d "{\"name\":\"Johnson residence\",\"propertyId\":\"$PROPERTY\"}" | jq -r .id)
 SCENE=$(curl -s -X POST $API/v1/projects/$PROJECT/scenes "${H[@]}" -d '{"name":"Front yard"}' | jq -r .id)
 
 # Photo: ask for an upload URL, PUT the file there, then confirm
@@ -132,6 +153,34 @@ curl -s $API/v1/projects/$PROJECT/boms/$BOM/pricing "${H[@]}" | jq '.[0] | {subt
 curl -s "$API/v1/projects/$PROJECT/boms/$BOM/export.csv?supplierId=<supplier id>" "${H[@]}"
 ```
 
+### Pricing, a PDF and the client link by hand
+
+Continuing with `$PROJECT` (it must belong to a property whose client has an email):
+
+```bash
+# Company pricing: read the version, then change what you need
+V=$(curl -s $API/v1/companies/current/settings "${H[@]}" | jq .version)
+curl -s -X PATCH $API/v1/companies/current/settings "${H[@]}" \
+  -d "{\"version\":$V,\"laborRateCents\":8500,\"markupPercent\":35,\"taxRatePercent\":8.25}"
+
+# Move the project along the pipeline (lead, design, proposed, won, ...)
+PV=$(curl -s $API/v1/projects/$PROJECT "${H[@]}" | jq .version)
+curl -s -X PATCH $API/v1/projects/$PROJECT "${H[@]}" -d "{\"version\":$PV,\"stage\":\"proposed\"}"
+
+# Branded PDF (202 Accepted, made by the worker). Poll until status is ready
+DOC=$(curl -s -X POST $API/v1/projects/$PROJECT/documents "${H[@]}" \
+  -H "Idempotency-Key: $(uuidgen)" -d '{"kind":"project_summary"}' | jq -r .document.id)
+curl -s $API/v1/documents/$DOC "${H[@]}" | jq '{status, pageCount, downloadUrl}'
+
+# Send it to the client as a secure link (email or sms); the worker log shows the message
+SENT=$(curl -s -X POST $API/v1/documents/$DOC/send "${H[@]}" -d '{"channel":"email"}')
+curl -s $API/v1/messages/$(echo "$SENT" | jq -r .message.id) "${H[@]}" | jq '{status, recipient}'
+
+# The homeowner's side, no sign-in: a browser is redirected to the PDF, JSON shows the summary
+curl -s -H 'Accept: application/json' "$(echo "$SENT" | jq -r .link.url)" | jq
+curl -s $API/v1/notifications "${H[@]}" | jq '.items[0].title'
+```
+
 ### On Windows (PowerShell)
 
 `npm run smoke` works the same in PowerShell. For calls by hand, `Invoke-RestMethod` replaces
@@ -144,8 +193,14 @@ $company = Invoke-RestMethod -Method Post "$API/v1/companies" -Headers $H `
   -ContentType "application/json" -Body '{"name":"Glow Lighting"}'
 $H["X-Company-Id"] = $company.id
 
+$customer = Invoke-RestMethod -Method Post "$API/v1/customers" -Headers $H `
+  -ContentType "application/json" -Body (@{
+    name = "Dana Johnson"; email = "dana@example.com"; preferredChannel = "email"
+    property = @{ addressLine1 = "12 Oak Lane"; city = "Austin"; region = "TX"; postalCode = "78701" }
+  } | ConvertTo-Json)
 $project = Invoke-RestMethod -Method Post "$API/v1/projects" -Headers $H `
-  -ContentType "application/json" -Body '{"name":"Johnson residence"}'
+  -ContentType "application/json" `
+  -Body (@{ name = "Johnson residence"; propertyId = $customer.properties[0].id } | ConvertTo-Json)
 $bom = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/boms" -Headers $H `
   -ContentType "application/json" -Body '{"name":"Parts","fromDesign":false}'
 
@@ -156,6 +211,15 @@ $req = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/boms/$($b
 Start-Sleep 2
 $capture = Invoke-RestMethod "$API/v1/projects/$($project.id)/boms/$($bom.id)/voice/$($req.capture.id)" -Headers $H
 $capture.items | Select-Object quantity, phrase, @{ n = "match"; e = { $_.matches[0].fixture.name } }
+
+# A PDF for the project, emailed to the client as a secure link
+$doc = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/documents" `
+  -Headers ($H + @{ "Idempotency-Key" = [guid]::NewGuid().ToString() }) `
+  -ContentType "application/json" -Body '{"kind":"project_summary"}'
+Start-Sleep 3
+$sent = Invoke-RestMethod -Method Post "$API/v1/documents/$($doc.document.id)/send" -Headers $H `
+  -ContentType "application/json" -Body '{"channel":"email"}'
+Start-Process $sent.link.url        # opens the PDF in your browser, as the homeowner would
 ```
 
 ### Using Claude to read transcripts (optional)

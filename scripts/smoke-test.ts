@@ -2,7 +2,9 @@
  * Walks the whole flow against a running API and worker, the way the app will: sign in, create a
  * company, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
  * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
- * nickname, and price it with a supplier. Prints each step.
+ * nickname, and price it with a supplier; then set company pricing, move the project stage, make
+ * a branded PDF, email it to the client through a secure link and open that link as the client.
+ * Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
  *   npm run smoke -- path/to/yard.jpg   # uses your own JPEG
@@ -172,6 +174,7 @@ async function main(): Promise<void> {
   );
 
   await voiceToBom(project.id as string);
+  await foundation(project.id as string, customer.name as string);
   console.log('\nAll steps passed.');
 }
 
@@ -276,6 +279,117 @@ async function voiceToBom(projectId: string): Promise<void> {
   const csv = await callText('GET', `${bomPath}/export.csv?supplierId=${supplier.id}`);
 
   step('Exported the order CSV', csv.trim().split('\r\n').slice(0, 4).join('\n  ') + '\n  …');
+}
+
+/**
+ * Phase 4: company pricing, the project stage, a branded PDF, and sending it to the client through
+ * a secure link that works without signing in.
+ */
+async function foundation(projectId: string, clientName: string): Promise<void> {
+  const current = await call('GET', '/v1/companies/current/settings');
+  const settings = await call('PATCH', '/v1/companies/current/settings', {
+    version: current.version,
+    laborRateCents: 8500,
+    markupPercent: 35,
+    taxRatePercent: 8.25,
+    depositPercent: 50,
+    warrantyTerms: 'Fixtures: lifetime. Transformer: 10 years. Labor: 2 years.',
+    contactEmail: 'office@smoke-lighting.example',
+  });
+
+  step(
+    'Set the company pricing',
+    `labor ${money(settings.laborRateCents)}/h, markup ${settings.markupPercent}%, ` +
+      `tax ${settings.taxRatePercent}%, deposit ${settings.depositPercent}%`,
+  );
+
+  const project = await call('GET', `/v1/projects/${projectId}`);
+  const proposed = await call('PATCH', `/v1/projects/${projectId}`, {
+    version: project.version,
+    stage: 'proposed',
+  });
+
+  step('Moved the project stage', `${project.stage} → ${proposed.stage} (a domain event)`);
+
+  const requested = await call(
+    'POST',
+    `/v1/projects/${projectId}/documents`,
+    { kind: 'project_summary' },
+    { 'Idempotency-Key': randomUUID() },
+  );
+  let document: Json = requested.document;
+
+  for (let i = 0; i < 30 && document.status === 'pending'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    document = await call('GET', `/v1/documents/${document.id}`);
+  }
+
+  if (document.status !== 'ready') {
+    throw new Error(`The PDF was not made:\n${JSON.stringify(document, null, 2)}`);
+  }
+
+  const pdf = await fetch(document.downloadUrl);
+  const bytes = new Uint8Array(await pdf.arrayBuffer());
+
+  if (!pdf.ok || new TextDecoder().decode(bytes.subarray(0, 5)) !== '%PDF-') {
+    throw new Error(`The PDF did not download: ${pdf.status}`);
+  }
+
+  step(
+    'The worker made a branded PDF and stored it',
+    `"${document.title}", ${document.pageCount} page(s), ${bytes.byteLength} bytes, sha256 ${String(document.sha256).slice(0, 12)}…`,
+  );
+
+  const sent = await call('POST', `/v1/documents/${document.id}/send`, {
+    channel: 'email',
+    note: 'Great meeting you tonight!',
+  });
+  let message: Json = sent.message;
+
+  for (let i = 0; i < 30 && message.status === 'queued'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    message = await call('GET', `/v1/messages/${message.id}`);
+  }
+
+  if (message.status !== 'sent') {
+    throw new Error(`The email did not go out:\n${JSON.stringify(message, null, 2)}`);
+  }
+
+  step(
+    `Emailed ${clientName} a secure link (EMAIL_PROVIDER=log prints it in the worker log)`,
+    `to ${message.recipient}: "${message.subject}"`,
+  );
+
+  // The homeowner's side: no sign-in, only the link.
+  const opened = await fetch(sent.link.url, { headers: { Accept: 'application/json' } });
+  const view = (await opened.json()) as Json;
+
+  if (!opened.ok) {
+    throw new Error(`The client link did not open: ${opened.status} ${JSON.stringify(view)}`);
+  }
+
+  step(
+    'Opened the link as the homeowner, without signing in',
+    `${view.company.name} → "${view.document.title}" for ${view.clientName}`,
+  );
+
+  for (let i = 0; i < 30; i++) {
+    const page = await call('GET', '/v1/notifications');
+    const found = (page.items as Json[]).find((n) => n.data.linkId === sent.link.id);
+
+    if (found) {
+      step('The sender was told the client opened it', `"${found.title}"`);
+      console.log(
+        `\n  Open the PDF in your browser (until ${new Date(sent.link.expiresAt).toDateString()}):\n  ${sent.link.url}`,
+      );
+
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  throw new Error('No "opened your link" notification within 30 s. Is the worker running?');
 }
 
 function lines(bom: Json): string {
