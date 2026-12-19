@@ -39,8 +39,15 @@ leak working links. The row is what can turn a link off (`revoked_at`, `expires_
 The channel defaults to the client's preferred one, then email, then text. Messages are kept as
 history (`GET /v1/messages/{id}`). A message whose job failed shows as `failed` with the error.
 
+## Proposal links
+
+A link with `purpose: proposal` points at a proposal and its PDF. `GET /v1/public/links/{token}`
+answers with `purpose: "proposal"` (and `document: null` while the PDF renders); the client page
+then uses `/v1/public/links/{token}/proposal` to show, sign or decline it. Withdrawing or revising a
+proposal revokes its links. After signing, the link lasts a year and opens the signed copy.
+
 ## Later
 
-Proposals (view and sign), invoices (pay), booking confirmations and handover packs reuse the
-same links with new `purpose` values. Delivery webhooks from SES and Twilio (bounces, delivered)
+Invoices (pay), booking confirmations and handover packs will reuse the same links with new
+`purpose` values, as proposals do (`purpose: proposal`, see [proposals](proposals.md)). Delivery webhooks from SES and Twilio (bounces, delivered)
 and an unsubscribe list for marketing messages come with the first marketing feature.

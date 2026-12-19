@@ -3,7 +3,7 @@
  * Nechtr default bundle rules, and a demo supplier with prices, so the catalog, BOMs and pricing
  * are not empty when trying the app locally. Also a demo company owned by the dev user
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
- * to explore in Swagger. The specs and prices are generic examples, not a real product line.
+ * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send. The specs and prices are generic examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
@@ -20,11 +20,14 @@ import {
   companies,
   companyMemberships,
   companySettings,
+  companySuppliers,
   customers,
   fixtureBrands,
   fixtures,
   projects,
   properties,
+  proposalOptions,
+  proposals,
   supplierItems,
   suppliers,
   users,
@@ -223,7 +226,7 @@ const DEMO_CLIENTS = [
  * The demo company for `dev:anas:anas@example.com`. Only created once: if the company exists it
  * is left as it is, so changes made while exploring are kept.
  */
-async function seedDemoCompany(tx: SeedTx): Promise<void> {
+async function seedDemoCompany(tx: SeedTx): Promise<{ companyId: string; userId: string }> {
   await tx
     .insert(users)
     .values({
@@ -244,7 +247,7 @@ async function seedDemoCompany(tx: SeedTx): Promise<void> {
   if (existing) {
     console.log(`Demo company "${DEMO_COMPANY}" already there: X-Company-Id ${existing.id}`);
 
-    return;
+    return { companyId: existing.id, userId: user!.id };
   }
 
   const companyId = newId();
@@ -305,6 +308,80 @@ async function seedDemoCompany(tx: SeedTx): Promise<void> {
     `Demo company "${DEMO_COMPANY}" with ${DEMO_CLIENTS.length} clients and projects.\n` +
       `  Sign in as dev:${DEMO_USER.uid}:${DEMO_USER.email} with X-Company-Id ${companyId}`,
   );
+
+  return { companyId, userId: user!.id };
+}
+
+/**
+ * The demo company buys from the demo supplier, and the first client's project has a draft
+ * proposal with good, better and best options, ready to send. Added to a demo company made by an
+ * earlier seed too; left alone once the company has any proposal.
+ */
+async function seedDemoProposal(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+  supplierId: string,
+): Promise<void> {
+  const by = { createdBy: userId, updatedBy: userId };
+
+  await tx
+    .insert(companySuppliers)
+    .values({ id: newId(), companyId, supplierId, preferred: true, ...by })
+    .onConflictDoNothing();
+
+  const [any] = await tx
+    .select({ id: proposals.id })
+    .from(proposals)
+    .where(eq(proposals.companyId, companyId))
+    .limit(1);
+  const [project] = await tx
+    .select({ id: projects.id, name: projects.name })
+    .from(projects)
+    .where(
+      and(eq(projects.companyId, companyId), eq(projects.name, DEMO_CLIENTS[0]!.project.name)),
+    );
+
+  if (any || !project) {
+    return;
+  }
+
+  const proposalId = newId();
+  const options = [
+    {
+      name: 'Good',
+      description: 'The front of the house and the walkway: 8 path lights and 4 uplights.',
+      materialCostCents: 120_000,
+      laborHours: 6,
+    },
+    {
+      name: 'Better',
+      description: 'Adds the two oaks and the driveway, with a smart timer.',
+      materialCostCents: 185_000,
+      laborHours: 9,
+      discountCents: 10_000,
+    },
+    {
+      name: 'Best',
+      description: 'The whole property, front and back, with zones you control from an app.',
+      materialCostCents: 290_000,
+      laborHours: 14,
+    },
+  ].map((option, position) => ({ ...option, id: newId(), companyId, proposalId, position, ...by }));
+
+  await tx.insert(proposals).values({
+    id: proposalId,
+    companyId,
+    projectId: project.id,
+    number: 1001,
+    title: `Lighting proposal: ${project.name}`,
+    intro: 'Thanks for walking the yard with us. Here are three ways to light it.',
+    terms: 'Prices are good for 30 days. A 50% deposit schedules the install.',
+    validDays: 30,
+    recommendedOptionId: options[1]!.id,
+    ...by,
+  });
+  await tx.insert(proposalOptions).values(options);
+  console.log(`  Draft proposal 1001 with good, better and best options: ${proposalId}`);
 }
 
 async function main(): Promise<void> {
@@ -418,7 +495,7 @@ async function main(): Promise<void> {
         `${parts.length} accessories, ${RULES.length} default bundle rules, supplier "${SUPPLIER}".`,
       );
 
-      await seedDemoCompany(tx);
+      await seedDemoProposal(tx, await seedDemoCompany(tx), supplier!.id);
     });
   } finally {
     await pool.end();
