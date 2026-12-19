@@ -13,6 +13,7 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
+import { clientLinks } from './client-links.js';
 import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
 import { customers } from './customers.js';
@@ -181,6 +182,70 @@ export const proposalOptions = pgTable(
     check(
       'proposal_options_values_check',
       sql`${t.laborHours} >= 0 AND ${t.discountCents} >= 0 AND (${t.materialCostCents} IS NULL OR ${t.materialCostCents} >= 0)`,
+    ),
+  ],
+);
+
+export const SIGNATURE_METHODS = ['typed', 'drawn'] as const;
+export type SignatureMethod = (typeof SIGNATURE_METHODS)[number];
+
+/**
+ * The evidence of an electronic signature: who signed, what they agreed to, the exact document
+ * (its SHA-256), the option and price they chose, and where they signed from. One per proposal,
+ * written once and never changed: the app role may only insert and read it.
+ */
+export const proposalSignatures = pgTable(
+  'proposal_signatures',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    proposalId: uuid('proposal_id').notNull(),
+    optionId: uuid('option_id').notNull(),
+    /** The link they signed through: it was sent to them, which is how we know who they are. */
+    clientLinkId: uuid('client_link_id').notNull(),
+    signerName: text('signer_name').notNull(),
+    signerEmail: text('signer_email'),
+    method: text('method').$type<SignatureMethod>().notNull(),
+    /** Base64 PNG of a drawn signature. */
+    signaturePng: text('signature_png'),
+    /** The words they agreed to, exactly as shown. */
+    consentText: text('consent_text').notNull(),
+    documentId: uuid('document_id').notNull(),
+    documentSha256: text('document_sha256').notNull(),
+    optionName: text('option_name').notNull(),
+    totalCents: integer('total_cents').notNull(),
+    depositCents: integer('deposit_cents').notNull(),
+    currency: text('currency').notNull(),
+    ipAddress: text('ip_address'),
+    userAgent: text('user_agent'),
+    signedAt: timestamptz('signed_at').notNull().defaultNow(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'proposal_signatures_proposal_fk',
+      columns: [t.companyId, t.proposalId],
+      foreignColumns: [proposals.companyId, proposals.id],
+    }),
+    foreignKey({
+      name: 'proposal_signatures_option_fk',
+      columns: [t.companyId, t.optionId],
+      foreignColumns: [proposalOptions.companyId, proposalOptions.id],
+    }),
+    foreignKey({
+      name: 'proposal_signatures_client_link_fk',
+      columns: [t.companyId, t.clientLinkId],
+      foreignColumns: [clientLinks.companyId, clientLinks.id],
+    }),
+    foreignKey({
+      name: 'proposal_signatures_document_fk',
+      columns: [t.companyId, t.documentId],
+      foreignColumns: [documents.companyId, documents.id],
+    }),
+    unique('proposal_signatures_proposal_key').on(t.proposalId),
+    check('proposal_signatures_method_check', sql`${t.method} IN ('typed', 'drawn')`),
+    check(
+      'proposal_signatures_drawn_check',
+      sql`${t.method} <> 'drawn' OR ${t.signaturePng} IS NOT NULL`,
     ),
   ],
 );

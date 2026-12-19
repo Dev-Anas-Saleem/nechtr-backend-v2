@@ -24,11 +24,13 @@ import {
 import { RequirePermissions } from '../authz/decorators.js';
 import { ClientLinkDto } from '../client-links/client-links.dto.js';
 import { ProposalSendService } from './proposal-send.service.js';
+import { ProposalSigningService } from './proposal-signing.service.js';
 import {
   CreateProposalDto,
   CreateProposalOptionDto,
   ProposalDto,
   ProposalSentDto,
+  ProposalSignatureDto,
   SendProposalDto,
   UpdateProposalDto,
   UpdateProposalOptionDto,
@@ -41,6 +43,7 @@ export class ProposalsController {
   constructor(
     private readonly proposals: ProposalsService,
     private readonly sender: ProposalSendService,
+    private readonly signing: ProposalSigningService,
   ) {}
 
   @Post('projects/:projectId/proposals')
@@ -178,6 +181,20 @@ export class ProposalsController {
   @ApiOkResponse({ type: [ClientLinkDto] })
   links(@Param('proposalId', new ParseUUIDPipe()) proposalId: string): Promise<ClientLinkDto[]> {
     return this.sender.listLinks(proposalId);
+  }
+
+  @Get('proposals/:proposalId/signature')
+  @RequirePermissions('proposal.read')
+  @ApiOperation({
+    summary:
+      'The signature on a signed proposal: who, which option, the exact PDF, when, from where',
+  })
+  @ApiOkResponse({ type: ProposalSignatureDto })
+  @ApiNotFoundResponse({ description: 'proposal_not_found, signature_not_found' })
+  signature(
+    @Param('proposalId', new ParseUUIDPipe()) proposalId: string,
+  ): Promise<ProposalSignatureDto> {
+    return this.signing.signature(proposalId);
   }
 
   @Post('proposals/:proposalId/withdraw')

@@ -26,6 +26,28 @@ export interface DomainEventMap {
     title: string;
     customerId: string | null;
   };
+  /** The client chose an option and signed. Moves the project to won. */
+  'proposal.signed': {
+    proposalId: string;
+    number: number;
+    title: string;
+    optionName: string;
+    totalCents: number;
+    depositCents: number;
+    currency: string;
+    signerName: string;
+    customerName: string | null;
+    /** Who sent it, to tell them. */
+    sentBy: string | null;
+  };
+  'proposal.declined': {
+    proposalId: string;
+    number: number;
+    title: string;
+    reason: string | null;
+    customerName: string | null;
+    sentBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

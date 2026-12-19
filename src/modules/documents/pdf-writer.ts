@@ -85,6 +85,34 @@ export class PdfWriter {
     });
   }
 
+  /** Draws an image in the flow, left-aligned, at most `maxWidth` by `maxHeight`. */
+  image(image: PDFImage, maxWidth: number, maxHeight: number): void {
+    const scale = Math.min(maxWidth / image.width, maxHeight / image.height, 1);
+    const width = image.width * scale;
+    const height = image.height * scale;
+
+    this.ensure(height + 6);
+    this.y -= height;
+    this.page.drawImage(image, { x: MARGIN, y: this.y, width, height });
+    this.y -= 6;
+  }
+
+  /** A typed signature: the name in a large italic, on a line. */
+  async signatureLine(name: string): Promise<void> {
+    const font = await this.doc.embedFont(StandardFonts.TimesRomanItalic);
+
+    this.ensure(48);
+    this.y -= 34;
+    this.text(name, MARGIN + 4, this.y + 6, font, 26, INK);
+    this.page.drawLine({
+      start: { x: MARGIN, y: this.y },
+      end: { x: MARGIN + 260, y: this.y },
+      thickness: 0.75,
+      color: QUIET,
+    });
+    this.y -= 10;
+  }
+
   title(text: string): void {
     this.page.drawRectangle({
       x: MARGIN,
