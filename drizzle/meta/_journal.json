@@ -232,6 +232,20 @@
       "when": 1797652624050,
       "tag": "0032_client_links_and_messages_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797663601068,
+      "tag": "0033_proposals",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797663603287,
+      "tag": "0034_proposals_rls",
+      "breakpoints": true
     }
   ]
 }

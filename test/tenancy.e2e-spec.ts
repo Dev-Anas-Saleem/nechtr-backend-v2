@@ -22,6 +22,8 @@ import {
   notifications,
   projects,
   properties,
+  proposalOptions,
+  proposals,
   scenes,
   suppliers,
   voiceCaptures,
@@ -616,6 +618,50 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /client_links_document_fk/,
+    );
+  });
+
+  it("hides another company's proposals and refuses an option on one", async () => {
+    const projectB = newId();
+    const proposalB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(proposals).values({
+          id: proposalB,
+          companyId: companyB,
+          projectId: projectB,
+          number: 1001,
+          title: 'B proposal',
+          validDays: 30,
+        });
+        await tx
+          .insert(proposalOptions)
+          .values({ id: newId(), companyId: companyB, proposalId: proposalB, name: 'Good' });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        proposals: await tx.select().from(proposals),
+        options: await tx.select().from(proposalOptions),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.proposals.every((p) => p.companyId === companyA)).toBe(true);
+    expect(visible.options.every((o) => o.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(proposalOptions)
+            .values({ id: newId(), companyId: companyA, proposalId: proposalB, name: 'x' }),
+        { companyId: companyA, userId: null },
+      ),
+      /proposal_options_proposal_fk/,
     );
   });
 

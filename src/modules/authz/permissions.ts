@@ -37,6 +37,9 @@ export const PERMISSIONS = [
   'document.read',
   'document.create',
   'document.send',
+  'proposal.read',
+  'proposal.edit',
+  'proposal.send',
   'job.read',
   'audit.read',
 ] as const;
@@ -53,6 +56,7 @@ const VIEWER: Permission[] = [
   'project.read',
   'bom.read',
   'document.read',
+  'proposal.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -63,6 +67,8 @@ const SALES: Permission[] = [
   'bom.edit',
   'document.create',
   'document.send',
+  'proposal.edit',
+  'proposal.send',
 ];
 const DESIGNER: Permission[] = [...SALES, 'project.edit'];
 const ADMIN: Permission[] = [

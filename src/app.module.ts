@@ -16,6 +16,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
+import { ProposalsModule } from './modules/proposals/proposals.module.js';
 import { RenderingModule } from './modules/rendering/rendering.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
 
@@ -43,6 +44,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
     SuppliersModule,
     DocumentsModule,
     ClientLinksModule,
+    ProposalsModule,
   ],
 })
 export class AppModule {}

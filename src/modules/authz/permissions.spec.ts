@@ -37,6 +37,7 @@ describe('RBAC', () => {
   it('lets installers see the job and the client but no prices', () => {
     expect(roleHasPermissions('installer', ['project.read', 'customer.read'])).toBe(true);
     expect(roleHasPermissions('installer', ['bom.read'])).toBe(false);
+    expect(roleHasPermissions('installer', ['proposal.read'])).toBe(false);
     expect(roleHasPermissions('installer', ['project.edit'])).toBe(false);
 
     for (const permission of ROLE_PERMISSIONS.installer) {
@@ -47,5 +48,11 @@ describe('RBAC', () => {
   it('lets sales request renders but not edit company settings', () => {
     expect(roleHasPermissions('sales', ['render.request'])).toBe(true);
     expect(roleHasPermissions('sales', ['company.settings.edit'])).toBe(false);
+  });
+
+  it('lets viewers read proposals, and sales write and send them', () => {
+    expect(roleHasPermissions('viewer', ['proposal.read'])).toBe(true);
+    expect(roleHasPermissions('viewer', ['proposal.edit'])).toBe(false);
+    expect(roleHasPermissions('sales', ['proposal.edit', 'proposal.send'])).toBe(true);
   });
 });
