@@ -55,37 +55,43 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 
 ## Endpoints so far
 
-| Method and path                                                       | Permission                                 | Purpose                                             |
-| --------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------- |
-| `GET /health/live`, `GET /health/ready`                               | public                                     | probes                                              |
-| `GET /v1/me`                                                          | signed in                                  | user and memberships                                |
-| `POST /v1/companies`                                                  | signed in                                  | create a company; caller becomes owner              |
-| `GET /v1/companies/current`                                           | `company.read`                             | current company                                     |
-| `PATCH /v1/companies/current`                                         | `company.settings.edit`                    | update name, settings, branding                     |
-| `GET /v1/companies/current/members`                                   | `company.members.read`                     | members                                             |
-| `GET /v1/audit-events`                                                | `audit.read`                               | audit history, filter by target or project          |
-| `POST /v1/projects`                                                   | `project.edit`                             | create a project (client-made id allowed)           |
-| `GET /v1/projects`                                                    | `project.read`                             | list; filter by `status`, search with `q`           |
-| `GET /v1/projects/{id}`                                               | `project.read`                             | one project                                         |
-| `PATCH /v1/projects/{id}`                                             | `project.edit`                             | update with `version`                               |
-| `DELETE /v1/projects/{id}`                                            | `project.delete`                           | soft delete                                         |
-| `POST /v1/projects/{id}/scenes`                                       | `project.edit`                             | add a scene                                         |
-| `GET /v1/projects/{id}/scenes`                                        | `project.read`                             | scenes in display order                             |
-| `GET, PATCH, DELETE /v1/projects/{id}/scenes/{sceneId}`               | `project.read` / `project.edit`            | one scene                                           |
-| `POST /v1/projects/{id}/media/uploads`                                | `project.edit`                             | start a photo upload (presigned PUT)                |
-| `POST /v1/projects/{id}/media/{mediaId}/complete`                     | `project.edit`                             | confirm the upload                                  |
-| `GET /v1/projects/{id}/media[/{mediaId}]`                             | `project.read`                             | files with download URLs                            |
-| `PUT /v1/projects/{id}/scenes/{sceneId}/photo`                        | `project.edit`                             | choose or clear a scene's photo                     |
-| `GET, POST /v1/projects/{id}/scenes/{sceneId}/placements`             | `project.read` / `project.edit`            | fixtures placed on the photo                        |
-| `PATCH, DELETE …/placements/{placementId}`                            | `project.edit`                             | move, aim, swap or remove                           |
-| `POST /v1/projects/{id}/scenes/{sceneId}/renders`                     | `render.request`                           | request a night render (202 + job)                  |
-| `GET /v1/projects/{id}/renders[/{renderId}]`                          | `project.read`                             | renders with status and image URL                   |
-| `GET /v1/notifications?unreadOnly=`                                   | `company.read`                             | the caller's notifications, with `unreadCount`      |
-| `POST /v1/notifications/{id}/read`, `POST /v1/notifications/read-all` | `company.read`                             | mark read                                           |
-| `POST /v1/me/devices`, `DELETE /v1/me/devices/{id}`                   | signed in                                  | register a device for push, or stop                 |
-| `GET /v1/catalog/brands`                                              | signed in                                  | fixture brands                                      |
-| `GET /v1/catalog/fixtures[/{id}]`                                     | signed in                                  | search by `q`, `brandId`, `fixtureType`, `beamType` |
-| `GET, POST /v1/admin/catalog/brands`, `PATCH …/{id}`                  | platform `super_admin` or `catalog_editor` | edit brands                                         |
-| `GET, POST /v1/admin/catalog/fixtures`, `PATCH …/{id}`                | platform `super_admin` or `catalog_editor` | edit or retire fixtures                             |
-| `GET /v1/jobs/{id}`                                                   | `job.read`                                 | job status and result                               |
-| `GET /v1/admin/companies`                                             | platform `super_admin` or `support`        | admin list of companies                             |
+| Method and path                                                       | Permission                                 | Purpose                                                               |
+| --------------------------------------------------------------------- | ------------------------------------------ | --------------------------------------------------------------------- |
+| `GET /health/live`, `GET /health/ready`                               | public                                     | probes                                                                |
+| `GET /v1/me`                                                          | signed in                                  | user and memberships                                                  |
+| `POST /v1/companies`                                                  | signed in                                  | create a company; caller becomes owner                                |
+| `GET /v1/companies/current`                                           | `company.read`                             | current company                                                       |
+| `PATCH /v1/companies/current`                                         | `company.settings.edit`                    | update name, settings, branding                                       |
+| `GET /v1/companies/current/members`                                   | `company.members.read`                     | members                                                               |
+| `GET /v1/audit-events`                                                | `audit.read`                               | audit history, filter by target or project                            |
+| `POST /v1/customers`                                                  | `customer.edit`                            | add a client, optionally with a first property                        |
+| `GET /v1/customers?q=`                                                | `customer.read`                            | clients; search name, email, phone                                    |
+| `GET, PATCH /v1/customers/{id}`                                       | `customer.read` / `customer.edit`          | one client with properties; update                                    |
+| `DELETE /v1/customers/{id}`                                           | `customer.delete`                          | soft delete with their properties                                     |
+| `GET, POST /v1/customers/{id}/properties`                             | `customer.read` / `customer.edit`          | a client's properties                                                 |
+| `GET, PATCH, DELETE …/properties/{propertyId}`                        | `customer.*`                               | one property                                                          |
+| `POST /v1/projects`                                                   | `project.edit`                             | create a project at a property (`propertyId`)                         |
+| `GET /v1/projects`                                                    | `project.read`                             | list; filter by `status`, `propertyId`, `customerId`, search with `q` |
+| `GET /v1/projects/{id}`                                               | `project.read`                             | one project                                                           |
+| `PATCH /v1/projects/{id}`                                             | `project.edit`                             | update with `version`                                                 |
+| `DELETE /v1/projects/{id}`                                            | `project.delete`                           | soft delete                                                           |
+| `POST /v1/projects/{id}/scenes`                                       | `project.edit`                             | add a scene                                                           |
+| `GET /v1/projects/{id}/scenes`                                        | `project.read`                             | scenes in display order                                               |
+| `GET, PATCH, DELETE /v1/projects/{id}/scenes/{sceneId}`               | `project.read` / `project.edit`            | one scene                                                             |
+| `POST /v1/projects/{id}/media/uploads`                                | `project.edit`                             | start a photo upload (presigned PUT)                                  |
+| `POST /v1/projects/{id}/media/{mediaId}/complete`                     | `project.edit`                             | confirm the upload                                                    |
+| `GET /v1/projects/{id}/media[/{mediaId}]`                             | `project.read`                             | files with download URLs                                              |
+| `PUT /v1/projects/{id}/scenes/{sceneId}/photo`                        | `project.edit`                             | choose or clear a scene's photo                                       |
+| `GET, POST /v1/projects/{id}/scenes/{sceneId}/placements`             | `project.read` / `project.edit`            | fixtures placed on the photo                                          |
+| `PATCH, DELETE …/placements/{placementId}`                            | `project.edit`                             | move, aim, swap or remove                                             |
+| `POST /v1/projects/{id}/scenes/{sceneId}/renders`                     | `render.request`                           | request a night render (202 + job)                                    |
+| `GET /v1/projects/{id}/renders[/{renderId}]`                          | `project.read`                             | renders with status and image URL                                     |
+| `GET /v1/notifications?unreadOnly=`                                   | `company.read`                             | the caller's notifications, with `unreadCount`                        |
+| `POST /v1/notifications/{id}/read`, `POST /v1/notifications/read-all` | `company.read`                             | mark read                                                             |
+| `POST /v1/me/devices`, `DELETE /v1/me/devices/{id}`                   | signed in                                  | register a device for push, or stop                                   |
+| `GET /v1/catalog/brands`                                              | signed in                                  | fixture brands                                                        |
+| `GET /v1/catalog/fixtures[/{id}]`                                     | signed in                                  | search by `q`, `brandId`, `fixtureType`, `beamType`                   |
+| `GET, POST /v1/admin/catalog/brands`, `PATCH …/{id}`                  | platform `super_admin` or `catalog_editor` | edit brands                                                           |
+| `GET, POST /v1/admin/catalog/fixtures`, `PATCH …/{id}`                | platform `super_admin` or `catalog_editor` | edit or retire fixtures                                               |
+| `GET /v1/jobs/{id}`                                                   | `job.read`                                 | job status and result                                                 |
+| `GET /v1/admin/companies`                                             | platform `super_admin` or `support`        | admin list of companies                                               |
