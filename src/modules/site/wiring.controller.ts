@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Delete,
+  Get,
   HttpCode,
   HttpStatus,
   Param,
@@ -21,6 +22,8 @@ import {
 } from '@nestjs/swagger';
 
 import { RequirePermissions } from '../authz/decorators.js';
+import { ApplySuggestionsDto, ElectricalCheckDto } from './electrical-check.dto.js';
+import { ElectricalCheckService } from './electrical-check.service.js';
 import {
   CreateTransformerDto,
   CreateWireRunDto,
@@ -34,7 +37,38 @@ import { WiringService } from './wiring.service.js';
 @ApiTags('site survey')
 @Controller({ path: 'projects/:projectId/survey', version: '1' })
 export class WiringController {
-  constructor(private readonly wiring: WiringService) {}
+  constructor(
+    private readonly wiring: WiringService,
+    private readonly electrical: ElectricalCheckService,
+  ) {}
+
+  @Get('electrical-check')
+  @RequirePermissions('survey.read')
+  @ApiOperation({
+    summary: 'Voltage at every fixture, transformer loads, and what to change',
+    description:
+      'Computed live from the runs, the catalog and the company rules. ok is false when any ' +
+      'fixture is out of range, a cable carries too much current, or a transformer is overloaded.',
+  })
+  @ApiOkResponse({ type: ElectricalCheckDto })
+  @ApiNotFoundResponse({ description: 'project_not_found or site_survey_not_found' })
+  check(@Param('projectId', new ParseUUIDPipe()) projectId: string): Promise<ElectricalCheckDto> {
+    return this.electrical.check(projectId);
+  }
+
+  @Post('electrical-check/apply')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('survey.edit')
+  @ApiOperation({
+    summary: "Set runs' cable gauge and tap to the check's suggestions (audited), then check again",
+  })
+  @ApiOkResponse({ type: ElectricalCheckDto })
+  apply(
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Body() body: ApplySuggestionsDto,
+  ): Promise<ElectricalCheckDto> {
+    return this.electrical.apply(projectId, body);
+  }
 
   @Post('transformers')
   @HttpCode(HttpStatus.CREATED)

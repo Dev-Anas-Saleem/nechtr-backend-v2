@@ -36,6 +36,9 @@ const DEFAULTS: Omit<EffectiveSettings, 'companyId'> = {
   taxLabor: false,
   depositPercent: 0,
   proposalValidDays: 30,
+  minFixtureVoltage: 10,
+  maxFixtureVoltage: 15,
+  transformerMaxLoadPercent: 80,
   proposalTerms: null,
   warrantyTerms: null,
   businessHours: [],
@@ -56,6 +59,9 @@ const EDITABLE = [
   'taxLabor',
   'depositPercent',
   'proposalValidDays',
+  'minFixtureVoltage',
+  'maxFixtureVoltage',
+  'transformerMaxLoadPercent',
   'proposalTerms',
   'warrantyTerms',
   'businessHours',
@@ -75,6 +81,9 @@ const REQUIRED = new Set<string>([
   'taxLabor',
   'depositPercent',
   'proposalValidDays',
+  'minFixtureVoltage',
+  'maxFixtureVoltage',
+  'transformerMaxLoadPercent',
   'businessHours',
 ]);
 
@@ -106,7 +115,14 @@ export class CompanySettingsService {
         throw AppError.versionConflict('company settings', await this.toDto(before));
       }
 
-      const after = await this.save(tx, companyId, actor.userId, before, pickEditable(input));
+      const changes = pickEditable(input);
+
+      assertVoltageRange(
+        changes.minFixtureVoltage ?? before.minFixtureVoltage,
+        changes.maxFixtureVoltage ?? before.maxFixtureVoltage,
+      );
+
+      const after = await this.save(tx, companyId, actor.userId, before, changes);
 
       await this.audit.record(tx, {
         action: 'company.settings_updated',
@@ -239,6 +255,9 @@ export class CompanySettingsService {
       taxLabor: row.taxLabor,
       depositPercent: row.depositPercent,
       proposalValidDays: row.proposalValidDays,
+      minFixtureVoltage: row.minFixtureVoltage,
+      maxFixtureVoltage: row.maxFixtureVoltage,
+      transformerMaxLoadPercent: row.transformerMaxLoadPercent,
       proposalTerms: row.proposalTerms,
       warrantyTerms: row.warrantyTerms,
       businessHours: row.businessHours,
@@ -251,6 +270,21 @@ export class CompanySettingsService {
         : null,
       version: row.version,
     };
+  }
+}
+
+function assertVoltageRange(min: number, max: number): void {
+  if (min >= max) {
+    throw new AppError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation_failed',
+      'minFixtureVoltage must be lower than maxFixtureVoltage',
+      {
+        errors: [
+          { field: 'minFixtureVoltage', messages: ['must be lower than maxFixtureVoltage'] },
+        ],
+      },
+    );
   }
 }
 
