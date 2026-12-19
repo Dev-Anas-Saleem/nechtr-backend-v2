@@ -12,6 +12,7 @@ import { AuditService } from '../audit/audit.service.js';
 import type { ClientSummaryDto } from '../customers/customers.dto.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { PropertiesService } from '../customers/properties.service.js';
+import { DomainEventsService } from '../jobs/events/domain-events.service.js';
 import type {
   CreateProjectDto,
   ProjectDto,
@@ -23,10 +24,10 @@ import type {
 export type ProjectRow = typeof projects.$inferSelect;
 
 /** Fields copied from create and update requests, and recorded in the audit log. */
-const EDITABLE = ['name', 'status', 'propertyId', 'notes'] as const;
+const EDITABLE = ['name', 'stage', 'propertyId', 'notes'] as const;
 
 /** Fields that cannot be cleared: a null in a PATCH leaves them unchanged. */
-const REQUIRED = new Set<string>(['name', 'status']);
+const REQUIRED = new Set<string>(['name', 'stage']);
 
 @Injectable()
 export class ProjectsService {
@@ -36,6 +37,7 @@ export class ProjectsService {
     private readonly context: RequestContext,
     private readonly customers: CustomersService,
     private readonly properties: PropertiesService,
+    private readonly events: DomainEventsService,
   ) {}
 
   async create(input: CreateProjectDto): Promise<ProjectDto> {
@@ -83,8 +85,8 @@ export class ProjectsService {
     const { companyId } = this.context.requireTenant();
     const filters: SQL[] = [eq(projects.companyId, companyId), isNull(projects.deletedAt)];
 
-    if (query.status) {
-      filters.push(eq(projects.status, query.status));
+    if (query.stage) {
+      filters.push(eq(projects.stage, query.stage));
     }
 
     if (query.propertyId) {
@@ -156,10 +158,12 @@ export class ProjectsService {
         await this.properties.requireInTx(tx, changes.propertyId);
       }
 
+      const stageChanged = changes.stage !== undefined && changes.stage !== before.stage;
       const [after] = await tx
         .update(projects)
         .set({
           ...changes,
+          ...(stageChanged && { stageChangedAt: new Date() }),
           updatedAt: new Date(),
           updatedBy: actor.userId,
           version: sql`${projects.version} + 1`,
@@ -175,6 +179,14 @@ export class ProjectsService {
         before: pickAudited(before),
         after: pickAudited(after!),
       });
+
+      if (stageChanged) {
+        await this.events.publish(tx, {
+          type: 'project.stage_changed',
+          projectId: id,
+          data: { projectId: id, from: before.stage, to: after!.stage },
+        });
+      }
 
       return this.toDto(tx, after!);
     });
@@ -276,7 +288,8 @@ export function toProjectDto(
   return {
     id: row.id,
     name: row.name,
-    status: row.status,
+    stage: row.stage,
+    stageChangedAt: row.stageChangedAt,
     propertyId: row.propertyId,
     client: (row.propertyId && clients.get(row.propertyId)) || null,
     notes: row.notes,

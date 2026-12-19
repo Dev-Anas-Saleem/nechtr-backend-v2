@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import type { INestApplication } from '@nestjs/common';
+import type { INestApplication, Provider } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { eq } from 'drizzle-orm';
 import request from 'supertest';
@@ -41,7 +41,9 @@ export interface TestApp {
 }
 
 /** The real API (and optionally the worker) in one process, against the test database. */
-export async function createTestApp(options: { worker?: boolean } = {}): Promise<TestApp> {
+export async function createTestApp(
+  options: { worker?: boolean; providers?: Provider[] } = {},
+): Promise<TestApp> {
   const storage = new MemoryObjectStorage();
   const replicate = new FakeReplicateClient();
   const push = new FakePushSender();
@@ -55,6 +57,7 @@ export async function createTestApp(options: { worker?: boolean } = {}): Promise
           BomWorkerModule,
         ]
       : [AppModule],
+    providers: options.providers ?? [],
   })
     .overrideProvider(ObjectStorage)
     .useValue(storage)

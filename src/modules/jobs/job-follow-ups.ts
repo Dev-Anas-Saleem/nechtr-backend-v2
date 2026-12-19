@@ -1,11 +1,7 @@
-import { newId } from '../../common/ids.js';
 import type { Tx } from '../../database/database.service.js';
-import { jobs, outbox, type JobStatus } from '../../database/schema/index.js';
-import {
-  getJobDefinition,
-  JOB_DISPATCH_TOPIC,
-  type JobDispatchPayload,
-} from './job-definitions.js';
+import type { JobStatus } from '../../database/schema/index.js';
+import { getJobDefinition } from './job-definitions.js';
+import { insertQueuedJob } from './job-insert.js';
 
 export interface FinishedJob {
   id: string;
@@ -29,38 +25,12 @@ export async function queueJobFinishedFollowUps(tx: Tx, job: FinishedJob): Promi
     return;
   }
 
-  const definition = getJobDefinition('notify.job_finished')!;
   const payload: JobFinishedPayload = { jobId: job.id, status: job.status };
-  const [followUp] = await tx
-    .insert(jobs)
-    .values({
-      id: newId(),
-      companyId: job.companyId,
-      type: 'notify.job_finished',
-      queue: definition.queue,
-      payload: { ...payload },
-      maxAttempts: definition.maxAttempts,
-      idempotencyKey: `job.finished:${job.id}`,
-      deadlineAt: new Date(Date.now() + (definition.deadlineSeconds ?? 3600) * 1000),
-    })
-    .onConflictDoNothing()
-    .returning();
 
-  if (!followUp) {
-    return;
-  }
-
-  const dispatch: JobDispatchPayload = {
-    jobId: followUp.id,
-    type: followUp.type,
-    queue: definition.queue,
-    attempts: 0,
-  };
-
-  await tx.insert(outbox).values({
-    id: newId(),
+  await insertQueuedJob(tx, {
     companyId: job.companyId,
-    topic: JOB_DISPATCH_TOPIC,
-    payload: { ...dispatch },
+    type: 'notify.job_finished',
+    payload: { ...payload },
+    idempotencyKey: `job.finished:${job.id}`,
   });
 }

@@ -9,15 +9,19 @@ import { and, asc, eq, isNull, lte, sql } from 'drizzle-orm';
 
 import { APP_ENV } from '../../../config/config.module.js';
 import type { Env } from '../../../config/env.js';
-import { DatabaseService } from '../../../database/database.service.js';
+import { DatabaseService, type Tx } from '../../../database/database.service.js';
 import { outbox } from '../../../database/schema/index.js';
+import { DOMAIN_EVENT_TOPIC, type DomainEvent } from '../events/domain-events.js';
+import { fanOutEvent } from '../events/event-fan-out.js';
+import { EventSubscriberRegistry } from '../events/event-subscriber-registry.service.js';
 import { JOB_DISPATCH_TOPIC, type JobDispatchPayload } from '../job-definitions.js';
 import { QueueRegistry } from './queue-registry.service.js';
 
 const BATCH_SIZE = 100;
 
 /**
- * Publishes outbox rows. Polls PostgreSQL, hands job dispatches to BullMQ, marks rows published.
+ * Publishes outbox rows. Polls PostgreSQL, hands job dispatches to BullMQ, fans domain events out
+ * to their subscribers as delivery jobs, and marks rows published.
  * Several workers can run it at once: rows are claimed with FOR UPDATE SKIP LOCKED. If Redis
  * is down, rows stay unpublished and are retried on the next tick; nothing is lost.
  */
@@ -32,6 +36,7 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
   constructor(
     private readonly db: DatabaseService,
     private readonly queues: QueueRegistry,
+    private readonly subscribers: EventSubscriberRegistry,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -75,7 +80,13 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
 
       for (const row of rows) {
         try {
-          await this.publish(row.id, row.topic, row.payload);
+          if (row.topic === DOMAIN_EVENT_TOPIC) {
+            // A savepoint, so a failed fan-out leaves the rest of the batch intact.
+            await tx.transaction((sp) => this.fanOut(sp, row.payload));
+          } else {
+            await this.publish(row.id, row.topic, row.payload);
+          }
+
           await tx.update(outbox).set({ publishedAt: new Date() }).where(eq(outbox.id, row.id));
           published++;
         } catch (error) {
@@ -89,6 +100,13 @@ export class OutboxRelay implements OnApplicationBootstrap, OnApplicationShutdow
 
       return published;
     });
+  }
+
+  /** Domain events become one delivery job per subscriber, dispatched by later relay ticks. */
+  private async fanOut(tx: Tx, payload: Record<string, unknown>): Promise<void> {
+    const event = payload as unknown as DomainEvent;
+
+    await fanOutEvent(tx, event, this.subscribers.subscribersOf(event.type));
   }
 
   private async publish(

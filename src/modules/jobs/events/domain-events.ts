@@ -1,0 +1,51 @@
+import { DiscoveryService } from '@nestjs/core';
+
+import type { JobContext } from '../job-handler.js';
+
+/**
+ * Domain events: how one module tells the others that something happened ("a project moved to
+ * won", "the client opened the proposal") without anyone reading another module's tables.
+ *
+ * Add an event type here with its data shape, publish it with `DomainEventsService.publish(tx,
+ * ...)` in the transaction that made the change, and react to it with `@OnDomainEvent(...)`.
+ */
+export interface DomainEventMap {
+  'customer.created': { customerId: string; name: string };
+  'project.stage_changed': { projectId: string; from: string; to: string };
+}
+
+export type DomainEventType = keyof DomainEventMap;
+
+export const DOMAIN_EVENT_TOPIC = 'domain.event';
+
+/** One event as stored in the outbox and handed to subscribers. */
+export interface DomainEvent<T extends DomainEventType = DomainEventType> {
+  id: string;
+  type: T;
+  companyId: string;
+  /** The user whose request caused it; null for worker and system changes. */
+  actorUserId: string | null;
+  /** The project it concerns, when there is one (for timelines and notifications). */
+  projectId: string | null;
+  occurredAt: string;
+  data: DomainEventMap[T];
+}
+
+/**
+ * Reacts to events. Delivered at least once by the worker as an `event.deliver` job, with its
+ * retries and deadline, so make `handle` safe to run twice.
+ */
+export interface DomainEventSubscriber<T extends DomainEventType = DomainEventType> {
+  handle(event: DomainEvent<T>, ctx: JobContext): Promise<Record<string, unknown> | void>;
+}
+
+/**
+ * Marks a worker provider as a subscriber: `@OnDomainEvent('project.stage_changed')`. Its class
+ * name identifies it in delivery jobs, so keep class names unique and stable.
+ */
+export const OnDomainEvent = DiscoveryService.createDecorator<DomainEventType[]>();
+
+export interface EventDeliveryPayload {
+  event: DomainEvent;
+  subscriber: string;
+}

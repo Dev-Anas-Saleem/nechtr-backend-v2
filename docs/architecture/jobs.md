@@ -62,6 +62,30 @@ whether the runner or the sweeper ends it (`job-follow-ups.ts`). Its idempotency
 notification for the user who started the job and pushes it to their devices through FCM.
 The words for each job type live in `describe()` in `job-finished.handler.ts`.
 
+## Domain events
+
+Modules never read each other's tables, so they tell each other what happened with domain events
+(`src/modules/jobs/events/`). Events ride the same outbox as jobs:
+
+```
+API transaction ─┬─ the change (e.g. UPDATE projects SET stage = 'won')
+                 └─ DomainEventsService.publish(tx, { type: 'project.stage_changed', data })
+                          → INSERT outbox (topic=domain.event)
+worker: OutboxRelay      → one event.deliver job per subscriber (idempotency key event:<id>:<subscriber>)
+worker: JobRunner        → EventDeliveryHandler → subscriber.handle(event, ctx)
+```
+
+- **Event types and their data** are declared in `DomainEventMap` (`domain-events.ts`), so
+  publishers and subscribers share one typed shape.
+- **Subscribers** are worker providers marked `@OnDomainEvent(['project.stage_changed'])` and
+  implementing `DomainEventSubscriber`. Each delivery is a job, so it gets retries, backoff, a
+  deadline and a visible final state like any other job. Delivery is at least once: make
+  `handle` safe to repeat.
+- **An event is never published for a change that rolled back**, because the outbox row is in the
+  same transaction.
+- Events today: `customer.created`, `project.stage_changed`. Later phases add `proposal.signed`,
+  `payment.succeeded`, `install.completed` and others, and subscribers move the project stage.
+
 ## Still to come
 
 - Provider webhooks (`waiting_provider` → `finalizing`) and polling fallback
