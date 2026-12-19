@@ -49,7 +49,7 @@ describe('projects and scenes', () => {
     const created = await createProject({ propertyId });
 
     expect(created).toMatchObject({
-      status: 'draft',
+      stage: 'design',
       propertyId,
       client: {
         customerId,
@@ -65,11 +65,11 @@ describe('projects and scenes', () => {
     const updated = await t.http
       .patch(`/v1/projects/${created.id}`)
       .set(headers)
-      .send({ version: 1, status: 'presented', propertyId: null })
+      .send({ version: 1, stage: 'proposed', propertyId: null })
       .expect(200);
 
     expect(updated.body).toMatchObject({
-      status: 'presented',
+      stage: 'proposed',
       propertyId: null,
       client: null,
       version: 2,
@@ -100,7 +100,7 @@ describe('projects and scenes', () => {
       'project.created',
     ]);
     expect(history.body.items[1].changes).toEqual({
-      status: { from: 'draft', to: 'presented' },
+      stage: { from: 'design', to: 'proposed' },
       propertyId: { from: propertyId, to: null },
     });
   });
@@ -152,19 +152,19 @@ describe('projects and scenes', () => {
     const lee = await createClient(h, 'Sam Lee');
     const nguyen = await createClient(h, 'Ana Nguyen');
 
-    for (const [name, client, status] of [
-      ['Front gardens', lee, 'draft'],
+    for (const [name, client, stage] of [
+      ['Front gardens', lee, 'design'],
       ['Pool deck', nguyen, 'won'],
       ['Backyard 100%', lee, 'won'],
     ] as const) {
       await t.http
         .post('/v1/projects')
         .set(h)
-        .send({ name, propertyId: client.propertyId, status })
+        .send({ name, propertyId: client.propertyId, stage })
         .expect(201);
     }
 
-    const won = await t.http.get('/v1/projects?status=won').set(h).expect(200);
+    const won = await t.http.get('/v1/projects?stage=won').set(h).expect(200);
 
     expect(won.body.items.map((p: { name: string }) => p.name)).toEqual([
       'Backyard 100%',

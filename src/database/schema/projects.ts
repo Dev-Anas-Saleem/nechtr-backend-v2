@@ -15,8 +15,22 @@ import { companies } from './companies.js';
 import { properties } from './customers.js';
 import { mediaAssets } from './media.js';
 
-export const PROJECT_STATUSES = ['draft', 'presented', 'won', 'lost', 'installed'] as const;
-export type ProjectStatus = (typeof PROJECT_STATUSES)[number];
+/**
+ * Where a lighting job is in its life, from first contact to years of service. Each later module
+ * moves it with a domain event (proposal.signed moves it to won); until then people set it by hand.
+ */
+export const PROJECT_STAGES = [
+  'lead',
+  'design',
+  'proposed',
+  'won',
+  'ordered',
+  'installed',
+  'handed_over',
+  'in_service',
+  'lost',
+] as const;
+export type ProjectStage = (typeof PROJECT_STAGES)[number];
 
 /** A lighting job for one client's property. Everything a contractor designs hangs off one. */
 export const projects = pgTable(
@@ -27,7 +41,8 @@ export const projects = pgTable(
       .notNull()
       .references(() => companies.id),
     name: text('name').notNull(),
-    status: text('status').$type<ProjectStatus>().notNull().default('draft'),
+    stage: text('stage').$type<ProjectStage>().notNull().default('design'),
+    stageChangedAt: timestamptz('stage_changed_at').notNull().defaultNow(),
     /** The client's property this job is for. Null while a draft has no client yet. */
     propertyId: uuid('property_id'),
     notes: text('notes'),
@@ -41,9 +56,12 @@ export const projects = pgTable(
       .on(t.companyId, t.createdAt)
       .where(sql`${t.deletedAt} IS NULL`),
     check(
-      'projects_status_check',
-      sql`${t.status} IN ('draft', 'presented', 'won', 'lost', 'installed')`,
+      'projects_stage_check',
+      sql`${t.stage} IN ('lead', 'design', 'proposed', 'won', 'ordered', 'installed', 'handed_over', 'in_service', 'lost')`,
     ),
+    index('projects_company_stage_idx')
+      .on(t.companyId, t.stage)
+      .where(sql`${t.deletedAt} IS NULL`),
     // Composite key: a project can only point at a property of its own company.
     foreignKey({
       name: 'projects_property_fk',

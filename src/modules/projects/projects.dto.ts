@@ -12,7 +12,7 @@ import {
 } from 'class-validator';
 
 import { PageQueryDto } from '../../common/http/pagination.dto.js';
-import { PROJECT_STATUSES, type ProjectStatus } from '../../database/schema/index.js';
+import { PROJECT_STAGES, type ProjectStage } from '../../database/schema/index.js';
 import { ClientSummaryDto } from '../customers/customers.dto.js';
 
 export class CreateProjectDto {
@@ -30,10 +30,14 @@ export class CreateProjectDto {
   @Length(1, 200)
   name: string;
 
-  @ApiPropertyOptional({ enum: PROJECT_STATUSES, default: 'draft' })
+  @ApiPropertyOptional({
+    enum: PROJECT_STAGES,
+    default: 'design',
+    description: 'Where the job is. Later modules move it by events; for now it is set by hand.',
+  })
   @IsOptional()
-  @IsIn(PROJECT_STATUSES)
-  status?: ProjectStatus;
+  @IsIn(PROJECT_STAGES)
+  stage?: ProjectStage;
 
   @ApiPropertyOptional({
     format: 'uuid',
@@ -66,10 +70,10 @@ export class ProjectQueryDto extends PageQueryDto {
   @MaxLength(200)
   q?: string;
 
-  @ApiPropertyOptional({ enum: PROJECT_STATUSES })
+  @ApiPropertyOptional({ enum: PROJECT_STAGES })
   @IsOptional()
-  @IsIn(PROJECT_STATUSES)
-  status?: ProjectStatus;
+  @IsIn(PROJECT_STAGES)
+  stage?: ProjectStage;
 
   @ApiPropertyOptional({ format: 'uuid', description: 'Projects at this property' })
   @IsOptional()
@@ -92,8 +96,11 @@ export class ProjectDto {
   @ApiProperty()
   name: string;
 
-  @ApiProperty({ enum: PROJECT_STATUSES })
-  status: ProjectStatus;
+  @ApiProperty({ enum: PROJECT_STAGES })
+  stage: ProjectStage;
+
+  @ApiProperty({ description: 'When the stage last changed' })
+  stageChangedAt: Date;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   propertyId: string | null;

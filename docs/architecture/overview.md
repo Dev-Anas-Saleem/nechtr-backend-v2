@@ -24,7 +24,7 @@ other's tables. That keeps a later split into services possible.
 | authz          | built   | company roles, platform roles, permissions, permissions guard |
 | companies      | built   | companies (tenants), memberships, settings, branding          |
 | audit          | built   | append-only audit events (feature 7)                          |
-| jobs           | built   | job table, outbox, queues, runner, sweeper                    |
+| jobs           | built   | job table, outbox, queues, runner, sweeper, domain events     |
 | admin          | started | `/v1/admin` routes for Nechtr staff                           |
 | customers      | built   | clients (homeowners) and their properties                     |
 | projects       | built   | projects (one per job at a client property) and their scenes  |

@@ -183,6 +183,13 @@
       "when": 1797651433280,
       "tag": "0025_customers_and_properties_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1797651814788,
+      "tag": "0026_project_stage",
+      "breakpoints": true
     }
   ]
 }

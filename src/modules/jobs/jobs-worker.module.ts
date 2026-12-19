@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { DiscoveryModule } from '@nestjs/core';
 
+import { EventDeliveryHandler } from './events/event-delivery.handler.js';
+import { EventSubscriberRegistry } from './events/event-subscriber-registry.service.js';
 import { SystemNoopHandler } from './handlers/system-noop.handler.js';
 import { JobHandlerRegistry } from './worker/job-handler-registry.service.js';
 import { JobRunner } from './worker/job-runner.service.js';
@@ -18,6 +20,8 @@ import { QueueRegistry } from './worker/queue-registry.service.js';
     JobRunner,
     JobSweeper,
     SystemNoopHandler,
+    EventSubscriberRegistry,
+    EventDeliveryHandler,
   ],
   exports: [JobRunner, JobSweeper, OutboxRelay],
 })

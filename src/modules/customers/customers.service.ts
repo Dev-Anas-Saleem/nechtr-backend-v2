@@ -9,6 +9,7 @@ import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { customers, properties } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
+import { DomainEventsService } from '../jobs/events/domain-events.service.js';
 import type {
   ClientSummaryDto,
   CreateCustomerDto,
@@ -36,6 +37,7 @@ export class CustomersService {
     private readonly audit: AuditService,
     private readonly context: RequestContext,
     private readonly properties: PropertiesService,
+    private readonly events: DomainEventsService,
   ) {}
 
   async create(input: CreateCustomerDto): Promise<CustomerDetailDto> {
@@ -67,6 +69,11 @@ export class CustomersService {
         targetType: 'customer',
         targetId: id,
         after: pickAudited(row),
+      });
+
+      await this.events.publish(tx, {
+        type: 'customer.created',
+        data: { customerId: id, name: row.name },
       });
 
       if (input.property) {
