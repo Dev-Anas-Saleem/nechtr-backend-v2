@@ -482,6 +482,21 @@ export class BomsService {
     return Object.assign(toSummaryDto(bom), { lines });
   }
 
+  /**
+   * For proposals: the BOM with its lines, and its price at the best supplier (preferred first,
+   * then fewest unpriced lines, then cheapest). No quote when the company buys from no supplier.
+   */
+  async forProposalInTx(
+    tx: Tx,
+    projectId: string,
+    bomId: string,
+  ): Promise<{ bom: BomDto; quote: SupplierQuoteDto | undefined }> {
+    const row = await this.requireInTx(tx, projectId, bomId);
+    const [quote] = await this.pricingInTx(tx, bomId);
+
+    return { bom: await this.toDto(tx, row), quote };
+  }
+
   // ---- Internals ----
 
   private async pricingInTx(
