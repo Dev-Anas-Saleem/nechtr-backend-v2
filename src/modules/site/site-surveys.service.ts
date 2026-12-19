@@ -16,6 +16,7 @@ import type {
   SurveyDto,
   UpdateSurveyDto,
 } from './site-surveys.dto.js';
+import { loadWiring, toTransformerDto, toWireRunDto } from './wiring.reader.js';
 
 export type SurveyRow = typeof siteSurveys.$inferSelect;
 export type SurveyAreaRow = typeof siteSurveyAreas.$inferSelect;
@@ -200,6 +201,7 @@ export class SiteSurveysService {
       .from(sitePowerSources)
       .where(eq(sitePowerSources.surveyId, row.id))
       .orderBy(asc(sitePowerSources.createdAt), asc(sitePowerSources.id));
+    const wiring = await loadWiring(tx, row.id);
 
     return {
       id: row.id,
@@ -216,6 +218,8 @@ export class SiteSurveysService {
       completedBy: row.completedBy,
       areas: areas.map(toSurveyAreaDto),
       powerSources: powerSources.map(toPowerSourceDto),
+      transformers: wiring.transformers.map(toTransformerDto),
+      wireRuns: wiring.runs.map(toWireRunDto),
       version: row.version,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

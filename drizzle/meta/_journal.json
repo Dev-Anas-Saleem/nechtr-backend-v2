@@ -281,6 +281,20 @@
       "when": 1797674769268,
       "tag": "0039_site_surveys_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797675076343,
+      "tag": "0040_site_wiring",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797675077400,
+      "tag": "0041_site_wiring_rls",
+      "breakpoints": true
     }
   ]
 }

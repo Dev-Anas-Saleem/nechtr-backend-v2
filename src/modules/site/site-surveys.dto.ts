@@ -25,6 +25,7 @@ import {
   type SurveyAreaKind,
   type SurveyStatus,
 } from '../../database/schema/index.js';
+import { TransformerDto, WireRunDto } from './wiring.dto.js';
 
 const notNull = (_: unknown, value: unknown) => value !== null;
 
@@ -363,6 +364,12 @@ export class SurveyDto {
 
   @ApiProperty({ type: [PowerSourceDto], description: 'Oldest first' })
   powerSources: PowerSourceDto[];
+
+  @ApiProperty({ type: [TransformerDto], description: 'Oldest first' })
+  transformers: TransformerDto[];
+
+  @ApiProperty({ type: [WireRunDto], description: 'Oldest first' })
+  wireRuns: WireRunDto[];
 
   @ApiProperty()
   version: number;

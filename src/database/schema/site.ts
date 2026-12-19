@@ -13,6 +13,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 
+import { accessories, fixtures } from './catalog.js';
 import { businessColumns, timestamptz } from './columns.js';
 import { mediaAssets } from './media.js';
 import { projects } from './projects.js';
@@ -184,6 +185,128 @@ export const sitePowerSources = pgTable(
       'site_power_sources_numbers_check',
       sql`${t.voltage} BETWEEN 100 AND 480
         AND (${t.circuitAmps} IS NULL OR ${t.circuitAmps} BETWEEN 1 AND 400)`,
+    ),
+  ],
+);
+
+/**
+ * A low-voltage transformer planned for the property, usually a catalog model. Its taps let a
+ * run start above 12 V to make up for what the wire loses.
+ */
+export const siteTransformers = pgTable(
+  'site_transformers',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    surveyId: uuid('survey_id').notNull(),
+    label: text('label').notNull(),
+    /** The catalog transformer; null for one typed in by hand. */
+    accessoryId: uuid('accessory_id').references(() => accessories.id),
+    /** Rated output in watts, copied from the catalog when one is chosen. */
+    capacityW: integer('capacity_w').notNull(),
+    tapsV: integer('taps_v')
+      .array()
+      .notNull()
+      .default(sql`'{12,13,14,15}'::integer[]`),
+    /** What it plugs into. */
+    powerSourceId: uuid('power_source_id'),
+    location: text('location'),
+    notes: text('notes'),
+    ...businessColumns(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'site_transformers_survey_fk',
+      columns: [t.companyId, t.surveyId],
+      foreignColumns: [siteSurveys.companyId, siteSurveys.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'site_transformers_power_source_fk',
+      columns: [t.companyId, t.powerSourceId],
+      foreignColumns: [sitePowerSources.companyId, sitePowerSources.id],
+    }),
+    unique('site_transformers_company_id_key').on(t.companyId, t.id),
+    index('site_transformers_survey_idx').on(t.surveyId, t.createdAt),
+    check(
+      'site_transformers_numbers_check',
+      sql`${t.capacityW} > 0 AND cardinality(${t.tapsV}) BETWEEN 1 AND 24
+        AND 0 < ALL(${t.tapsV}) AND 31 > ALL(${t.tapsV})`,
+    ),
+  ],
+);
+
+/** Wire sizes the electrical check knows, in AWG. Lower is thicker. */
+export const WIRE_GAUGES = [6, 8, 10, 12, 14, 16, 18] as const;
+export type WireGauge = (typeof WIRE_GAUGES)[number];
+
+/**
+ * A cable from a transformer out to fixtures. Its fixtures are in order along the cable; that
+ * order and the distances between them are what the voltage-drop check needs.
+ */
+export const siteWireRuns = pgTable(
+  'site_wire_runs',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    surveyId: uuid('survey_id').notNull(),
+    transformerId: uuid('transformer_id').notNull(),
+    label: text('label').notNull(),
+    gaugeAwg: integer('gauge_awg').$type<WireGauge>().notNull().default(12),
+    /** The transformer tap the run is wired to. Null lets the check suggest one. */
+    tapV: integer('tap_v'),
+    notes: text('notes'),
+    ...businessColumns(),
+  },
+  (t) => [
+    foreignKey({
+      name: 'site_wire_runs_survey_fk',
+      columns: [t.companyId, t.surveyId],
+      foreignColumns: [siteSurveys.companyId, siteSurveys.id],
+    }).onDelete('cascade'),
+    foreignKey({
+      name: 'site_wire_runs_transformer_fk',
+      columns: [t.companyId, t.transformerId],
+      foreignColumns: [siteTransformers.companyId, siteTransformers.id],
+    }).onDelete('cascade'),
+    unique('site_wire_runs_company_id_key').on(t.companyId, t.id),
+    index('site_wire_runs_survey_idx').on(t.surveyId, t.createdAt),
+    index('site_wire_runs_transformer_idx').on(t.transformerId),
+    check('site_wire_runs_gauge_check', sql`${t.gaugeAwg} IN (6, 8, 10, 12, 14, 16, 18)`),
+    check('site_wire_runs_tap_check', sql`${t.tapV} IS NULL OR ${t.tapV} BETWEEN 1 AND 30`),
+  ],
+);
+
+/**
+ * Fixtures on a run, in order from the transformer. `distance_ft` is cable from the previous
+ * point on the run (the first from the transformer); `leg_ft` is a branch from the run to the
+ * fixture, as from a hub. A daisy chain has legs of 0; a hub has one point and a leg per fixture.
+ */
+export const siteWireRunFixtures = pgTable(
+  'site_wire_run_fixtures',
+  {
+    id: uuid('id').primaryKey(),
+    companyId: uuid('company_id').notNull(),
+    runId: uuid('run_id').notNull(),
+    position: integer('position').notNull(),
+    fixtureId: uuid('fixture_id')
+      .notNull()
+      .references(() => fixtures.id),
+    quantity: integer('quantity').notNull().default(1),
+    distanceFt: doublePrecision('distance_ft').notNull(),
+    legFt: doublePrecision('leg_ft').notNull().default(0),
+    label: text('label'),
+  },
+  (t) => [
+    foreignKey({
+      name: 'site_wire_run_fixtures_run_fk',
+      columns: [t.companyId, t.runId],
+      foreignColumns: [siteWireRuns.companyId, siteWireRuns.id],
+    }).onDelete('cascade'),
+    unique('site_wire_run_fixtures_position_key').on(t.runId, t.position),
+    check(
+      'site_wire_run_fixtures_values_check',
+      sql`${t.position} >= 0 AND ${t.quantity} BETWEEN 1 AND 100
+        AND ${t.distanceFt} BETWEEN 0 AND 5000 AND ${t.legFt} BETWEEN 0 AND 1000`,
     ),
   ],
 );

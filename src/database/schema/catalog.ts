@@ -86,6 +86,12 @@ export const fixtures = pgTable(
     wattage: doublePrecision('wattage'),
     colorTempK: integer('color_temp_k'),
     voltage: text('voltage'),
+    /**
+     * The supply voltage range the fixture is rated for (LEDs often 9 to 15 V). The voltage-drop
+     * check warns when a fixture gets less or more. Null uses the company's defaults.
+     */
+    minVoltage: doublePrecision('min_voltage'),
+    maxVoltage: doublePrecision('max_voltage'),
     finish: text('finish'),
     ipRating: text('ip_rating'),
     description: text('description'),
@@ -119,6 +125,12 @@ export const fixtures = pgTable(
         AND (${t.lumens} IS NULL OR ${t.lumens} >= 0)
         AND (${t.wattage} IS NULL OR ${t.wattage} >= 0)
         AND (${t.colorTempK} IS NULL OR ${t.colorTempK} BETWEEN 1000 AND 10000)`,
+    ),
+    check(
+      'fixtures_voltage_range_check',
+      sql`(${t.minVoltage} IS NULL OR ${t.minVoltage} BETWEEN 1 AND 30)
+        AND (${t.maxVoltage} IS NULL OR ${t.maxVoltage} BETWEEN 1 AND 30)
+        AND (${t.minVoltage} IS NULL OR ${t.maxVoltage} IS NULL OR ${t.minVoltage} < ${t.maxVoltage})`,
     ),
   ],
 );
@@ -157,6 +169,13 @@ export const accessories = pgTable(
     unit: text('unit').$type<AccessoryUnit>().notNull().default('each'),
     /** Transformers: rated output in watts. */
     capacityW: integer('capacity_w'),
+    /**
+     * Transformers: the secondary taps in volts (12, 13, 14, 15). A higher tap makes up for
+     * voltage lost on a long run.
+     */
+    tapsV: integer('taps_v').array(),
+    /** Wire: the size in AWG (12 for 12/2 cable). Lower is thicker. */
+    gaugeAwg: integer('gauge_awg'),
     /** Sold in packs of this many units (a 250 ft spool). Null when sold one at a time. */
     packSize: integer('pack_size'),
     description: text('description'),
@@ -179,5 +198,13 @@ export const accessories = pgTable(
       'accessories_numbers_check',
       sql`(${t.capacityW} IS NULL OR ${t.capacityW} > 0) AND (${t.packSize} IS NULL OR ${t.packSize} > 0)`,
     ),
+    check(
+      'accessories_electrical_check',
+      sql`(${t.gaugeAwg} IS NULL OR ${t.gaugeAwg} IN (6, 8, 10, 12, 14, 16, 18))
+        AND (${t.tapsV} IS NULL OR (cardinality(${t.tapsV}) BETWEEN 1 AND 24 AND 0 < ALL(${t.tapsV}) AND 31 > ALL(${t.tapsV})))`,
+    ),
+    index('accessories_wire_gauge_idx')
+      .on(t.gaugeAwg)
+      .where(sql`${t.kind} = 'wire'`),
   ],
 );

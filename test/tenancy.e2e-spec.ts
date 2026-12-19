@@ -29,6 +29,9 @@ import {
   sitePowerSources,
   siteSurveyAreas,
   siteSurveys,
+  siteTransformers,
+  siteWireRunFixtures,
+  siteWireRuns,
   suppliers,
   voiceCaptures,
 } from '../src/database/schema/index.js';
@@ -722,6 +725,81 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /site_survey_areas_survey_fk/,
+    );
+  });
+
+  it("hides another company's transformers and wire runs and refuses a run on one", async () => {
+    const projectB = newId();
+    const surveyB = newId();
+    const transformerB = newId();
+    const runB = newId();
+    const fixtureId = newId();
+    const brandId = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Wiring ${brandId}` });
+      await tx
+        .insert(fixtures)
+        .values({ id: fixtureId, brandId, model: 'P1', name: 'Path', fixtureType: 'path' });
+    });
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx
+          .insert(siteSurveys)
+          .values({ id: surveyB, companyId: companyB, projectId: projectB });
+        await tx.insert(siteTransformers).values({
+          id: transformerB,
+          companyId: companyB,
+          surveyId: surveyB,
+          label: 'T1',
+          capacityW: 300,
+        });
+        await tx.insert(siteWireRuns).values({
+          id: runB,
+          companyId: companyB,
+          surveyId: surveyB,
+          transformerId: transformerB,
+          label: 'Run',
+        });
+        await tx.insert(siteWireRunFixtures).values({
+          id: newId(),
+          companyId: companyB,
+          runId: runB,
+          position: 0,
+          fixtureId,
+          distanceFt: 20,
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        transformers: await tx.select().from(siteTransformers),
+        runs: await tx.select().from(siteWireRuns),
+        stops: await tx.select().from(siteWireRunFixtures),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.transformers.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.runs.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.stops.every((r) => r.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(siteWireRunFixtures).values({
+            id: newId(),
+            companyId: companyA,
+            runId: runB,
+            position: 1,
+            fixtureId,
+            distanceFt: 5,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /site_wire_run_fixtures_run_fk/,
     );
   });
 

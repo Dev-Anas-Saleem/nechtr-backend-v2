@@ -5,7 +5,11 @@ import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { sitePowerSources, siteSurveyAreas } from '../../database/schema/index.js';
+import {
+  sitePowerSources,
+  siteSurveyAreas,
+  siteTransformers,
+} from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { MediaService } from '../media/media.service.js';
 import type {
@@ -242,6 +246,11 @@ export class SurveyItemsService {
       const survey = await this.surveys.requireInTx(tx, projectId, true);
       const before = await this.requirePowerSourceInTx(tx, survey.id, sourceId);
 
+      // Transformers that plugged in here stay, with no power source.
+      await tx
+        .update(siteTransformers)
+        .set({ powerSourceId: null })
+        .where(eq(siteTransformers.powerSourceId, sourceId));
       await tx.delete(sitePowerSources).where(eq(sitePowerSources.id, sourceId));
       await this.audit.record(tx, {
         action: 'site_survey.power_source_removed',
