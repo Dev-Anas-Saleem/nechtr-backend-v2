@@ -1,15 +1,12 @@
-import { randomUUID } from 'node:crypto';
-
 import {
   addMember,
-  createCatalogFixture,
   createCompany,
   createTestApp,
   newUser,
-  setPlatformRole,
   type TestApp,
   type TestUser,
 } from './helpers.js';
+import { setUpProposalCompany, THREE_OPTIONS } from './proposal-helpers.js';
 
 interface Option {
   id: string;
@@ -24,81 +21,14 @@ interface Option {
 
 describe('proposals', () => {
   let t: TestApp;
-  let owner: TestUser;
   let headers: Record<string, string>;
   let companyId: string;
   let projectId: string;
   let bomId: string;
-  const run = randomUUID().slice(0, 8);
 
   beforeAll(async () => {
     t = await createTestApp();
-    owner = newUser();
-    companyId = await createCompany(t, owner, 'Glow Landscape Lighting');
-    headers = { ...owner.auth, 'X-Company-Id': companyId };
-
-    await t.http
-      .patch('/v1/companies/current/settings')
-      .set(headers)
-      .send({
-        version: 0,
-        laborRateCents: 8500,
-        markupPercent: 35,
-        taxRatePercent: 8.25,
-        depositPercent: 50,
-        proposalValidDays: 14,
-        proposalTerms: '50% deposit to schedule, balance on completion.',
-      })
-      .expect(200);
-
-    const customer = await t.http
-      .post('/v1/customers')
-      .set(headers)
-      .send({ name: 'Pat Johnson', email: 'pat@example.com', property: { addressLine1: '12 Oak' } })
-      .expect(201);
-    const project = await t.http
-      .post('/v1/projects')
-      .set(headers)
-      .send({ name: 'Johnson residence', propertyId: customer.body.properties[0].id })
-      .expect(201);
-
-    projectId = project.body.id;
-
-    // A supplier that prices the fixture at $100.00, so 10 of them cost $1,000.00.
-    const editor = newUser();
-
-    await setPlatformRole(t, editor, 'catalog_editor');
-
-    const fixtureId = await createCatalogFixture(t, { name: 'Brass bullet spot' });
-    const supplier = await t.http
-      .post('/v1/admin/suppliers')
-      .set(editor.auth)
-      .send({ name: `Proposal supply ${run}` })
-      .expect(201);
-
-    await t.http
-      .put(`/v1/admin/suppliers/${supplier.body.id}/items`)
-      .set(editor.auth)
-      .send({ items: [{ fixtureId, sku: 'SPOT', unitPriceCents: 10_000 }] })
-      .expect(200);
-    await t.http
-      .put(`/v1/company-suppliers/${supplier.body.id}`)
-      .set(headers)
-      .send({ preferred: true })
-      .expect(200);
-
-    const bom = await t.http
-      .post(`/v1/projects/${projectId}/boms`)
-      .set(headers)
-      .send({ name: 'Front yard', fromDesign: false })
-      .expect(201);
-
-    bomId = bom.body.id;
-    await t.http
-      .post(`/v1/projects/${projectId}/boms/${bomId}/lines`)
-      .set(headers)
-      .send({ fixtureId, quantity: 10 })
-      .expect(201);
+    ({ headers, companyId, projectId, bomId } = await setUpProposalCompany(t));
   });
   afterAll(() => t.close());
 
@@ -106,14 +36,7 @@ describe('proposals', () => {
     const res = await t.http
       .post(`/v1/projects/${projectId}/proposals`)
       .set(headers)
-      .send({
-        options: [
-          { name: 'Good', bomId, laborHours: 4 },
-          { name: 'Better', bomId, laborHours: 6, discountCents: 5000 },
-          { name: 'Best', materialCostCents: 200_000, laborHours: 10 },
-        ],
-        recommendedOption: 1,
-      })
+      .send(THREE_OPTIONS(bomId))
       .expect(201);
 
     return res.body;

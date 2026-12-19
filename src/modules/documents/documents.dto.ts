@@ -9,13 +9,18 @@ import {
 } from '../../database/schema/index.js';
 import { JobDto } from '../jobs/jobs.controller.js';
 
+/** Kinds made on request. Proposal PDFs are made by sending and signing proposals. */
+export const REQUESTABLE_KINDS = ['project_summary'] as const;
+export type RequestableKind = (typeof REQUESTABLE_KINDS)[number];
+
 export class CreateDocumentDto {
   @ApiProperty({
-    enum: DOCUMENT_KINDS,
-    description: 'project_summary: the design with every view and its fixtures, no prices',
+    enum: REQUESTABLE_KINDS,
+    description:
+      'project_summary: the design with every view and its fixtures, no prices. Proposals make their own PDFs when sent.',
   })
-  @IsIn(DOCUMENT_KINDS)
-  kind: DocumentKind;
+  @IsIn(REQUESTABLE_KINDS)
+  kind: RequestableKind;
 }
 
 export class DocumentErrorDto {

@@ -7,7 +7,7 @@ import { newId } from '../../common/ids.js';
 import { escapeLike } from '../../common/like.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { projects } from '../../database/schema/index.js';
+import { PROJECT_STAGES, projects, type ProjectStage } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { ClientSummaryDto } from '../customers/customers.dto.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -216,6 +216,47 @@ export class ProjectsService {
         before: pickAudited(before),
       });
     });
+  }
+
+  /**
+   * For other modules: moves a project forward to `to` (a sent proposal to proposed, a signed one
+   * to won). Never moves it back, and leaves lost projects alone. Audited, with the domain event.
+   */
+  async advanceStageInTx(tx: Tx, id: string, to: ProjectStage): Promise<boolean> {
+    const before = await this.requireRow(tx, id, undefined, true);
+    const order = PROJECT_STAGES.indexOf(before.stage);
+
+    if (before.stage === 'lost' || order >= PROJECT_STAGES.indexOf(to)) {
+      return false;
+    }
+
+    const [after] = await tx
+      .update(projects)
+      .set({
+        stage: to,
+        stageChangedAt: new Date(),
+        updatedAt: new Date(),
+        updatedBy: this.context.actor?.userId ?? null,
+        version: sql`${projects.version} + 1`,
+      })
+      .where(eq(projects.id, id))
+      .returning();
+
+    await this.audit.record(tx, {
+      action: 'project.updated',
+      targetType: 'project',
+      targetId: id,
+      projectId: id,
+      before: pickAudited(before),
+      after: pickAudited(after!),
+    });
+    await this.events.publish(tx, {
+      type: 'project.stage_changed',
+      projectId: id,
+      data: { projectId: id, from: before.stage, to },
+    });
+
+    return true;
   }
 
   /**

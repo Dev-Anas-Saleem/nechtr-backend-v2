@@ -8,6 +8,7 @@ import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { proposalOptions, proposals } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { BomsService } from '../bom/boms.service.js';
+import { ClientLinksService } from '../client-links/client-links.service.js';
 import { CompanySettingsService } from '../companies/company-settings.service.js';
 import type { PricingSettings } from '../companies/pricing.js';
 import type { ClientSummaryDto } from '../customers/customers.dto.js';
@@ -49,6 +50,7 @@ export class ProposalsService {
     private readonly customers: CustomersService,
     private readonly settings: CompanySettingsService,
     private readonly boms: BomsService,
+    private readonly links: ClientLinksService,
   ) {}
 
   async create(projectId: string, input: CreateProposalDto): Promise<ProposalDto> {
@@ -467,7 +469,8 @@ export class ProposalsService {
         option,
         items: option.items ?? [],
         price: option.price!,
-        materialCostSource: option.materialCostCents === null ? 'bom' : 'manual',
+        materialCostSource:
+          option.materialCostCents !== null ? 'manual' : option.bomId ? 'bom' : 'none',
         unpricedLines: 0,
       }));
     }
@@ -527,7 +530,7 @@ export class ProposalsService {
     return (await this.customers.clientSummaries(tx, [propertyId])).get(propertyId) ?? null;
   }
 
-  /** Marks a sent proposal withdrawn (audited). Links to it stop working with it. */
+  /** Marks a sent proposal withdrawn and turns off its links (audited). */
   async withdrawInTx(
     tx: Tx,
     proposal: ProposalRow,
@@ -545,12 +548,14 @@ export class ProposalsService {
       .where(eq(proposals.id, proposal.id))
       .returning();
 
+    const revokedLinks = await this.links.revokeForProposalInTx(tx, proposal.id);
+
     await this.audit.record(tx, {
       action: 'proposal.withdrawn',
       targetType: 'proposal',
       targetId: proposal.id,
       projectId: proposal.projectId,
-      metadata: { reason, number: proposal.number },
+      metadata: { reason, number: proposal.number, revokedLinks },
     });
 
     return after!;

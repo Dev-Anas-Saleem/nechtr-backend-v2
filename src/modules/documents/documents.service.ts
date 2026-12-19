@@ -5,7 +5,7 @@ import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { documents, type DocumentStatus } from '../../database/schema/index.js';
+import { documents, type DocumentKind, type DocumentStatus } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { toJobDto } from '../jobs/jobs.controller.js';
@@ -37,56 +37,86 @@ export class DocumentsService {
     input: CreateDocumentDto,
     idempotencyKey?: string,
   ): Promise<DocumentRequestedDto> {
-    const { companyId } = this.context.requireTenant();
-    const actor = this.context.requireActor();
-
     const { document, job } = await this.db.tenant(async (tx) => {
       const project = await this.projects.requireInTx(tx, projectId);
-      const documentId = newId();
-      const job = await this.jobs.enqueue(tx, {
-        type: 'document.render',
-        payload: { documentId },
-        idempotencyKey,
-      });
-
-      if (job.payload.documentId !== documentId) {
-        // A retried request: return the document the first one made.
-        const [existing] = await tx.select().from(documents).where(eq(documents.jobId, job.id));
-
-        return { document: existing!, job };
-      }
-
       const client = project.propertyId
         ? (await this.customers.clientSummaries(tx, [project.propertyId])).get(project.propertyId)
         : undefined;
-      const [created] = await tx
-        .insert(documents)
-        .values({
-          id: documentId,
-          companyId,
-          projectId,
-          customerId: client?.customerId ?? null,
-          kind: input.kind,
-          title: `Lighting design: ${project.name}`,
-          storageKey: `companies/${companyId}/documents/${documentId}.pdf`,
-          jobId: job.id,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        })
-        .returning();
 
-      await this.audit.record(tx, {
-        action: 'document.requested',
-        targetType: 'document',
-        targetId: documentId,
+      return this.createInTx(tx, {
         projectId,
-        metadata: { kind: input.kind, jobId: job.id },
+        customerId: client?.customerId ?? null,
+        kind: input.kind,
+        title: `Lighting design: ${project.name}`,
+        idempotencyKey,
       });
-
-      return { document: created!, job };
     });
 
     return { document: await this.toDto(document, job), job: toJobDto(job) };
+  }
+
+  /**
+   * For other modules (proposals): a pending document and its render job, in their transaction.
+   * The template for `kind` makes the PDF. A retried request with the same idempotency key gets
+   * the document the first one made.
+   */
+  async createInTx(
+    tx: Tx,
+    input: {
+      projectId: string;
+      customerId: string | null;
+      kind: DocumentKind;
+      title: string;
+      idempotencyKey?: string;
+    },
+  ): Promise<{ document: DocumentRow; job: JobRow }> {
+    const { companyId } = this.context.requireTenant();
+    const userId = this.context.actor?.userId ?? null;
+    const documentId = newId();
+    const job = await this.jobs.enqueue(tx, {
+      type: 'document.render',
+      payload: { documentId },
+      idempotencyKey: input.idempotencyKey,
+    });
+
+    if (job.payload.documentId !== documentId) {
+      const [existing] = await tx.select().from(documents).where(eq(documents.jobId, job.id));
+
+      return { document: existing!, job };
+    }
+
+    const [created] = await tx
+      .insert(documents)
+      .values({
+        id: documentId,
+        companyId,
+        projectId: input.projectId,
+        customerId: input.customerId,
+        kind: input.kind,
+        title: input.title,
+        storageKey: `companies/${companyId}/documents/${documentId}.pdf`,
+        jobId: job.id,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning();
+
+    await this.audit.record(tx, {
+      action: 'document.requested',
+      targetType: 'document',
+      targetId: documentId,
+      projectId: input.projectId,
+      metadata: { kind: input.kind, jobId: job.id },
+    });
+
+    return { document: created!, job };
+  }
+
+  /** For other modules: a document's DTO, with a download link once ready. */
+  async toDtoInTx(tx: Tx, row: DocumentRow): Promise<DocumentDto> {
+    const [dto] = await this.toDtos(tx, [row]);
+
+    return dto!;
   }
 
   async listForProject(projectId: string): Promise<DocumentDto[]> {

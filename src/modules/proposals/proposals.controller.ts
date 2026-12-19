@@ -22,10 +22,14 @@ import {
 } from '@nestjs/swagger';
 
 import { RequirePermissions } from '../authz/decorators.js';
+import { ClientLinkDto } from '../client-links/client-links.dto.js';
+import { ProposalSendService } from './proposal-send.service.js';
 import {
   CreateProposalDto,
   CreateProposalOptionDto,
   ProposalDto,
+  ProposalSentDto,
+  SendProposalDto,
   UpdateProposalDto,
   UpdateProposalOptionDto,
 } from './proposals.dto.js';
@@ -34,7 +38,10 @@ import { ProposalsService } from './proposals.service.js';
 @ApiTags('proposals')
 @Controller({ version: '1' })
 export class ProposalsController {
-  constructor(private readonly proposals: ProposalsService) {}
+  constructor(
+    private readonly proposals: ProposalsService,
+    private readonly sender: ProposalSendService,
+  ) {}
 
   @Post('projects/:projectId/proposals')
   @HttpCode(HttpStatus.CREATED)
@@ -144,10 +151,39 @@ export class ProposalsController {
     return this.proposals.revise(proposalId);
   }
 
+  @Post('proposals/:proposalId/send')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('proposal.send')
+  @ApiOperation({
+    summary: 'Send a proposal to the client to review and sign (audited)',
+    description:
+      'The first send freezes the proposal (items, prices, pricing settings), starts its PDF and moves the project to proposed. Sending again makes a new link to the same proposal. Channel "link" only makes the link, for a QR code at the kitchen table.',
+  })
+  @ApiCreatedResponse({ type: ProposalSentDto })
+  @ApiConflictResponse({ description: 'proposal_not_sendable' })
+  @ApiUnprocessableEntityResponse({
+    description:
+      'proposal_has_no_options, option_unpriced, option_has_unpriced_lines, recipient_missing, invalid_email, invalid_phone',
+  })
+  send(
+    @Param('proposalId', new ParseUUIDPipe()) proposalId: string,
+    @Body() body: SendProposalDto,
+  ): Promise<ProposalSentDto> {
+    return this.sender.send(proposalId, body);
+  }
+
+  @Get('proposals/:proposalId/links')
+  @RequirePermissions('proposal.read')
+  @ApiOperation({ summary: "A proposal's links, with how often and when the client opened them" })
+  @ApiOkResponse({ type: [ClientLinkDto] })
+  links(@Param('proposalId', new ParseUUIDPipe()) proposalId: string): Promise<ClientLinkDto[]> {
+    return this.sender.listLinks(proposalId);
+  }
+
   @Post('proposals/:proposalId/withdraw')
   @HttpCode(HttpStatus.OK)
   @RequirePermissions('proposal.send')
-  @ApiOperation({ summary: 'Take back a sent proposal: the client can no longer sign it' })
+  @ApiOperation({ summary: 'Take back a sent proposal: its links stop working (audited)' })
   @ApiOkResponse({ type: ProposalDto })
   @ApiConflictResponse({ description: 'proposal_not_sent' })
   withdraw(@Param('proposalId', new ParseUUIDPipe()) proposalId: string): Promise<ProposalDto> {
