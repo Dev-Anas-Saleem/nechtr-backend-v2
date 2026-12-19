@@ -10,6 +10,7 @@ import {
 } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
+import { AppError } from '../../common/errors/app-error.js';
 import { RateLimiter } from '../../common/rate-limiter.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
@@ -49,7 +50,7 @@ export class PublicLinksController {
   ): Promise<void> {
     const view = await this.view(token, req);
 
-    if (req.accepts(['json', 'html']) === 'html') {
+    if (req.accepts(['json', 'html']) === 'html' && view.document) {
       res.redirect(302, view.document.downloadUrl);
 
       return;
@@ -70,11 +71,20 @@ export class PublicLinksController {
   ): Promise<void> {
     const view = await this.view(token, req);
 
+    if (!view.document) {
+      throw AppError.conflict('document_not_ready', 'The PDF is still being made. Try again soon.');
+    }
+
     res.redirect(302, view.document.downloadUrl);
   }
 
+  /** For public routes in other modules: the per-IP limit every public call counts against. */
+  static async limit(limiter: RateLimiter, env: Env, req: Request): Promise<void> {
+    await limiter.hit(`public:${req.ip ?? 'unknown'}`, env.PUBLIC_RATE_LIMIT_PER_MINUTE);
+  }
+
   private async view(token: string, req: Request): Promise<PublicLinkDto> {
-    await this.limiter.hit(`public:${req.ip ?? 'unknown'}`, this.env.PUBLIC_RATE_LIMIT_PER_MINUTE);
+    await PublicLinksController.limit(this.limiter, this.env, req);
 
     return this.links.open(token);
   }

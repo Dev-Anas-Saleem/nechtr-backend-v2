@@ -15,7 +15,9 @@ import {
   ValidateNested,
 } from 'class-validator';
 
+import { DocumentSentDto, SendDocumentDto } from '../client-links/client-links.dto.js';
 import { ClientSummaryDto } from '../customers/customers.dto.js';
+import { DocumentDto } from '../documents/documents.dto.js';
 
 /** Good, better, best, and one more for a phased or premium choice. */
 export const MAX_PROPOSAL_OPTIONS = 4;
@@ -368,4 +370,26 @@ export class ProposalDto {
 
   @ApiProperty()
   updatedAt: Date;
+}
+
+export class SendProposalDto extends SendDocumentDto {
+  @ApiPropertyOptional({
+    minimum: 1,
+    maximum: 365,
+    description:
+      'How long the link works. Defaults to the longer of the server setting (30) and the days left to sign.',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(365)
+  declare expiresInDays?: number;
+}
+
+export class ProposalSentDto extends DocumentSentDto {
+  @ApiProperty({ type: ProposalDto })
+  proposal: ProposalDto;
+
+  @ApiProperty({ type: DocumentDto, description: 'The PDF; follow it until ready' })
+  document: DocumentDto;
 }

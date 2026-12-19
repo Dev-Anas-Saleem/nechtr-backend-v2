@@ -19,6 +19,13 @@ export interface DomainEventMap {
     channel: string;
     customerId: string | null;
   };
+  /** A proposal went to the client for the first time (frozen, PDF on its way). */
+  'proposal.sent': {
+    proposalId: string;
+    number: number;
+    title: string;
+    customerId: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

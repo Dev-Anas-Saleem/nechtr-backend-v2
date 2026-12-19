@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { IsIn, IsInt, IsOptional, IsString, Length, Max, MaxLength, Min } from 'class-validator';
 
+import { CLIENT_LINK_PURPOSES, type ClientLinkPurpose } from '../../database/schema/index.js';
 import { JobDto } from '../jobs/jobs.controller.js';
 import { MessageDto } from '../notifications/messages.dto.js';
 
@@ -53,6 +54,9 @@ export class ClientLinkDto {
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   documentId: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  proposalId: string | null;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   customerId: string | null;
@@ -120,11 +124,22 @@ export class PublicDocumentDto {
 
 /** What a homeowner's link shows. Nothing here identifies other clients or internal ids. */
 export class PublicLinkDto {
+  @ApiProperty({
+    enum: CLIENT_LINK_PURPOSES,
+    description:
+      'document: show the PDF. proposal: show GET /v1/public/links/{token}/proposal, where the client picks an option and signs.',
+  })
+  purpose: ClientLinkPurpose;
+
   @ApiProperty({ type: PublicCompanyDto })
   company: PublicCompanyDto;
 
-  @ApiProperty({ type: PublicDocumentDto })
-  document: PublicDocumentDto;
+  @ApiPropertyOptional({
+    type: PublicDocumentDto,
+    nullable: true,
+    description: "Null while a proposal's PDF is still being made",
+  })
+  document: PublicDocumentDto | null;
 
   @ApiPropertyOptional({ nullable: true, description: "The client's name, to greet them" })
   clientName: string | null;
