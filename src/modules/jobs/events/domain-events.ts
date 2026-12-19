@@ -12,6 +12,22 @@ import type { JobContext } from '../job-handler.js';
 export interface DomainEventMap {
   'customer.created': { customerId: string; name: string };
   'project.stage_changed': { projectId: string; from: string; to: string };
+  'document.ready': { documentId: string; kind: string; sha256: string };
+  'document.sent': {
+    documentId: string;
+    linkId: string;
+    channel: string;
+    customerId: string | null;
+  };
+  /** A homeowner opened a link for the first time. */
+  'client_link.viewed': {
+    linkId: string;
+    documentId: string | null;
+    title: string;
+    customerName: string | null;
+    /** Who sent the link, to tell them. */
+    sentBy: string | null;
+  };
 }
 
 export type DomainEventType = keyof DomainEventMap;

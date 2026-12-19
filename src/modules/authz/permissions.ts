@@ -34,6 +34,9 @@ export const PERMISSIONS = [
   'bom.read',
   'bom.edit',
   'bom.order',
+  'document.read',
+  'document.create',
+  'document.send',
   'job.read',
   'audit.read',
 ] as const;
@@ -49,6 +52,7 @@ const VIEWER: Permission[] = [
   'customer.read',
   'project.read',
   'bom.read',
+  'document.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -57,6 +61,8 @@ const SALES: Permission[] = [
   'render.request',
   'video.request',
   'bom.edit',
+  'document.create',
+  'document.send',
 ];
 const DESIGNER: Permission[] = [...SALES, 'project.edit'];
 const ADMIN: Permission[] = [

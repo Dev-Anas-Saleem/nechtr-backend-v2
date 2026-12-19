@@ -5,9 +5,11 @@ import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { BomModule } from './modules/bom/bom.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
+import { ClientLinksModule } from './modules/client-links/client-links.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DesignModule } from './modules/design/design.module.js';
+import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
@@ -39,6 +41,8 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
     NotificationsModule,
     BomModule,
     SuppliersModule,
+    DocumentsModule,
+    ClientLinksModule,
   ],
 })
 export class AppModule {}

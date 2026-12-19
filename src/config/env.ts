@@ -14,6 +14,8 @@ const list = z
       .filter(Boolean),
   );
 
+const DEV_CLIENT_LINK_SECRET = 'development-only-client-link-secret-do-not-use';
+
 /**
  * Every environment variable the backend reads. The process refuses to start if any value is
  * missing or malformed, so a bad deploy fails at boot instead of at the first request.
@@ -89,6 +91,34 @@ export const envSchema = z
     /** `fcm` sends push notifications through Firebase Cloud Messaging; `log` only logs them. */
     PUSH_PROVIDER: z.enum(['fcm', 'log']).default('log'),
 
+    /**
+     * Signs the tokens in links sent to homeowners. At least 32 characters; changing it breaks
+     * every link already sent. The development default is refused in production.
+     */
+    CLIENT_LINK_SECRET: z.string().min(32).default(DEV_CLIENT_LINK_SECRET),
+    /**
+     * Where homeowner links point; the token is appended. Defaults to the API's own public route,
+     * which redirects a browser to the PDF. The web app's client page replaces it later.
+     */
+    CLIENT_LINK_BASE_URL: z.url().default('http://localhost:3000/v1/public/links'),
+    CLIENT_LINK_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /** Requests per minute per IP address on public (no sign-in) routes. */
+    PUBLIC_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
+    /** Proxies in front of the API (1 behind an AWS load balancer), so req.ip is the client's. */
+    TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(0),
+
+    /** `ses` sends email through Amazon SES; `log` only logs it. */
+    EMAIL_PROVIDER: z.enum(['ses', 'log']).default('log'),
+    /** Sender address, verified in SES. The company name is shown as the sender's name. */
+    EMAIL_FROM: z.email().default('no-reply@nechtr.local'),
+    /** `twilio` sends texts through Twilio; `log` only logs them. */
+    SMS_PROVIDER: z.enum(['twilio', 'log']).default('log'),
+    TWILIO_ACCOUNT_SID: z.string().min(1).optional(),
+    TWILIO_AUTH_TOKEN: z.string().min(1).optional(),
+    /** The Twilio number (E.164) or messaging service SID (MG...) texts come from. */
+    TWILIO_FROM: z.string().min(1).optional(),
+    TWILIO_API_URL: z.url().default('https://api.twilio.com'),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
@@ -118,6 +148,26 @@ export const envSchema = z
         code: 'custom',
         path: ['RENDER_PROVIDER'],
         message: 'RENDER_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && env.CLIENT_LINK_SECRET === DEV_CLIENT_LINK_SECRET) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['CLIENT_LINK_SECRET'],
+        message: 'Set a random CLIENT_LINK_SECRET in production',
+      });
+    }
+
+    if (
+      env.SMS_PROVIDER === 'twilio' &&
+      (!env.TWILIO_ACCOUNT_SID || !env.TWILIO_AUTH_TOKEN || !env.TWILIO_FROM)
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TWILIO_ACCOUNT_SID'],
+        message:
+          'TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN and TWILIO_FROM are required for SMS_PROVIDER=twilio',
       });
     }
 

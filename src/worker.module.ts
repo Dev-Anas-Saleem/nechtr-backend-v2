@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { CoreModule } from './core.module.js';
 import { BomWorkerModule } from './modules/bom/bom.module.js';
+import { DocumentsWorkerModule } from './modules/documents/documents.module.js';
 import { JobsWorkerModule } from './modules/jobs/jobs-worker.module.js';
 import { NotificationsWorkerModule } from './modules/notifications/notifications.module.js';
 import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
@@ -14,6 +15,7 @@ import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
     RenderingWorkerModule,
     NotificationsWorkerModule,
     BomWorkerModule,
+    DocumentsWorkerModule,
   ],
 })
 export class WorkerModule {}

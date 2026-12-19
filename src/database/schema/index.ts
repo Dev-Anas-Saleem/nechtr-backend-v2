@@ -11,3 +11,5 @@ export * from './rendering.js';
 export * from './notifications.js';
 export * from './bom.js';
 export * from './suppliers.js';
+export * from './documents.js';
+export * from './client-links.js';

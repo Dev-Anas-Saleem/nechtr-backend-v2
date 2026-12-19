@@ -2,27 +2,56 @@ import { Module } from '@nestjs/common';
 
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
+import { AuditModule } from '../audit/audit.module.js';
+import { JobsModule } from '../jobs/jobs.module.js';
+import { EmailSender, LogEmailSender, SesEmailSender } from './channels/email-sender.js';
+import { LogSmsSender, SmsSender, TwilioSmsSender } from './channels/sms-sender.js';
+import { ClientViewedNotifier } from './client-viewed.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
+import { MessageSendHandler } from './message-send.handler.js';
+import { MessagesController } from './messages.controller.js';
+import { MessagesService } from './messages.service.js';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
 import { FcmPushSender, LogPushSender, PushSender } from './push-sender.js';
+import { UserNotifier } from './user-notifier.js';
 
-/** In-app notifications and device registration for push (feature 9). */
+/**
+ * In-app notifications and device registration for push (feature 9), and email and texts to
+ * clients, who don't have the app.
+ */
 @Module({
-  controllers: [NotificationsController],
-  providers: [NotificationsService],
+  imports: [AuditModule, JobsModule],
+  controllers: [NotificationsController, MessagesController],
+  providers: [NotificationsService, MessagesService],
+  exports: [MessagesService],
 })
 export class NotificationsModule {}
 
-/** Worker side: turns finished jobs into notifications and pushes. */
+/** Worker side: notifications and pushes for finished jobs and client views; sends messages. */
 @Module({
   providers: [
     JobFinishedHandler,
+    ClientViewedNotifier,
+    MessageSendHandler,
+    UserNotifier,
     {
       provide: PushSender,
       inject: [APP_ENV],
       useFactory: (env: Env) =>
         env.PUSH_PROVIDER === 'fcm' ? new FcmPushSender(env) : new LogPushSender(),
+    },
+    {
+      provide: EmailSender,
+      inject: [APP_ENV],
+      useFactory: (env: Env) =>
+        env.EMAIL_PROVIDER === 'ses' ? new SesEmailSender(env) : new LogEmailSender(),
+    },
+    {
+      provide: SmsSender,
+      inject: [APP_ENV],
+      useFactory: (env: Env) =>
+        env.SMS_PROVIDER === 'twilio' ? new TwilioSmsSender(env) : new LogSmsSender(),
     },
   ],
 })
