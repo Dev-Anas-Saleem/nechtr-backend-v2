@@ -21,6 +21,23 @@ export async function runMigrations(connectionString: string): Promise<void> {
   }
 }
 
+/** Drizzle wraps driver errors, so the real reason (e.g. ECONNREFUSED) lives in `cause`. */
+function describeError(error: unknown): string {
+  const cause = error instanceof Error ? error.cause : undefined;
+
+  if (!(cause instanceof Error)) {
+    return String(error);
+  }
+
+  const code = (cause as { code?: string }).code;
+  const hint =
+    code === 'ECONNREFUSED'
+      ? '\nIs PostgreSQL running? Start it with: docker compose up -d postgres redis s3'
+      : '';
+
+  return `${String(error).split('\n')[0]}\nCause: ${cause.message}${hint}`;
+}
+
 const isEntryPoint =
   process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
 
@@ -35,7 +52,7 @@ if (isEntryPoint) {
   runMigrations(url)
     .then(() => process.stdout.write('Migrations applied\n'))
     .catch((error: unknown) => {
-      process.stderr.write(`Migration failed: ${String(error)}\n`);
+      process.stderr.write(`Migration failed: ${describeError(error)}\n`);
       process.exit(1);
     });
 }
