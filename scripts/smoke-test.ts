@@ -3,7 +3,8 @@
  * company, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
  * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
  * nickname, and price it with a supplier; then set company pricing, move the project stage, make
- * a branded PDF, email it to the client through a secure link and open that link as the client.
+ * a branded PDF, email it to the client through a secure link and open that link as the client;
+ * then write a proposal with good, better and best options, send it, and sign it as the client.
  * Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
@@ -173,13 +174,15 @@ async function main(): Promise<void> {
       .join(', '),
   );
 
-  await voiceToBom(project.id as string);
+  const bom = await voiceToBom(project.id as string);
+
   await foundation(project.id as string, customer.name as string);
+  await proposal(project.id as string, bom);
   console.log('\nAll steps passed.');
 }
 
 /** Voice-to-BOM: a BOM from the design, a spoken list, a correction, and supplier pricing. */
-async function voiceToBom(projectId: string): Promise<void> {
+async function voiceToBom(projectId: string): Promise<{ id: string; quote: Json }> {
   const bom = await call('POST', `/v1/projects/${projectId}/boms`, { name: 'Front yard parts' });
   const bomPath = `/v1/projects/${projectId}/boms/${bom.id}`;
 
@@ -279,6 +282,8 @@ async function voiceToBom(projectId: string): Promise<void> {
   const csv = await callText('GET', `${bomPath}/export.csv?supplierId=${supplier.id}`);
 
   step('Exported the order CSV', csv.trim().split('\r\n').slice(0, 4).join('\n  ') + '\n  …');
+
+  return { id: bom.id as string, quote: quote! };
 }
 
 /**
@@ -390,6 +395,160 @@ async function foundation(projectId: string, clientName: string): Promise<void> 
   }
 
   throw new Error('No "opened your link" notification within 30 s. Is the worker running?');
+}
+
+/**
+ * Phase 5: a proposal with good, better and best options, sent to the client, who opens it,
+ * chooses an option and signs without signing in; then the signed copy, the project won and the
+ * sender told.
+ */
+async function proposal(projectId: string, bom: { id: string; quote: Json }): Promise<void> {
+  // Parts no supplier prices would be left out of the price, so sending refuses them; price the
+  // BOM by hand in that case.
+  const parts =
+    bom.quote.missingLineIds.length === 0
+      ? { bomId: bom.id }
+      : { bomId: bom.id, materialCostCents: bom.quote.subtotalCents as number };
+  const draft = await call('POST', `/v1/projects/${projectId}/proposals`, {
+    intro: 'Thanks for walking the yard with us tonight. Here are three ways to light it.',
+    options: [
+      {
+        name: 'Good',
+        description: 'The front of the house and the walkway.',
+        ...parts,
+        laborHours: 6,
+      },
+      {
+        name: 'Better',
+        description: 'Adds the two oaks and the driveway, with a smart timer.',
+        ...parts,
+        laborHours: 9,
+        discountCents: 10_000,
+      },
+      {
+        name: 'Best',
+        description: 'The whole property, front and back, with zones on an app.',
+        materialCostCents: Math.round((bom.quote.subtotalCents as number) * 1.8),
+        laborHours: 14,
+      },
+    ],
+    recommendedOption: 1,
+  });
+
+  step(
+    `Wrote proposal ${draft.number} with good, better and best options`,
+    (draft.options as Json[])
+      .map(
+        (o) =>
+          `${o.name}${o.recommended ? ' (recommended)' : ''}: total ${money(o.price.totalCents)}, deposit ${money(o.price.depositCents)}`,
+      )
+      .join('\n  '),
+  );
+
+  const sent = await call('POST', `/v1/proposals/${draft.id}/send`, {
+    channel: 'email',
+    note: 'Pick the one you like and sign right on your phone.',
+  });
+  let message: Json = sent.message;
+  let document: Json = sent.document;
+
+  for (let i = 0; i < 30 && (message.status === 'queued' || document.status === 'pending'); i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    message = await call('GET', `/v1/messages/${message.id}`);
+    document = await call('GET', `/v1/documents/${document.id}`);
+  }
+
+  if (message.status !== 'sent' || document.status !== 'ready') {
+    throw new Error(
+      `The proposal did not go out:\n${JSON.stringify({ message, document }, null, 2)}`,
+    );
+  }
+
+  const project = await call('GET', `/v1/projects/${projectId}`);
+
+  step(
+    'Sent it: prices frozen, PDF made, emailed a link to sign',
+    `"${message.subject}" to ${message.recipient}\n  PDF: ${document.pageCount} page(s), sha256 ${String(document.sha256).slice(0, 12)}…, project stage ${project.stage}`,
+  );
+
+  // The homeowner's side: only the link.
+  const token = String(sent.link.url).split('/').pop()!;
+  const view = await publicCall('GET', `/v1/public/links/${token}/proposal`);
+  const better = (view.options as Json[]).find((o) => o.recommended)!;
+
+  step(
+    'Opened it as the homeowner: options and prices, no costs or markup',
+    `${view.company.name}, proposal ${view.number} for ${view.clientName}, ${(view.options as Json[]).length} options`,
+  );
+
+  const signed = await publicCall('POST', `/v1/public/links/${token}/proposal/sign`, {
+    optionId: better.id,
+    signerName: view.clientName ?? 'Pat Johnson',
+    agree: true,
+  });
+
+  step(
+    `The homeowner chose "${better.name}" and signed`,
+    `status ${signed.status}, signed by ${signed.signerName} at ${signed.signedAt}`,
+  );
+
+  const signature = await call('GET', `/v1/proposals/${draft.id}/signature`);
+  const accepted = await call('GET', `/v1/proposals/${draft.id}`);
+  let copy: Json = await call('GET', `/v1/documents/${accepted.signedDocumentId}`);
+
+  for (let i = 0; i < 30 && copy.status === 'pending'; i++) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    copy = await call('GET', `/v1/documents/${copy.id}`);
+  }
+
+  if (copy.status !== 'ready') {
+    throw new Error(`The signed copy was not made:\n${JSON.stringify(copy, null, 2)}`);
+  }
+
+  const won = await call('GET', `/v1/projects/${projectId}`);
+  step(
+    'The signed copy has the signature certificate, and the project is won',
+    `${copy.pageCount} page(s) (the proposal had ${document.pageCount}); signed PDF sha256 ${signature.documentSha256.slice(0, 12)}… from ${signature.ipAddress}; project stage ${won.stage}`,
+  );
+
+  for (let i = 0; i < 30; i++) {
+    const page = await call('GET', '/v1/notifications');
+    const found = (page.items as Json[]).find(
+      (n) => n.type === 'proposal.signed' && n.data.proposalId === draft.id,
+    );
+
+    if (found) {
+      step('The sender was told', `"${found.title}": ${found.body}`);
+      console.log(
+        `\n  The client's link now opens their signed copy (it lasts a year):\n  ${sent.link.url}`,
+      );
+
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  throw new Error('No "signed proposal" notification within 30 s. Is the worker running?');
+}
+
+/** A call as the homeowner: no sign-in, no company header. */
+async function publicCall(method: string, path: string, body?: unknown): Promise<Json> {
+  const res = await fetch(`${API}${path}`, {
+    method,
+    headers: {
+      Accept: 'application/json',
+      ...(body !== undefined && { 'Content-Type': 'application/json' }),
+    },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  const text = await res.text();
+
+  if (!res.ok) {
+    throw new Error(`${method} ${path} -> ${res.status}\n${text}`);
+  }
+
+  return JSON.parse(text) as Json;
 }
 
 function lines(bom: Json): string {

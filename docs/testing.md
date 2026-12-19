@@ -45,8 +45,12 @@ part: start a parts list (BOM) from the design, send a spoken list as text, conf
 the order CSV. Then the business side: create the client and their property first (the project
 belongs to that property), set the company's labor rate, markup, tax and deposit, move the project
 to the `proposed` stage, make a branded PDF, email it to the client as a secure link, open that
-link as the homeowner (no sign-in) and read the "opened your link" notification. It ends with
-`All steps passed.` and prints the client link, which you can open in a browser to see the PDF.
+link as the homeowner (no sign-in) and read the "opened your link" notification. Then
+proposals: write one with good, better and best options from the BOM, send it (prices freeze, the
+PDF is made, the project moves to `proposed`), open it as the homeowner, choose "Better" and sign,
+then check the signed copy (one extra page: the signature certificate), the project at `won`, and
+the "signed proposal" notification. It ends with `All steps passed.` and prints the client link,
+which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
 rules. `db:seed` is safe to run again; it updates the demo data in place.
@@ -58,7 +62,9 @@ print each message, with its link, in the worker log as `Email (not sent: ...)`.
 
 `db:seed` also makes "Demo Landscape Lighting", owned by the dev user `anas`, with two clients,
 their properties and a project each. It prints the `X-Company-Id` to use with
-`dev:anas:anas@example.com`.
+`dev:anas:anas@example.com`. The demo company buys from the demo supplier and has draft proposal
+1001 (good, better, best) on the Johnson project, ready to send. Running `db:seed` on a database
+seeded before adds these to the existing demo company.
 
 ### If something fails
 
@@ -181,6 +187,31 @@ curl -s -H 'Accept: application/json' "$(echo "$SENT" | jq -r .link.url)" | jq
 curl -s $API/v1/notifications "${H[@]}" | jq '.items[0].title'
 ```
 
+### A proposal, sent and signed, by hand
+
+```bash
+# Good, better and best: from a BOM of the project, or a cost typed in, plus labor and a discount
+PROP=$(curl -s -X POST $API/v1/projects/$PROJECT/proposals "${H[@]}" -d '{
+  "options":[{"name":"Good","materialCostCents":120000,"laborHours":6},
+             {"name":"Better","materialCostCents":185000,"laborHours":9,"discountCents":10000},
+             {"name":"Best","materialCostCents":290000,"laborHours":14}],
+  "recommendedOption":1}' | jq -r .id)
+curl -s $API/v1/proposals/$PROP "${H[@]}" | jq '.options[] | {name, total: .price.totalCents}'
+
+# Send it: prices freeze, the PDF is made, the project moves to proposed
+URL=$(curl -s -X POST $API/v1/proposals/$PROP/send "${H[@]}" -d '{"channel":"email"}' | jq -r .link.url)
+TOKEN=${URL##*/}
+
+# The homeowner's side, no sign-in: read it, choose an option, sign (wait a second for the PDF)
+OPTION=$(curl -s $API/v1/public/links/$TOKEN/proposal | jq -r '.options[1].id')
+curl -s -X POST $API/v1/public/links/$TOKEN/proposal/sign -H 'Content-Type: application/json' \
+  -d "{\"optionId\":\"$OPTION\",\"signerName\":\"Pat Johnson\",\"agree\":true}" | jq '{status, signedAt}'
+
+# The contractor's side: the evidence, the signed copy, and the project now won
+curl -s $API/v1/proposals/$PROP/signature "${H[@]}" | jq '{optionName, totalCents, documentSha256, ipAddress}'
+curl -s $API/v1/projects/$PROJECT "${H[@]}" | jq .stage
+```
+
 ### On Windows (PowerShell)
 
 `npm run smoke` works the same in PowerShell. For calls by hand, `Invoke-RestMethod` replaces
@@ -220,6 +251,27 @@ Start-Sleep 3
 $sent = Invoke-RestMethod -Method Post "$API/v1/documents/$($doc.document.id)/send" -Headers $H `
   -ContentType "application/json" -Body '{"channel":"email"}'
 Start-Process $sent.link.url        # opens the PDF in your browser, as the homeowner would
+
+# A proposal with good, better and best options, sent, then signed as the homeowner
+$proposal = Invoke-RestMethod -Method Post "$API/v1/projects/$($project.id)/proposals" -Headers $H `
+  -ContentType "application/json" -Body (@{
+    options = @(
+      @{ name = "Good"; materialCostCents = 120000; laborHours = 6 },
+      @{ name = "Better"; materialCostCents = 185000; laborHours = 9; discountCents = 10000 },
+      @{ name = "Best"; materialCostCents = 290000; laborHours = 14 }
+    ); recommendedOption = 1
+  } | ConvertTo-Json -Depth 3)
+$sentProposal = Invoke-RestMethod -Method Post "$API/v1/proposals/$($proposal.id)/send" -Headers $H `
+  -ContentType "application/json" -Body '{"channel":"email"}'
+$token = $sentProposal.link.url.Split("/")[-1]
+Start-Sleep 2
+$view = Invoke-RestMethod "$API/v1/public/links/$token/proposal"
+$view.options | Select-Object name, @{ n = "total"; e = { $_.price.totalCents / 100 } }
+Invoke-RestMethod -Method Post "$API/v1/public/links/$token/proposal/sign" `
+  -ContentType "application/json" `
+  -Body (@{ optionId = $view.options[1].id; signerName = "Dana Johnson"; agree = $true } | ConvertTo-Json)
+Start-Sleep 3
+Start-Process $sentProposal.link.url   # now opens the signed copy with its certificate
 ```
 
 ### Using Claude to read transcripts (optional)

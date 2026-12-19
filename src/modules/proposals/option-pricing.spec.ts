@@ -44,6 +44,20 @@ const BOM = {
         active: true,
       },
     }),
+    line({
+      id: 'spoken',
+      source: 'voice',
+      quantity: 2,
+      fixture: {
+        id: 'f1',
+        brandName: 'Kichler',
+        model: '15384',
+        name: 'Brass bullet spot',
+        fixtureType: 'spot',
+        wattage: 4,
+        active: true,
+      },
+    }),
     line({ id: 'dropped', quantity: 0, description: 'Left out' }),
     line({ id: 'timer', itemType: 'custom', description: 'Smart timer setup', quantity: 1 }),
   ],
@@ -52,14 +66,14 @@ const BOM = {
 const QUOTE = { subtotalCents: 100_000, missingLineIds: [] } as unknown as SupplierQuoteDto;
 
 describe('priceOption', () => {
-  it("lists the BOM's lines and prices them at the best supplier", () => {
+  it("lists the BOM's lines, the same part once, and prices them at the best supplier", () => {
     const option = priceOption(
       { materialCostCents: null, laborHours: 6, discountCents: 0, bom: { bom: BOM, quote: QUOTE } },
       SETTINGS,
     );
 
     expect(option.items).toEqual([
-      { name: 'Brass bullet spot', detail: 'Kichler 15384', quantity: 8, unit: 'each' },
+      { name: 'Brass bullet spot', detail: 'Kichler 15384', quantity: 10, unit: 'each' },
       { name: 'Smart timer setup', detail: null, quantity: 1, unit: 'each' },
     ]);
     expect(option.materialCostSource).toBe('bom');
@@ -92,7 +106,7 @@ describe('priceOption', () => {
       SETTINGS,
     );
 
-    expect(option).toMatchObject({ materialCostSource: 'none', unpricedLines: 1 });
+    expect(option).toMatchObject({ materialCostSource: 'none', unpricedLines: 2 });
     expect(option.price.totalCents).toBe(17_000);
   });
 
