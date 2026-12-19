@@ -26,7 +26,14 @@ GET /v1/documents/{id}                         → status, and a short-lived dow
 
 ## Adding a template
 
+`DocumentRenderHandler` hands each document to the provider marked `@DocumentTemplateFor(kind)`,
+so the module that owns the data renders its own PDF (proposals do: `proposal.document.ts`,
+`signed-proposal.document.ts`) and the documents module never reads its tables.
+
 1. Add the kind to `DOCUMENT_KINDS` in `src/database/schema/documents.ts` and widen the check
    constraint in a migration.
-2. Write `<kind>.template.ts` next to `project-summary.template.ts`, using `PdfWriter`.
-3. Add a method to `DocumentContentBuilder` and a branch in `DocumentRenderHandler`.
+2. In the owning module, write the layout with `PdfWriter` and a worker provider that implements
+   `DocumentTemplate` and is marked `@DocumentTemplateFor('<kind>')`. Register it in that module's
+   worker module.
+3. Create the document with `DocumentsService.createInTx(tx, {...})` in the transaction that
+   needs it.

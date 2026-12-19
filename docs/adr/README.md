@@ -11,3 +11,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0003](0003-rls-with-two-database-roles.md) | RLS with an app role and a system role                          | Accepted |
 | [0004](0004-job-table-outbox-bullmq.md)     | Job table + transactional outbox + BullMQ, retries in the table | Accepted |
 | [0005](0005-dev-auth-mode.md)               | Dev auth mode for local work and tests                          | Accepted |
+| [0006](0006-own-e-signature.md)             | Our own e-signature instead of DocuSign                         | Accepted |

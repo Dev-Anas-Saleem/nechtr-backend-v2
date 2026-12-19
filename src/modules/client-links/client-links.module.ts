@@ -22,5 +22,6 @@ import { PublicLinksController } from './public-links.controller.js';
   ],
   controllers: [ClientLinksController, PublicLinksController],
   providers: [ClientLinksService],
+  exports: [ClientLinksService],
 })
 export class ClientLinksModule {}

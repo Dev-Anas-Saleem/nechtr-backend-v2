@@ -246,6 +246,27 @@
       "when": 1797663603287,
       "tag": "0034_proposals_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797664075641,
+      "tag": "0035_proposal_documents_and_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797664546831,
+      "tag": "0036_proposal_signatures",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797664547817,
+      "tag": "0037_proposal_signatures_rls",
+      "breakpoints": true
     }
   ]
 }

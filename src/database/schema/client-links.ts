@@ -15,8 +15,10 @@ import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
 import { customers } from './customers.js';
 import { documents } from './documents.js';
+import { proposals } from './proposals.js';
 
-export const CLIENT_LINK_PURPOSES = ['document'] as const;
+/** document: read a PDF; proposal: review a proposal, pick an option and sign or decline it. */
+export const CLIENT_LINK_PURPOSES = ['document', 'proposal'] as const;
 export type ClientLinkPurpose = (typeof CLIENT_LINK_PURPOSES)[number];
 
 /**
@@ -32,7 +34,9 @@ export const clientLinks = pgTable(
       .notNull()
       .references(() => companies.id),
     purpose: text('purpose').$type<ClientLinkPurpose>().notNull(),
+    /** For a proposal link, the proposal's PDF (and once signed, the signed copy). */
     documentId: uuid('document_id'),
+    proposalId: uuid('proposal_id'),
     customerId: uuid('customer_id'),
     projectId: uuid('project_id'),
     expiresAt: timestamptz('expires_at').notNull(),
@@ -49,16 +53,22 @@ export const clientLinks = pgTable(
       foreignColumns: [documents.companyId, documents.id],
     }),
     foreignKey({
+      name: 'client_links_proposal_fk',
+      columns: [t.companyId, t.proposalId],
+      foreignColumns: [proposals.companyId, proposals.id],
+    }),
+    foreignKey({
       name: 'client_links_customer_fk',
       columns: [t.companyId, t.customerId],
       foreignColumns: [customers.companyId, customers.id],
     }),
     unique('client_links_company_id_key').on(t.companyId, t.id),
     index('client_links_document_idx').on(t.documentId),
-    check('client_links_purpose_check', sql`${t.purpose} IN ('document')`),
+    index('client_links_proposal_idx').on(t.proposalId),
+    check('client_links_purpose_check', sql`${t.purpose} IN ('document', 'proposal')`),
     check(
       'client_links_target_check',
-      sql`${t.purpose} <> 'document' OR ${t.documentId} IS NOT NULL`,
+      sql`(${t.purpose} <> 'document' OR ${t.documentId} IS NOT NULL) AND (${t.purpose} <> 'proposal' OR ${t.proposalId} IS NOT NULL)`,
     ),
   ],
 );

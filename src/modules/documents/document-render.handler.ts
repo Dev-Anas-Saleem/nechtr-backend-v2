@@ -13,15 +13,14 @@ import {
   type JobHandler,
 } from '../jobs/job-handler.js';
 import { ObjectStorage } from '../media/object-storage.js';
-import { DocumentContentBuilder } from './document-content.builder.js';
-import { renderProjectSummary } from './project-summary.template.js';
+import { DocumentTemplateRegistry } from './document-template.js';
 
 export interface DocumentRenderPayload {
   documentId: string;
 }
 
 /**
- * Renders a document's PDF, stores it under the document's key and marks it ready with its size,
+ * Renders a document's PDF with the template for its kind, stores it under the document's key and marks it ready with its size,
  * page count and SHA-256. A retry after the upload but before the update writes the same key
  * again, which is harmless; a ready document is never rendered twice.
  */
@@ -29,7 +28,7 @@ export interface DocumentRenderPayload {
 @JobHandlerFor('document.render')
 export class DocumentRenderHandler implements JobHandler<DocumentRenderPayload> {
   constructor(
-    private readonly content: DocumentContentBuilder,
+    private readonly templates: DocumentTemplateRegistry,
     private readonly storage: ObjectStorage,
     private readonly audit: AuditService,
     private readonly events: DomainEventsService,
@@ -49,15 +48,14 @@ export class DocumentRenderHandler implements JobHandler<DocumentRenderPayload> 
       return { documentId, alreadyReady: true };
     }
 
-    if (!document.projectId) {
-      throw new PermanentJobError('no_project', 'A project summary needs a project');
+    const template = this.templates.get(document.kind);
+
+    if (!template) {
+      throw new PermanentJobError('no_template', `No template renders ${document.kind}`);
     }
 
     const projectId = document.projectId;
-    const content = await ctx.tenant((tx) =>
-      this.content.projectSummary(tx, { projectId, title: document.title, at: new Date() }),
-    );
-    const { bytes, pageCount } = await renderProjectSummary(content);
+    const { bytes, pageCount } = await template.render(ctx as unknown as JobContext, document);
     const sha256 = createHash('sha256').update(bytes).digest('hex');
 
     await this.storage.put(document.storageKey, bytes, 'application/pdf');

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { DiscoveryModule } from '@nestjs/core';
 
 import { AuditModule } from '../audit/audit.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
@@ -9,8 +10,10 @@ import { MediaModule } from '../media/media.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { DocumentContentBuilder } from './document-content.builder.js';
 import { DocumentRenderHandler } from './document-render.handler.js';
+import { DocumentTemplateRegistry } from './document-template.js';
 import { DocumentsController } from './documents.controller.js';
 import { DocumentsService } from './documents.service.js';
+import { ProjectSummaryDocument } from './project-summary.document.js';
 
 /** Branded PDFs: API routes to request and read them. */
 @Module({
@@ -21,9 +24,13 @@ import { DocumentsService } from './documents.service.js';
 })
 export class DocumentsModule {}
 
-/** Branded PDFs, worker side: the document.render job handler. */
+/**
+ * Branded PDFs, worker side: the document.render job handler, which hands each kind to its
+ * template (`@DocumentTemplateFor`), and the project summary template.
+ */
 @Module({
   imports: [
+    DiscoveryModule,
     AuditModule,
     JobsModule,
     MediaModule,
@@ -32,6 +39,11 @@ export class DocumentsModule {}
     ProjectsModule,
     DesignModule,
   ],
-  providers: [DocumentContentBuilder, DocumentRenderHandler],
+  providers: [
+    DocumentContentBuilder,
+    DocumentTemplateRegistry,
+    DocumentRenderHandler,
+    ProjectSummaryDocument,
+  ],
 })
 export class DocumentsWorkerModule {}

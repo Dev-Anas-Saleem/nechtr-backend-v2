@@ -7,7 +7,40 @@ export interface DocumentMessageInput {
   note: string | null;
   expiresAt: Date;
   timezone: string;
+  /** view (default): a document to read; sign: a proposal to sign; signed: their signed copy. */
+  intent?: MessageIntent;
 }
+
+export type MessageIntent = 'view' | 'sign' | 'signed';
+
+const WORDS: Record<
+  MessageIntent,
+  {
+    sms: string;
+    sentence: string;
+    button: string;
+    subject: (title: string, company: string) => string;
+  }
+> = {
+  view: {
+    sms: 'is ready for you',
+    sentence: 'sent you',
+    button: 'Open it',
+    subject: (title, company) => `${title} from ${company}`,
+  },
+  sign: {
+    sms: 'is ready to review and sign',
+    sentence: 'sent you a proposal to review and sign online:',
+    button: 'Review and sign',
+    subject: (title, company) => `${title} from ${company}: ready to sign`,
+  },
+  signed: {
+    sms: 'is signed. Thank you! Your copy',
+    sentence: 'thanks you for signing. Your signed copy of',
+    button: 'Get your signed copy',
+    subject: (title) => `Signed: ${title}`,
+  },
+};
 
 export interface ComposedMessage {
   subject: string | null;
@@ -25,13 +58,14 @@ export function composeDocumentMessage(input: DocumentMessageInput): ComposedMes
     dateStyle: 'long',
     timeZone: input.timezone,
   }).format(input.expiresAt);
+  const words = WORDS[input.intent ?? 'view'];
 
   if (input.channel === 'sms') {
     const note = input.note ? `${input.note.trim()} ` : '';
 
     return {
       subject: null,
-      text: `${input.companyName}: ${note}"${input.title}" is ready for you: ${input.url}`,
+      text: `${input.companyName}: ${note}"${input.title}" ${words.sms}: ${input.url}`,
       html: null,
     };
   }
@@ -41,7 +75,7 @@ export function composeDocumentMessage(input: DocumentMessageInput): ComposedMes
     greeting,
     '',
     ...(input.note ? [input.note.trim(), ''] : []),
-    `${input.companyName} sent you "${input.title}".`,
+    `${input.companyName} ${words.sentence} "${input.title}".`,
     '',
     `Open it here: ${input.url}`,
     '',
@@ -54,13 +88,13 @@ export function composeDocumentMessage(input: DocumentMessageInput): ComposedMes
 <div style="max-width:520px;margin:0 auto;background:#ffffff;border-radius:12px;padding:32px">
 <p style="margin:0 0 16px">${escapeHtml(greeting)}</p>
 ${input.note ? `<p style="margin:0 0 16px;white-space:pre-line">${escapeHtml(input.note.trim())}</p>` : ''}
-<p style="margin:0 0 24px">${escapeHtml(input.companyName)} sent you <strong>${escapeHtml(input.title)}</strong>.</p>
-<p style="margin:0 0 24px"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:#1f1f24;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px">Open it</a></p>
+<p style="margin:0 0 24px">${escapeHtml(input.companyName)} ${escapeHtml(words.sentence)} <strong>${escapeHtml(input.title)}</strong>.</p>
+<p style="margin:0 0 24px"><a href="${escapeHtml(input.url)}" style="display:inline-block;background:#1f1f24;color:#ffffff;text-decoration:none;padding:12px 20px;border-radius:8px">${escapeHtml(words.button)}</a></p>
 <p style="margin:0;color:#6b6b75;font-size:13px">The link works until ${escapeHtml(until)}. Reply to this email to reach ${escapeHtml(input.companyName)}.</p>
 </div></body></html>`;
 
   return {
-    subject: `${input.title} from ${input.companyName}`,
+    subject: words.subject(input.title, input.companyName),
     text: lines.join('\n'),
     html,
   };
