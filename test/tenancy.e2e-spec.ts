@@ -9,6 +9,7 @@ import {
   bundleRules,
   companies,
   companyNicknames,
+  companySettings,
   companySuppliers,
   customers,
   fixtureBrands,
@@ -491,6 +492,27 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /projects_property_fk/,
+    );
+  });
+
+  it("hides another company's settings and refuses to write them", async () => {
+    await t.db.tenant(
+      (tx) => tx.insert(companySettings).values({ companyId: companyB, laborRateCents: 9000 }),
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant((tx) => tx.select().from(companySettings), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.insert(companySettings).values({ companyId: companyB, laborRateCents: 1 }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
     );
   });
 

@@ -62,6 +62,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `POST /v1/companies`                                                  | signed in                                  | create a company; caller becomes owner                               |
 | `GET /v1/companies/current`                                           | `company.read`                             | current company                                                      |
 | `PATCH /v1/companies/current`                                         | `company.settings.edit`                    | update name, settings, branding                                      |
+| `GET, PATCH /v1/companies/current/settings`                           | `company.read` / `company.settings.edit`   | labor rate, markup, tax, deposit, terms, hours, contact              |
+| `POST /v1/companies/current/logo/uploads`, `…/logo/complete`          | `company.settings.edit`                    | upload the logo (presigned PUT)                                      |
 | `GET /v1/companies/current/members`                                   | `company.members.read`                     | members                                                              |
 | `GET /v1/audit-events`                                                | `audit.read`                               | audit history, filter by target or project                           |
 | `POST /v1/customers`                                                  | `customer.edit`                            | add a client, optionally with a first property                       |
