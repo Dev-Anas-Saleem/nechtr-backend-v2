@@ -148,6 +148,24 @@ export class CreateFixtureDto {
   @MaxLength(50)
   voltage?: string | null;
 
+  @ApiPropertyOptional({
+    example: 9,
+    nullable: true,
+    description: 'Lowest supply voltage the fixture is rated for. Null uses company defaults.',
+  })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(30)
+  minVoltage?: number | null;
+
+  @ApiPropertyOptional({ example: 15, nullable: true, description: 'Highest rated voltage' })
+  @IsOptional()
+  @IsNumber()
+  @Min(1)
+  @Max(30)
+  maxVoltage?: number | null;
+
   @ApiPropertyOptional({ example: 'Bronze', nullable: true, maxLength: 50 })
   @IsOptional()
   @IsString()
@@ -276,6 +294,12 @@ export class FixtureDto {
 
   @ApiPropertyOptional({ nullable: true })
   voltage: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  minVoltage: number | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  maxVoltage: number | null;
 
   @ApiPropertyOptional({ nullable: true })
   finish: string | null;

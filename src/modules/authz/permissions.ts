@@ -40,16 +40,25 @@ export const PERMISSIONS = [
   'proposal.read',
   'proposal.edit',
   'proposal.send',
+  'survey.read',
+  'survey.edit',
   'job.read',
   'audit.read',
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
 /**
- * Install crews: the job, the property and how to reach the client, but no prices. Not part of
- * the viewer-to-owner chain below, because viewers can read BOMs (which carry prices).
+ * Install crews: the job, the property, the site survey (where the wire goes) and how to reach the
+ * client, but no prices. Not part of the viewer-to-owner chain below, because viewers can read
+ * BOMs (which carry prices).
  */
-const INSTALLER: Permission[] = ['company.read', 'customer.read', 'project.read', 'job.read'];
+const INSTALLER: Permission[] = [
+  'company.read',
+  'customer.read',
+  'project.read',
+  'survey.read',
+  'job.read',
+];
 const VIEWER: Permission[] = [
   'company.read',
   'customer.read',
@@ -57,6 +66,7 @@ const VIEWER: Permission[] = [
   'bom.read',
   'document.read',
   'proposal.read',
+  'survey.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -69,6 +79,7 @@ const SALES: Permission[] = [
   'document.send',
   'proposal.edit',
   'proposal.send',
+  'survey.edit',
 ];
 const DESIGNER: Permission[] = [...SALES, 'project.edit'];
 const ADMIN: Permission[] = [

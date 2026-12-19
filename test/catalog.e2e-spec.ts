@@ -190,4 +190,50 @@ describe('fixture catalog', () => {
       'renderHints',
     ]);
   });
+
+  it('keeps electrical specs: voltage range on fixtures, taps and wire gauge on accessories', async () => {
+    const fixture = await t.http
+      .post('/v1/admin/catalog/fixtures')
+      .set(editor.auth)
+      .send({
+        brandId,
+        model: 'LED-9-15',
+        name: 'LED path',
+        fixtureType: 'path',
+        minVoltage: 9,
+        maxVoltage: 15,
+      })
+      .expect(201);
+
+    expect(fixture.body).toMatchObject({ minVoltage: 9, maxVoltage: 15 });
+
+    const inverted = await t.http
+      .patch(`/v1/admin/catalog/fixtures/${fixture.body.id}`)
+      .set(editor.auth)
+      .send({ version: 1, minVoltage: 16 })
+      .expect(422);
+
+    expect(inverted.body.errors[0].field).toBe('minVoltage');
+
+    const transformer = await t.http
+      .post('/v1/admin/catalog/accessories')
+      .set(editor.auth)
+      .send({
+        brandId,
+        model: 'TR-600',
+        name: '600 W',
+        kind: 'transformer',
+        capacityW: 600,
+        tapsV: [12, 13, 14, 15, 16],
+      })
+      .expect(201);
+
+    expect(transformer.body).toMatchObject({ tapsV: [12, 13, 14, 15, 16], gaugeAwg: null });
+
+    await t.http
+      .post('/v1/admin/catalog/accessories')
+      .set(editor.auth)
+      .send({ brandId, model: 'W11', name: '11 gauge?', kind: 'wire', unit: 'ft', gaugeAwg: 11 })
+      .expect(422);
+  });
 });

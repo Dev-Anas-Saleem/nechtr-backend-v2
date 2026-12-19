@@ -3,7 +3,9 @@
  * Nechtr default bundle rules, and a demo supplier with prices, so the catalog, BOMs and pricing
  * are not empty when trying the app locally. Also a demo company owned by the dev user
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
- * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send. The specs and prices are generic examples, not a real product line.
+ * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send and a
+ * site survey whose back wire run needs a fix. The specs and prices are generic examples, not a
+ * real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
@@ -28,6 +30,12 @@ import {
   properties,
   proposalOptions,
   proposals,
+  sitePowerSources,
+  siteSurveyAreas,
+  siteSurveys,
+  siteTransformers,
+  siteWireRunFixtures,
+  siteWireRuns,
   supplierItems,
   suppliers,
   users,
@@ -46,6 +54,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 3,
     colorTempK: 2700,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
     finish: 'Bronze',
     renderHints: { prompt: 'small mushroom-cap path light' },
   },
@@ -60,6 +70,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 5,
     colorTempK: 2700,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
     finish: 'Brass',
     renderHints: { intensity: 0.8 },
   },
@@ -74,6 +86,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 5,
     colorTempK: 3000,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
     finish: 'Brass',
   },
   {
@@ -87,6 +101,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 6,
     colorTempK: 2700,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
     ipRating: 'IP68',
   },
   {
@@ -100,6 +116,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 8,
     colorTempK: 2700,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
   },
   {
     model: 'DEMO-HARD-1',
@@ -111,6 +129,8 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     wattage: 2,
     colorTempK: 2700,
     voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
   },
 ];
 
@@ -120,7 +140,16 @@ const ACCESSORIES: Omit<typeof accessories.$inferInsert, 'id' | 'brandId'>[] = [
     name: 'Demo 300 W transformer',
     kind: 'transformer',
     capacityW: 300,
+    tapsV: [12, 13, 14, 15],
     aliases: ['transformer', '300 watt transformer'],
+  },
+  {
+    model: 'DEMO-TX-600',
+    name: 'Demo 600 W transformer',
+    kind: 'transformer',
+    capacityW: 600,
+    tapsV: [12, 13, 14, 15, 16, 17, 18],
+    aliases: ['600 watt transformer'],
   },
   {
     model: 'DEMO-WIRE-12',
@@ -128,7 +157,17 @@ const ACCESSORIES: Omit<typeof accessories.$inferInsert, 'id' | 'brandId'>[] = [
     kind: 'wire',
     unit: 'ft',
     packSize: 250,
+    gaugeAwg: 12,
     aliases: ['wire', '12 2 wire'],
+  },
+  {
+    model: 'DEMO-WIRE-10',
+    name: 'Demo 10/2 direct burial wire',
+    kind: 'wire',
+    unit: 'ft',
+    packSize: 250,
+    gaugeAwg: 10,
+    aliases: ['10 2 wire'],
   },
   { model: 'DEMO-CONN', name: 'Demo waterproof wire connector', kind: 'connector' },
   { model: 'DEMO-STAKE', name: 'Demo ground stake', kind: 'stake', aliases: ['stake'] },
@@ -177,7 +216,9 @@ const PRICES: Record<string, number> = {
   'DEMO-WASH-1': 11900,
   'DEMO-HARD-1': 6900,
   'DEMO-TX-300': 34900,
+  'DEMO-TX-600': 52900,
   'DEMO-WIRE-12': 45,
+  'DEMO-WIRE-10': 72,
   'DEMO-CONN': 250,
   'DEMO-STAKE': 600,
 };
@@ -384,6 +425,127 @@ async function seedDemoProposal(
   console.log(`  Draft proposal 1001 with good, better and best options: ${proposalId}`);
 }
 
+/**
+ * A site survey on the first client's project: measured areas, the garage outlet, a 300 W
+ * transformer and two wire runs. The back run is long on 12 AWG at the 12 V tap, so the
+ * electrical check has something to flag and fix. Left alone once the project has a survey.
+ */
+async function seedDemoSurvey(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+  brandId: string,
+): Promise<void> {
+  const by = { createdBy: userId, updatedBy: userId };
+  const [project] = await tx
+    .select({ id: projects.id })
+    .from(projects)
+    .where(
+      and(eq(projects.companyId, companyId), eq(projects.name, DEMO_CLIENTS[0]!.project.name)),
+    );
+
+  if (!project) {
+    return;
+  }
+
+  const [existing] = await tx
+    .select({ id: siteSurveys.id })
+    .from(siteSurveys)
+    .where(eq(siteSurveys.projectId, project.id));
+
+  if (existing) {
+    return;
+  }
+
+  const models = new Map(
+    [
+      ...(await tx
+        .select({ id: fixtures.id, model: fixtures.model })
+        .from(fixtures)
+        .where(eq(fixtures.brandId, brandId))),
+      ...(await tx
+        .select({ id: accessories.id, model: accessories.model })
+        .from(accessories)
+        .where(eq(accessories.brandId, brandId))),
+    ].map((row) => [row.model, row.id]),
+  );
+  const surveyId = newId();
+  const outletId = newId();
+  const transformerId = newId();
+  const frontRun = newId();
+  const backRun = newId();
+
+  await tx.insert(siteSurveys).values({
+    id: surveyId,
+    companyId,
+    projectId: project.id,
+    visitDate: new Date().toISOString().slice(0, 10),
+    soilType: 'clay',
+    hasIrrigation: true,
+    obstacles: 'Oak roots along the front walk; sprinkler heads every 15 ft in the back.',
+    accessNotes: 'Gate code 1234. Friendly dog in the backyard.',
+    ...by,
+  });
+  await tx.insert(siteSurveyAreas).values(
+    [
+      { name: 'Front walk', kind: 'walkway' as const, lengthFt: 40, widthFt: 4 },
+      { name: 'House front', kind: 'facade' as const, lengthFt: 60, heightFt: 22 },
+      { name: 'Back oaks', kind: 'tree' as const, heightFt: 35 },
+    ].map((area) => ({ ...area, id: newId(), companyId, surveyId, ...by })),
+  );
+  await tx.insert(sitePowerSources).values({
+    id: outletId,
+    companyId,
+    surveyId,
+    label: 'Garage outlet',
+    kind: 'outlet',
+    location: 'Left of the garage door, 18 in up',
+    circuitAmps: 20,
+    gfci: true,
+    weatherproofCover: true,
+    ...by,
+  });
+  await tx.insert(siteTransformers).values({
+    id: transformerId,
+    companyId,
+    surveyId,
+    label: 'T1 by the garage',
+    accessoryId: models.get('DEMO-TX-300')!,
+    capacityW: 300,
+    tapsV: [12, 13, 14, 15],
+    powerSourceId: outletId,
+    ...by,
+  });
+  await tx.insert(siteWireRuns).values(
+    [
+      { id: frontRun, label: 'Front walk', gaugeAwg: 12 as const, tapV: 12 },
+      { id: backRun, label: 'Back oaks', gaugeAwg: 12 as const, tapV: 12 },
+    ].map((run) => ({ ...run, companyId, surveyId, transformerId, ...by })),
+  );
+
+  const path = models.get('DEMO-PATH-1')!;
+  const spot = models.get('DEMO-SPOT-35')!;
+  const well = models.get('DEMO-WELL-1')!;
+  const stops = [
+    ...[25, 10, 10, 10].map((distanceFt) => ({ runId: frontRun, fixtureId: path, distanceFt })),
+    { runId: backRun, fixtureId: spot, distanceFt: 220, label: 'Oak 1 uplight' },
+    { runId: backRun, fixtureId: spot, distanceFt: 15, label: 'Oak 1 uplight' },
+    { runId: backRun, fixtureId: spot, distanceFt: 15, label: 'Oak 2 uplight' },
+    { runId: backRun, fixtureId: spot, distanceFt: 15, label: 'Oak 2 uplight' },
+    { runId: backRun, fixtureId: well, distanceFt: 20, label: 'Fence well light' },
+    { runId: backRun, fixtureId: well, distanceFt: 20, label: 'Fence well light' },
+  ];
+
+  await tx.insert(siteWireRunFixtures).values(
+    stops.map((stop, index) => ({
+      ...stop,
+      id: newId(),
+      companyId,
+      position: stop.runId === frontRun ? index : index - 4,
+    })),
+  );
+  console.log(`  Site survey with 2 wire runs (the back one needs a fix): ${surveyId}`);
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -410,7 +572,11 @@ async function main(): Promise<void> {
           .values({ ...fixture, id: newId(), brandId: brand!.id })
           .onConflictDoUpdate({
             target: [fixtures.brandId, fixtures.model],
-            set: { aliases: (fixture.aliases ?? []).map(normalizePhrase) },
+            set: {
+              aliases: (fixture.aliases ?? []).map(normalizePhrase),
+              minVoltage: fixture.minVoltage ?? null,
+              maxVoltage: fixture.maxVoltage ?? null,
+            },
           });
       }
 
@@ -423,7 +589,10 @@ async function main(): Promise<void> {
             id: newId(),
             brandId: brand!.id,
           })
-          .onConflictDoNothing();
+          .onConflictDoUpdate({
+            target: [accessories.brandId, accessories.model],
+            set: { tapsV: accessory.tapsV ?? null, gaugeAwg: accessory.gaugeAwg ?? null },
+          });
       }
 
       const parts = await tx
@@ -495,7 +664,10 @@ async function main(): Promise<void> {
         `${parts.length} accessories, ${RULES.length} default bundle rules, supplier "${SUPPLIER}".`,
       );
 
-      await seedDemoProposal(tx, await seedDemoCompany(tx), supplier!.id);
+      const demo = await seedDemoCompany(tx);
+
+      await seedDemoProposal(tx, demo, supplier!.id);
+      await seedDemoSurvey(tx, demo, brand!.id);
     });
   } finally {
     await pool.end();

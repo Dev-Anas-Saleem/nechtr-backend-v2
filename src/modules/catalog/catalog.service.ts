@@ -34,6 +34,8 @@ const FIXTURE_FIELDS = [
   'wattage',
   'colorTempK',
   'voltage',
+  'minVoltage',
+  'maxVoltage',
   'finish',
   'ipRating',
   'description',
@@ -298,6 +300,8 @@ export class CatalogService {
         throw AppError.notFound('brand');
       }
 
+      assertVoltageRange(input.minVoltage ?? null, input.maxVoltage ?? null);
+
       const [created] = await tx
         .insert(fixtures)
         .values({
@@ -356,6 +360,11 @@ export class CatalogService {
         }
       }
 
+      assertVoltageRange(
+        input.minVoltage !== undefined ? input.minVoltage : before.minVoltage,
+        input.maxVoltage !== undefined ? input.maxVoltage : before.maxVoltage,
+      );
+
       const [after] = await tx
         .update(fixtures)
         .set({
@@ -404,6 +413,8 @@ const FIXTURE_COLUMNS = {
   wattage: fixtures.wattage,
   colorTempK: fixtures.colorTempK,
   voltage: fixtures.voltage,
+  minVoltage: fixtures.minVoltage,
+  maxVoltage: fixtures.maxVoltage,
   finish: fixtures.finish,
   ipRating: fixtures.ipRating,
   description: fixtures.description,
@@ -417,6 +428,17 @@ const FIXTURE_COLUMNS = {
   updatedBy: fixtures.updatedBy,
   version: fixtures.version,
 };
+
+function assertVoltageRange(min: number | null, max: number | null): void {
+  if (min !== null && max !== null && min >= max) {
+    throw new AppError(
+      HttpStatus.UNPROCESSABLE_ENTITY,
+      'validation_failed',
+      'minVoltage must be lower than maxVoltage',
+      { errors: [{ field: 'minVoltage', messages: ['must be lower than maxVoltage'] }] },
+    );
+  }
+}
 
 function pickFixtureInput(input: CreateFixtureDto | UpdateFixtureDto): Partial<FixtureRow> {
   const values: Record<string, unknown> = {};
@@ -482,6 +504,8 @@ export function toFixtureDto(row: FixtureWithBrand): FixtureDto {
     wattage: row.wattage,
     colorTempK: row.colorTempK,
     voltage: row.voltage,
+    minVoltage: row.minVoltage,
+    maxVoltage: row.maxVoltage,
     finish: row.finish,
     ipRating: row.ipRating,
     description: row.description,

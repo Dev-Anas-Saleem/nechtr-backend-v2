@@ -5,6 +5,7 @@ import { CatalogModule } from '../catalog/catalog.module.js';
 import { DesignModule } from '../design/design.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
+import { SiteModule } from '../site/site.module.js';
 import { SuppliersModule } from '../suppliers/suppliers.module.js';
 import { BomController } from './bom.controller.js';
 import { BomsController } from './boms.controller.js';
@@ -23,7 +24,15 @@ import { VoiceService } from './voice.service.js';
  * bundle rules that add accessories, project BOMs, and spoken parts lists.
  */
 @Module({
-  imports: [AuditModule, CatalogModule, ProjectsModule, DesignModule, JobsModule, SuppliersModule],
+  imports: [
+    AuditModule,
+    CatalogModule,
+    ProjectsModule,
+    DesignModule,
+    JobsModule,
+    SuppliersModule,
+    SiteModule,
+  ],
   controllers: [
     BomController,
     BomsController,

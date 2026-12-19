@@ -86,6 +86,17 @@ export const companySettings = pgTable(
       .notNull()
       .default(0),
     proposalValidDays: integer('proposal_valid_days').notNull().default(30),
+    /**
+     * Voltage-drop rules: the range a fixture must get when the catalog gives none, and the
+     * share of a transformer's rating not to go above.
+     */
+    minFixtureVoltage: numeric('min_fixture_voltage', { precision: 4, scale: 2, mode: 'number' })
+      .notNull()
+      .default(10),
+    maxFixtureVoltage: numeric('max_fixture_voltage', { precision: 4, scale: 2, mode: 'number' })
+      .notNull()
+      .default(15),
+    transformerMaxLoadPercent: integer('transformer_max_load_percent').notNull().default(80),
     proposalTerms: text('proposal_terms'),
     warrantyTerms: text('warranty_terms'),
     businessHours: jsonb('business_hours').$type<BusinessHours[]>().notNull().default([]),
@@ -104,6 +115,12 @@ export const companySettings = pgTable(
       sql`${t.laborRateCents} >= 0 AND ${t.markupPercent} >= 0
         AND ${t.taxRatePercent} BETWEEN 0 AND 100 AND ${t.depositPercent} BETWEEN 0 AND 100
         AND ${t.proposalValidDays} BETWEEN 1 AND 365`,
+    ),
+    check(
+      'company_settings_electrical_check',
+      sql`${t.minFixtureVoltage} BETWEEN 1 AND 30 AND ${t.maxFixtureVoltage} BETWEEN 1 AND 30
+        AND ${t.minFixtureVoltage} < ${t.maxFixtureVoltage}
+        AND ${t.transformerMaxLoadPercent} BETWEEN 10 AND 100`,
     ),
   ],
 );

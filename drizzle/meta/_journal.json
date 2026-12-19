@@ -267,6 +267,48 @@
       "when": 1797664547817,
       "tag": "0037_proposal_signatures_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797674768261,
+      "tag": "0038_site_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797674769268,
+      "tag": "0039_site_surveys_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1797675076343,
+      "tag": "0040_site_wiring",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1797675077400,
+      "tag": "0041_site_wiring_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1797675422291,
+      "tag": "0042_electrical_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797675575883,
+      "tag": "0043_bom_survey_lines",
+      "breakpoints": true
     }
   ]
 }

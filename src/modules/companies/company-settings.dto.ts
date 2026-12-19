@@ -99,6 +99,33 @@ export class UpdateCompanySettingsDto {
   @Max(365)
   proposalValidDays?: number;
 
+  @ApiPropertyOptional({
+    example: 10,
+    description: 'Voltage-drop check: least a fixture must get when the catalog gives no range',
+  })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  @Max(30)
+  minFixtureVoltage?: number;
+
+  @ApiPropertyOptional({ example: 15, description: 'Most a fixture may get, same rule' })
+  @IsOptional()
+  @IsNumber({ maxDecimalPlaces: 2 })
+  @Min(1)
+  @Max(30)
+  maxFixtureVoltage?: number;
+
+  @ApiPropertyOptional({
+    example: 80,
+    description: "Warn above this share of a transformer's rating",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(10)
+  @Max(100)
+  transformerMaxLoadPercent?: number;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 20000 })
   @IsOptional()
   @IsString()
@@ -169,6 +196,15 @@ export class CompanySettingsDto {
 
   @ApiProperty()
   proposalValidDays: number;
+
+  @ApiProperty()
+  minFixtureVoltage: number;
+
+  @ApiProperty()
+  maxFixtureVoltage: number;
+
+  @ApiProperty()
+  transformerMaxLoadPercent: number;
 
   @ApiPropertyOptional({ nullable: true })
   proposalTerms: string | null;

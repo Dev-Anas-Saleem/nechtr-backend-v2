@@ -4,7 +4,9 @@
  * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
  * nickname, and price it with a supplier; then set company pricing, move the project stage, make
  * a branded PDF, email it to the client through a secure link and open that link as the client;
- * then write a proposal with good, better and best options, send it, and sign it as the client.
+ * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
+ * transformer on the BOM; then write a proposal with good, better and best options, send it, and
+ * sign it as the client.
  * Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
@@ -176,9 +178,122 @@ async function main(): Promise<void> {
 
   const bom = await voiceToBom(project.id as string);
 
+  await siteSurvey(project.id as string, bom.id);
   await foundation(project.id as string, customer.name as string);
   await proposal(project.id as string, bom);
   console.log('\nAll steps passed.');
+}
+
+/**
+ * Site survey: measurements, the outlet, a transformer and two wire runs, one of them too long for
+ * the 12 V tap. The voltage-drop check flags it, applying the suggestion fixes it, and the BOM
+ * gets cable by gauge and the transformer from the survey.
+ */
+async function siteSurvey(projectId: string, bomId: string): Promise<void> {
+  const base = `/v1/projects/${projectId}/survey`;
+  const survey = await call('POST', base, {
+    visitDate: new Date().toISOString().slice(0, 10),
+    soilType: 'clay',
+    hasIrrigation: true,
+    obstacles: 'Oak roots along the walk',
+  });
+
+  await call('POST', `${base}/areas`, {
+    name: 'Front walk',
+    kind: 'walkway',
+    lengthFt: 40,
+    widthFt: 4,
+  });
+  await call('POST', `${base}/areas`, { name: 'Back oaks', kind: 'tree', heightFt: 35 });
+
+  const outlet = await call('POST', `${base}/power-sources`, {
+    label: 'Garage outlet',
+    kind: 'outlet',
+    circuitAmps: 20,
+    gfci: true,
+    weatherproofCover: true,
+  });
+
+  step('Started the site survey', `survey ${survey.id}: 2 measured areas, ${outlet.label}`);
+
+  const [model] = (await call('GET', '/v1/catalog/accessories?q=DEMO-TX-300')).items as Json[];
+  const [path] = (await call('GET', '/v1/catalog/fixtures?q=DEMO-PATH-1')).items as Json[];
+  const [spot] = (await call('GET', '/v1/catalog/fixtures?q=DEMO-SPOT-35')).items as Json[];
+
+  if (!model || !path || !spot) {
+    throw new Error('Demo transformer or fixtures missing. Run npm run db:seed first.');
+  }
+
+  const transformer = await call('POST', `${base}/transformers`, {
+    label: 'T1 by the garage',
+    accessoryId: model.id,
+    powerSourceId: outlet.id,
+  });
+
+  await call('POST', `${base}/wire-runs`, {
+    label: 'Front walk',
+    transformerId: transformer.id,
+    gaugeAwg: 12,
+    tapV: 12,
+    fixtures: [25, 10, 10, 10].map((distanceFt) => ({ fixtureId: path.id, distanceFt })),
+  });
+  await call('POST', `${base}/wire-runs`, {
+    label: 'Back oaks',
+    transformerId: transformer.id,
+    gaugeAwg: 12,
+    tapV: 12,
+    fixtures: [220, 15, 15, 15, 15, 15].map((distanceFt, i) => ({
+      fixtureId: spot.id,
+      distanceFt,
+      label: `Oak uplight ${i + 1}`,
+    })),
+  });
+  step(
+    'Added a transformer and 2 wire runs',
+    `${transformer.accessoryName}, ${transformer.capacityW} W, taps ${transformer.tapsV.join('/')} V`,
+  );
+
+  const check = await call('GET', `${base}/electrical-check`);
+
+  step(
+    `Voltage-drop check: ${check.ok ? 'ok' : 'needs a fix'}`,
+    [
+      ...(check.runs as Json[]).map(
+        (run) =>
+          `${run.label}: ${run.cableFt} ft, ${run.amps} A, lowest ${run.lowestVoltage} V` +
+          (run.suggestion ? ` → ${run.suggestion.summary}` : ''),
+      ),
+      ...(check.issues as Json[]).map((issue) => `${issue.severity}: ${issue.message}`),
+    ].join('\n  '),
+  );
+
+  if (check.ok) {
+    throw new Error('Expected the long back run to fail the check');
+  }
+
+  const fixed = await call('POST', `${base}/electrical-check/apply`, {});
+
+  if (!fixed.ok) {
+    throw new Error(`Still failing after the fix: ${JSON.stringify(fixed.issues)}`);
+  }
+
+  step(
+    'Applied the suggestions, check passes',
+    (fixed.transformers as Json[])
+      .map((t) => `${t.label}: ${t.loadW} W of ${t.capacityW} W (${t.loadPercent}%)`)
+      .join('\n  '),
+  );
+
+  const bom = await call('POST', `/v1/projects/${projectId}/boms/${bomId}/sync-survey`);
+
+  step(
+    'Put the survey cable and transformer on the BOM (rule-based ones drop off)',
+    lines({ lines: (bom.lines as Json[]).filter((line) => line.source === 'survey') }),
+  );
+
+  const done = await call('PATCH', base, { version: 1, status: 'completed' });
+
+  step('Marked the site visit done', `completed at ${done.completedAt}`);
 }
 
 /** Voice-to-BOM: a BOM from the design, a spoken list, a correction, and supplier pricing. */

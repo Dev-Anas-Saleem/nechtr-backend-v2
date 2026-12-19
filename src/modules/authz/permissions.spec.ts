@@ -55,4 +55,11 @@ describe('RBAC', () => {
     expect(roleHasPermissions('viewer', ['proposal.edit'])).toBe(false);
     expect(roleHasPermissions('sales', ['proposal.edit', 'proposal.send'])).toBe(true);
   });
+
+  it('lets installers read the site survey, and sales fill it in', () => {
+    expect(roleHasPermissions('installer', ['survey.read'])).toBe(true);
+    expect(roleHasPermissions('installer', ['survey.edit'])).toBe(false);
+    expect(roleHasPermissions('viewer', ['survey.edit'])).toBe(false);
+    expect(roleHasPermissions('sales', ['survey.read', 'survey.edit'])).toBe(true);
+  });
 });

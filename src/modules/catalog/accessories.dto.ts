@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs
 import { Transform } from 'class-transformer';
 import {
   ArrayMaxSize,
+  ArrayMinSize,
   IsArray,
   IsBoolean,
   IsIn,
@@ -10,6 +11,7 @@ import {
   IsString,
   IsUUID,
   Length,
+  Max,
   MaxLength,
   Min,
   ValidateIf,
@@ -53,6 +55,33 @@ export class CreateAccessoryDto {
   @IsInt()
   @Min(1)
   capacityW?: number | null;
+
+  @ApiPropertyOptional({
+    example: [12, 13, 14, 15],
+    nullable: true,
+    type: [Number],
+    description: 'Transformers: secondary taps in volts',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(24)
+  @IsInt({ each: true })
+  @Min(1, { each: true })
+  @Max(30, { each: true })
+  tapsV?: number[] | null;
+
+  @ApiPropertyOptional({
+    example: 12,
+    nullable: true,
+    enum: [6, 8, 10, 12, 14, 16, 18],
+    description: 'Wire: size in AWG',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsIn([6, 8, 10, 12, 14, 16, 18])
+  gaugeAwg?: number | null;
 
   @ApiPropertyOptional({
     example: 250,
@@ -144,6 +173,12 @@ export class AccessoryDto {
 
   @ApiPropertyOptional({ nullable: true })
   capacityW: number | null;
+
+  @ApiPropertyOptional({ nullable: true, type: [Number] })
+  tapsV: number[] | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  gaugeAwg: number | null;
 
   @ApiPropertyOptional({ nullable: true })
   packSize: number | null;
