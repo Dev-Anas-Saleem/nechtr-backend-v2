@@ -26,6 +26,9 @@ import {
   proposals,
   proposalSignatures,
   scenes,
+  sitePowerSources,
+  siteSurveyAreas,
+  siteSurveys,
   suppliers,
   voiceCaptures,
 } from '../src/database/schema/index.js';
@@ -663,6 +666,62 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /proposal_options_proposal_fk/,
+    );
+  });
+
+  it("hides another company's site surveys and refuses an area on one", async () => {
+    const projectB = newId();
+    const surveyB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx
+          .insert(siteSurveys)
+          .values({ id: surveyB, companyId: companyB, projectId: projectB });
+        await tx.insert(siteSurveyAreas).values({
+          id: newId(),
+          companyId: companyB,
+          surveyId: surveyB,
+          name: 'Bed',
+          kind: 'garden_bed',
+        });
+        await tx.insert(sitePowerSources).values({
+          id: newId(),
+          companyId: companyB,
+          surveyId: surveyB,
+          label: 'Outlet',
+          kind: 'outlet',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        surveys: await tx.select().from(siteSurveys),
+        areas: await tx.select().from(siteSurveyAreas),
+        sources: await tx.select().from(sitePowerSources),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.surveys.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.areas.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.sources.every((r) => r.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(siteSurveyAreas).values({
+            id: newId(),
+            companyId: companyA,
+            surveyId: surveyB,
+            name: 'x',
+            kind: 'other',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /site_survey_areas_survey_fk/,
     );
   });
 

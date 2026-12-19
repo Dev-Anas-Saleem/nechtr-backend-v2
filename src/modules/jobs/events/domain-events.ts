@@ -48,6 +48,8 @@ export interface DomainEventMap {
     customerName: string | null;
     sentBy: string | null;
   };
+  /** The contractor marked the site visit done. */
+  'site_survey.completed': { surveyId: string; projectId: string };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

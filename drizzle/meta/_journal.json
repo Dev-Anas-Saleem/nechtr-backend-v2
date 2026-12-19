@@ -267,6 +267,20 @@
       "when": 1797664547817,
       "tag": "0037_proposal_signatures_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1797674768261,
+      "tag": "0038_site_surveys",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1797674769268,
+      "tag": "0039_site_surveys_rls",
+      "breakpoints": true
     }
   ]
 }
