@@ -169,6 +169,20 @@
       "when": 1797569524692,
       "tag": "0023_suppliers_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797651419908,
+      "tag": "0024_customers_and_properties",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1797651433280,
+      "tag": "0025_customers_and_properties_rls",
+      "breakpoints": true
     }
   ]
 }

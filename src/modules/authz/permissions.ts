@@ -4,7 +4,14 @@
  * Company roles apply inside one contractor company. Platform roles belong to Nechtr staff and
  * unlock /v1/admin routes. Feature modules add permissions here as they land.
  */
-export const COMPANY_ROLES = ['owner', 'admin', 'designer', 'sales', 'viewer'] as const;
+export const COMPANY_ROLES = [
+  'owner',
+  'admin',
+  'designer',
+  'sales',
+  'viewer',
+  'installer',
+] as const;
 export type CompanyRole = (typeof COMPANY_ROLES)[number];
 
 export const PLATFORM_ROLES = ['super_admin', 'support', 'catalog_editor'] as const;
@@ -16,6 +23,9 @@ export const PERMISSIONS = [
   'company.members.read',
   'company.members.manage',
   'company.billing.manage',
+  'customer.read',
+  'customer.edit',
+  'customer.delete',
   'project.read',
   'project.edit',
   'project.delete',
@@ -29,14 +39,32 @@ export const PERMISSIONS = [
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-const VIEWER: Permission[] = ['company.read', 'project.read', 'bom.read', 'job.read'];
-const SALES: Permission[] = [...VIEWER, 'render.request', 'video.request', 'bom.edit'];
+/**
+ * Install crews: the job, the property and how to reach the client, but no prices. Not part of
+ * the viewer-to-owner chain below, because viewers can read BOMs (which carry prices).
+ */
+const INSTALLER: Permission[] = ['company.read', 'customer.read', 'project.read', 'job.read'];
+const VIEWER: Permission[] = [
+  'company.read',
+  'customer.read',
+  'project.read',
+  'bom.read',
+  'job.read',
+];
+const SALES: Permission[] = [
+  ...VIEWER,
+  'customer.edit',
+  'render.request',
+  'video.request',
+  'bom.edit',
+];
 const DESIGNER: Permission[] = [...SALES, 'project.edit'];
 const ADMIN: Permission[] = [
   ...DESIGNER,
   'company.settings.edit',
   'company.members.read',
   'company.members.manage',
+  'customer.delete',
   'project.delete',
   'bom.order',
   'audit.read',
@@ -49,6 +77,7 @@ export const ROLE_PERMISSIONS: Readonly<Record<CompanyRole, ReadonlySet<Permissi
   designer: new Set(DESIGNER),
   sales: new Set(SALES),
   viewer: new Set(VIEWER),
+  installer: new Set(INSTALLER),
 };
 
 export function roleHasPermissions(role: CompanyRole, required: readonly Permission[]): boolean {

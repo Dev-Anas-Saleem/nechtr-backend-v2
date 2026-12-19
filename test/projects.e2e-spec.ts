@@ -25,26 +25,55 @@ describe('projects and scenes', () => {
     return res.body as { id: string; version: number; [key: string]: unknown };
   }
 
-  it('creates, reads, updates and deletes a project, with audit history', async () => {
-    const created = await createProject({
-      clientName: 'Pat Johnson',
-      clientEmail: 'pat@example.com',
-      address: '12 Oak Lane',
-      latitude: 30.2672,
-      longitude: -97.7431,
-    });
+  async function createClient(h = headers, name = 'Pat Johnson') {
+    const res = await t.http
+      .post('/v1/customers')
+      .set(h)
+      .send({
+        name,
+        email: 'pat@example.com',
+        property: {
+          addressLine1: '12 Oak Lane',
+          city: 'Austin',
+          region: 'TX',
+          postalCode: '78701',
+        },
+      })
+      .expect(201);
 
-    expect(created).toMatchObject({ status: 'draft', clientName: 'Pat Johnson', version: 1 });
+    return { customerId: res.body.id as string, propertyId: res.body.properties[0].id as string };
+  }
+
+  it('creates, reads, updates and deletes a project, with audit history', async () => {
+    const { customerId, propertyId } = await createClient();
+    const created = await createProject({ propertyId });
+
+    expect(created).toMatchObject({
+      status: 'draft',
+      propertyId,
+      client: {
+        customerId,
+        name: 'Pat Johnson',
+        email: 'pat@example.com',
+        formattedAddress: '12 Oak Lane, Austin, TX 78701',
+      },
+      version: 1,
+    });
 
     await t.http.get(`/v1/projects/${created.id}`).set(headers).expect(200);
 
     const updated = await t.http
       .patch(`/v1/projects/${created.id}`)
       .set(headers)
-      .send({ version: 1, status: 'presented', clientEmail: null })
+      .send({ version: 1, status: 'presented', propertyId: null })
       .expect(200);
 
-    expect(updated.body).toMatchObject({ status: 'presented', clientEmail: null, version: 2 });
+    expect(updated.body).toMatchObject({
+      status: 'presented',
+      propertyId: null,
+      client: null,
+      version: 2,
+    });
 
     const stale = await t.http
       .patch(`/v1/projects/${created.id}`)
@@ -72,7 +101,7 @@ describe('projects and scenes', () => {
     ]);
     expect(history.body.items[1].changes).toEqual({
       status: { from: 'draft', to: 'presented' },
-      clientEmail: { from: 'pat@example.com', to: null },
+      propertyId: { from: propertyId, to: null },
     });
   });
 
@@ -99,14 +128,20 @@ describe('projects and scenes', () => {
     expect(res.body.code).toBe('id_conflict');
   });
 
-  it('requires latitude and longitude together', async () => {
-    const res = await t.http
-      .post('/v1/projects')
-      .set(headers)
-      .send({ name: 'Half a location', latitude: 30 })
-      .expect(422);
+  it("refuses a property that doesn't exist or belongs to another company", async () => {
+    const other = newUser();
+    const otherCompany = await createCompany(t, other);
+    const { propertyId } = await createClient({ ...other.auth, 'X-Company-Id': otherCompany });
 
-    expect(res.body.code).toBe('validation_failed');
+    for (const id of [propertyId, newId()]) {
+      const res = await t.http
+        .post('/v1/projects')
+        .set(headers)
+        .send({ name: 'Wrong place', propertyId: id })
+        .expect(404);
+
+      expect(res.body.code).toBe('property_not_found');
+    }
   });
 
   it('lists, filters, searches and paginates projects', async () => {
@@ -114,12 +149,19 @@ describe('projects and scenes', () => {
     const company = await createCompany(t, sara);
     const h = { ...sara.auth, 'X-Company-Id': company };
 
-    for (const [name, clientName, status] of [
-      ['Front gardens', 'Lee', 'draft'],
-      ['Pool deck', 'Nguyen', 'won'],
-      ['Backyard 100%', 'Lee', 'won'],
-    ]) {
-      await t.http.post('/v1/projects').set(h).send({ name, clientName, status }).expect(201);
+    const lee = await createClient(h, 'Sam Lee');
+    const nguyen = await createClient(h, 'Ana Nguyen');
+
+    for (const [name, client, status] of [
+      ['Front gardens', lee, 'draft'],
+      ['Pool deck', nguyen, 'won'],
+      ['Backyard 100%', lee, 'won'],
+    ] as const) {
+      await t.http
+        .post('/v1/projects')
+        .set(h)
+        .send({ name, propertyId: client.propertyId, status })
+        .expect(201);
     }
 
     const won = await t.http.get('/v1/projects?status=won').set(h).expect(200);
@@ -129,9 +171,23 @@ describe('projects and scenes', () => {
       'Pool deck',
     ]);
 
-    const lee = await t.http.get('/v1/projects?q=lee').set(h).expect(200);
+    const byName = await t.http.get('/v1/projects?q=lee').set(h).expect(200);
 
-    expect(lee.body.items).toHaveLength(2);
+    expect(byName.body.items).toHaveLength(2);
+
+    const byCustomer = await t.http
+      .get(`/v1/projects?customerId=${nguyen.customerId}`)
+      .set(h)
+      .expect(200);
+
+    expect(byCustomer.body.items.map((p: { name: string }) => p.name)).toEqual(['Pool deck']);
+
+    const byProperty = await t.http
+      .get(`/v1/projects?propertyId=${lee.propertyId}`)
+      .set(h)
+      .expect(200);
+
+    expect(byProperty.body.items).toHaveLength(2);
 
     const literal = await t.http.get('/v1/projects?q=100%25').set(h).expect(200);
 

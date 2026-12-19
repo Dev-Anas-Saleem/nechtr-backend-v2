@@ -1,7 +1,6 @@
 import { sql } from 'drizzle-orm';
 import {
   check,
-  doublePrecision,
   foreignKey,
   index,
   integer,
@@ -13,6 +12,7 @@ import {
 
 import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
+import { properties } from './customers.js';
 import { mediaAssets } from './media.js';
 
 export const PROJECT_STATUSES = ['draft', 'presented', 'won', 'lost', 'installed'] as const;
@@ -28,12 +28,8 @@ export const projects = pgTable(
       .references(() => companies.id),
     name: text('name').notNull(),
     status: text('status').$type<ProjectStatus>().notNull().default('draft'),
-    clientName: text('client_name'),
-    clientEmail: text('client_email'),
-    clientPhone: text('client_phone'),
-    address: text('address'),
-    latitude: doublePrecision('latitude'),
-    longitude: doublePrecision('longitude'),
+    /** The client's property this job is for. Null while a draft has no client yet. */
+    propertyId: uuid('property_id'),
     notes: text('notes'),
     ...businessColumns(),
     deletedAt: timestamptz('deleted_at'),
@@ -48,12 +44,15 @@ export const projects = pgTable(
       'projects_status_check',
       sql`${t.status} IN ('draft', 'presented', 'won', 'lost', 'installed')`,
     ),
-    check(
-      'projects_coordinates_check',
-      sql`(${t.latitude} IS NULL) = (${t.longitude} IS NULL)
-        AND (${t.latitude} IS NULL OR ${t.latitude} BETWEEN -90 AND 90)
-        AND (${t.longitude} IS NULL OR ${t.longitude} BETWEEN -180 AND 180)`,
-    ),
+    // Composite key: a project can only point at a property of its own company.
+    foreignKey({
+      name: 'projects_property_fk',
+      columns: [t.companyId, t.propertyId],
+      foreignColumns: [properties.companyId, properties.id],
+    }),
+    index('projects_property_idx')
+      .on(t.propertyId)
+      .where(sql`${t.deletedAt} IS NULL`),
   ],
 );
 

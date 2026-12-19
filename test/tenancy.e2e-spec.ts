@@ -10,12 +10,14 @@ import {
   companies,
   companyNicknames,
   companySuppliers,
+  customers,
   fixtureBrands,
   fixturePlacements,
   fixtures,
   mediaAssets,
   notifications,
   projects,
+  properties,
   scenes,
   suppliers,
   voiceCaptures,
@@ -444,6 +446,52 @@ describe('tenant isolation (row-level security)', () => {
     expect(asOther).toEqual([]);
     expect(asOwner.map((n) => n.title)).toContain('For A only');
     expect(otherCompany.every((n) => n.companyId === companyB)).toBe(true);
+  });
+
+  it("hides another company's customers and properties, and refuses cross-company links", async () => {
+    const customerB = newId();
+    const propertyB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(customers).values({ id: customerB, companyId: companyB, name: 'B client' });
+        await tx
+          .insert(properties)
+          .values({ id: propertyB, companyId: companyB, customerId: customerB });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        customers: await tx.select().from(customers),
+        properties: await tx.select().from(properties),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.customers.every((c) => c.companyId === companyA)).toBe(true);
+    expect(visible.properties.every((p) => p.companyId === companyA)).toBe(true);
+
+    // Company A can't add a property to B's customer, or point a project at B's property.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(properties).values({ id: newId(), companyId: companyA, customerId: customerB }),
+        { companyId: companyA, userId: null },
+      ),
+      /properties_customer_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(projects)
+            .values({ id: newId(), companyId: companyA, name: 'x', propertyId: propertyB }),
+        { companyId: companyA, userId: null },
+      ),
+      /projects_property_fk/,
+    );
   });
 
   it('lets the app role read the global catalog but never change it', async () => {

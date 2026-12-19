@@ -1,10 +1,7 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
 import {
-  IsEmail,
   IsIn,
   IsInt,
-  IsLatitude,
-  IsLongitude,
   IsOptional,
   IsString,
   IsUUID,
@@ -16,6 +13,7 @@ import {
 
 import { PageQueryDto } from '../../common/http/pagination.dto.js';
 import { PROJECT_STATUSES, type ProjectStatus } from '../../database/schema/index.js';
+import { ClientSummaryDto } from '../customers/customers.dto.js';
 
 export class CreateProjectDto {
   @ApiPropertyOptional({
@@ -37,42 +35,15 @@ export class CreateProjectDto {
   @IsIn(PROJECT_STATUSES)
   status?: ProjectStatus;
 
-  @ApiPropertyOptional({ example: 'Pat Johnson', nullable: true, maxLength: 200 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(200)
-  clientName?: string | null;
-
-  @ApiPropertyOptional({ example: 'pat@example.com', nullable: true })
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: "The client's property (POST /v1/customers). Null while a draft has no client.",
+  })
   @IsOptional()
   @ValidateIf((_, value) => value !== null)
-  @IsEmail()
-  @MaxLength(320)
-  clientEmail?: string | null;
-
-  @ApiPropertyOptional({ example: '+1 555 0100', nullable: true, maxLength: 50 })
-  @IsOptional()
-  @IsString()
-  @MaxLength(50)
-  clientPhone?: string | null;
-
-  @ApiPropertyOptional({ example: '12 Oak Lane, Austin, TX 78701', nullable: true })
-  @IsOptional()
-  @IsString()
-  @MaxLength(500)
-  address?: string | null;
-
-  @ApiPropertyOptional({ example: 30.2672, nullable: true, description: 'Send with longitude' })
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsLatitude()
-  latitude?: number | null;
-
-  @ApiPropertyOptional({ example: -97.7431, nullable: true, description: 'Send with latitude' })
-  @IsOptional()
-  @ValidateIf((_, value) => value !== null)
-  @IsLongitude()
-  longitude?: number | null;
+  @IsUUID()
+  propertyId?: string | null;
 
   @ApiPropertyOptional({ nullable: true, maxLength: 5000 })
   @IsOptional()
@@ -89,7 +60,7 @@ export class UpdateProjectDto extends PartialType(OmitType(CreateProjectDto, ['i
 }
 
 export class ProjectQueryDto extends PageQueryDto {
-  @ApiPropertyOptional({ description: 'Matches the project name or client name' })
+  @ApiPropertyOptional({ description: "Matches the project name or the client's name" })
   @IsOptional()
   @IsString()
   @MaxLength(200)
@@ -99,6 +70,19 @@ export class ProjectQueryDto extends PageQueryDto {
   @IsOptional()
   @IsIn(PROJECT_STATUSES)
   status?: ProjectStatus;
+
+  @ApiPropertyOptional({ format: 'uuid', description: 'Projects at this property' })
+  @IsOptional()
+  @IsUUID()
+  propertyId?: string;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description: "Projects at any of this client's properties",
+  })
+  @IsOptional()
+  @IsUUID()
+  customerId?: string;
 }
 
 export class ProjectDto {
@@ -111,23 +95,15 @@ export class ProjectDto {
   @ApiProperty({ enum: PROJECT_STATUSES })
   status: ProjectStatus;
 
-  @ApiPropertyOptional({ nullable: true })
-  clientName: string | null;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  propertyId: string | null;
 
-  @ApiPropertyOptional({ nullable: true })
-  clientEmail: string | null;
-
-  @ApiPropertyOptional({ nullable: true })
-  clientPhone: string | null;
-
-  @ApiPropertyOptional({ nullable: true })
-  address: string | null;
-
-  @ApiPropertyOptional({ nullable: true })
-  latitude: number | null;
-
-  @ApiPropertyOptional({ nullable: true })
-  longitude: number | null;
+  @ApiPropertyOptional({
+    type: ClientSummaryDto,
+    nullable: true,
+    description: 'Who the job is for and where, from the property',
+  })
+  client: ClientSummaryDto | null;
 
   @ApiPropertyOptional({ nullable: true })
   notes: string | null;
