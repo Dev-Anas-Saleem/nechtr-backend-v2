@@ -1,8 +1,10 @@
 /**
  * Development seed: a demo brand with a few typical landscape lighting fixtures and accessories,
  * Nechtr default bundle rules, and a demo supplier with prices, so the catalog, BOMs and pricing
- * are not empty when trying the app locally. The specs and prices are generic examples, not a
- * real product line. Safe to run more than once. Refuses to run with NODE_ENV=production.
+ * are not empty when trying the app locally. Also a demo company owned by the dev user
+ * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
+ * to explore in Swagger. The specs and prices are generic examples, not a real product line.
+ * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
  */
@@ -15,10 +17,17 @@ import { normalizePhrase } from '../src/common/phrase.js';
 import {
   accessories,
   bundleRules,
+  companies,
+  companyMemberships,
+  companySettings,
+  customers,
   fixtureBrands,
   fixtures,
+  projects,
+  properties,
   supplierItems,
   suppliers,
+  users,
 } from '../src/database/schema/index.js';
 
 const BRAND = 'Nechtr Demo';
@@ -170,6 +179,134 @@ const PRICES: Record<string, number> = {
   'DEMO-STAKE': 600,
 };
 
+type SeedTx = Parameters<Parameters<ReturnType<typeof drizzle>['transaction']>[0]>[0];
+
+const DEMO_USER = { uid: 'anas', email: 'anas@example.com' };
+const DEMO_COMPANY = 'Demo Landscape Lighting';
+
+const DEMO_CLIENTS = [
+  {
+    name: 'Pat Johnson',
+    email: 'pat@example.com',
+    phone: '+15125550100',
+    preferredChannel: 'email' as const,
+    property: {
+      label: 'Home',
+      addressLine1: '12 Oak Lane',
+      city: 'Austin',
+      region: 'TX',
+      postalCode: '78701',
+      latitude: 30.2672,
+      longitude: -97.7431,
+      notes: 'Gate code 1234. Friendly dog in the backyard.',
+    },
+    project: { name: 'Johnson residence, front and back', stage: 'design' as const },
+  },
+  {
+    name: 'Ana Nguyen',
+    email: 'ana@example.com',
+    phone: '+15125550101',
+    preferredChannel: 'sms' as const,
+    property: {
+      label: 'Lake house',
+      addressLine1: '1 Shore Drive',
+      city: 'Marble Falls',
+      region: 'TX',
+      postalCode: '78654',
+      notes: null,
+    },
+    project: { name: 'Nguyen lake house dock lighting', stage: 'proposed' as const },
+  },
+];
+
+/**
+ * The demo company for `dev:anas:anas@example.com`. Only created once: if the company exists it
+ * is left as it is, so changes made while exploring are kept.
+ */
+async function seedDemoCompany(tx: SeedTx): Promise<void> {
+  await tx
+    .insert(users)
+    .values({
+      id: newId(),
+      firebaseUid: DEMO_USER.uid,
+      email: DEMO_USER.email,
+      displayName: 'Anas',
+    })
+    .onConflictDoNothing({ target: users.firebaseUid });
+
+  const [user] = await tx.select().from(users).where(eq(users.firebaseUid, DEMO_USER.uid));
+  const [existing] = await tx
+    .select({ id: companies.id })
+    .from(companies)
+    .innerJoin(companyMemberships, eq(companyMemberships.companyId, companies.id))
+    .where(and(eq(companies.name, DEMO_COMPANY), eq(companyMemberships.userId, user!.id)));
+
+  if (existing) {
+    console.log(`Demo company "${DEMO_COMPANY}" already there: X-Company-Id ${existing.id}`);
+
+    return;
+  }
+
+  const companyId = newId();
+  const by = { createdBy: user!.id, updatedBy: user!.id };
+
+  await tx
+    .insert(companies)
+    .values({ id: companyId, name: DEMO_COMPANY, branding: { primaryColor: '#F5B700' }, ...by });
+  await tx
+    .insert(companyMemberships)
+    .values({ id: newId(), companyId, userId: user!.id, role: 'owner', ...by });
+  await tx.insert(companySettings).values({
+    companyId,
+    laborRateCents: 8500,
+    markupPercent: 35,
+    taxRatePercent: 8.25,
+    depositPercent: 50,
+    proposalTerms: 'Prices are good for 30 days. A 50% deposit schedules the install.',
+    warrantyTerms: 'Fixtures: lifetime. Transformer: 10 years. Installation labor: 2 years.',
+    businessHours: (['mon', 'tue', 'wed', 'thu', 'fri'] as const).map((day) => ({
+      day,
+      open: '08:00',
+      close: '18:00',
+    })),
+    contactEmail: 'office@demo-lighting.example',
+    contactPhone: '+1 512 555 0199',
+    website: 'https://demo-lighting.example',
+    ...by,
+  });
+
+  for (const client of DEMO_CLIENTS) {
+    const customerId = newId();
+    const propertyId = newId();
+
+    await tx.insert(customers).values({
+      id: customerId,
+      companyId,
+      name: client.name,
+      email: client.email,
+      phone: client.phone,
+      preferredChannel: client.preferredChannel,
+      ...by,
+    });
+    await tx
+      .insert(properties)
+      .values({ id: propertyId, companyId, customerId, ...client.property, ...by });
+    await tx.insert(projects).values({
+      id: newId(),
+      companyId,
+      propertyId,
+      name: client.project.name,
+      stage: client.project.stage,
+      ...by,
+    });
+  }
+
+  console.log(
+    `Demo company "${DEMO_COMPANY}" with ${DEMO_CLIENTS.length} clients and projects.\n` +
+      `  Sign in as dev:${DEMO_USER.uid}:${DEMO_USER.email} with X-Company-Id ${companyId}`,
+  );
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -280,6 +417,8 @@ async function main(): Promise<void> {
       console.log(
         `${parts.length} accessories, ${RULES.length} default bundle rules, supplier "${SUPPLIER}".`,
       );
+
+      await seedDemoCompany(tx);
     });
   } finally {
     await pool.end();
