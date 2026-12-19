@@ -88,6 +88,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `PATCH, DELETE …/placements/{placementId}`                            | `project.edit`                             | move, aim, swap or remove                                            |
 | `POST /v1/projects/{id}/scenes/{sceneId}/renders`                     | `render.request`                           | request a night render (202 + job)                                   |
 | `GET /v1/projects/{id}/renders[/{renderId}]`                          | `project.read`                             | renders with status and image URL                                    |
+| `POST /v1/projects/{id}/documents`                                    | `document.create`                          | make a PDF (202 + job)                                               |
+| `GET /v1/projects/{id}/documents`, `GET /v1/documents/{id}`           | `document.read`                            | documents with download link when ready                              |
 | `GET /v1/notifications?unreadOnly=`                                   | `company.read`                             | the caller's notifications, with `unreadCount`                       |
 | `POST /v1/notifications/{id}/read`, `POST /v1/notifications/read-all` | `company.read`                             | mark read                                                            |
 | `POST /v1/me/devices`, `DELETE /v1/me/devices/{id}`                   | signed in                                  | register a device for push, or stop                                  |

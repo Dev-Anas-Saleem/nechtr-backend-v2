@@ -214,6 +214,15 @@ export class ScenesService {
   }
 
   /** For other modules: ids of the project's live scenes, inside their transaction. */
+  /** For documents: the project's live scenes in display order, inside the caller's transaction. */
+  async listInTx(tx: Tx, projectId: string): Promise<SceneRow[]> {
+    return tx
+      .select()
+      .from(scenes)
+      .where(and(eq(scenes.projectId, projectId), isNull(scenes.deletedAt)))
+      .orderBy(asc(scenes.position), asc(scenes.id));
+  }
+
   async liveIdsInTx(tx: Tx, projectId: string): Promise<string[]> {
     const rows = await tx
       .select({ id: scenes.id })

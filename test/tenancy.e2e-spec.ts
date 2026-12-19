@@ -12,6 +12,7 @@ import {
   companySettings,
   companySuppliers,
   customers,
+  documents,
   fixtureBrands,
   fixturePlacements,
   fixtures,
@@ -513,6 +514,47 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /row-level security/,
+    );
+  });
+
+  it("hides another company's documents and refuses one on another company's project", async () => {
+    const projectB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(documents).values({
+          id: newId(),
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'project_summary',
+          title: 'B doc',
+          storageKey: `companies/${companyB}/documents/${newId()}.pdf`,
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant((tx) => tx.select().from(documents), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(visible.every((d) => d.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(documents).values({
+            id: newId(),
+            companyId: companyA,
+            projectId: projectB,
+            kind: 'project_summary',
+            title: 'x',
+            storageKey: `x/${newId()}`,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /documents_project_fk/,
     );
   });
 
