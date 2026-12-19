@@ -24,6 +24,7 @@ import {
   properties,
   proposalOptions,
   proposals,
+  proposalSignatures,
   scenes,
   suppliers,
   voiceCaptures,
@@ -663,6 +664,29 @@ describe('tenant isolation (row-level security)', () => {
       ),
       /proposal_options_proposal_fk/,
     );
+  });
+
+  it('hides signatures from other companies and never lets them change', async () => {
+    const rows = await t.db.tenant((tx) => tx.select().from(proposalSignatures), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(rows.every((r) => r.companyId === companyA)).toBe(true);
+
+    for (const statement of [
+      sql`UPDATE proposal_signatures SET signer_name = 'forged'`,
+      sql`DELETE FROM proposal_signatures`,
+    ]) {
+      await expectDbError(
+        t.db.tenant((tx) => tx.execute(statement), { companyId: companyA, userId: null }),
+        /permission denied/,
+      );
+      await expectDbError(
+        t.db.system((tx) => tx.execute(statement)),
+        /permission denied/,
+      );
+    }
   });
 
   it('lets the app role read the global catalog but never change it', async () => {

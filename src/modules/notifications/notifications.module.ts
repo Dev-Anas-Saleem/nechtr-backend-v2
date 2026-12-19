@@ -13,6 +13,7 @@ import { MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
 import { NotificationsController } from './notifications.controller.js';
 import { NotificationsService } from './notifications.service.js';
+import { ProposalOutcomeNotifier } from './proposal-outcome.subscriber.js';
 import { FcmPushSender, LogPushSender, PushSender } from './push-sender.js';
 import { UserNotifier } from './user-notifier.js';
 
@@ -28,11 +29,15 @@ import { UserNotifier } from './user-notifier.js';
 })
 export class NotificationsModule {}
 
-/** Worker side: notifications and pushes for finished jobs and client views; sends messages. */
+/**
+ * Worker side: notifications and pushes for finished jobs, client views and proposal outcomes;
+ * sends messages.
+ */
 @Module({
   providers: [
     JobFinishedHandler,
     ClientViewedNotifier,
+    ProposalOutcomeNotifier,
     MessageSendHandler,
     UserNotifier,
     {

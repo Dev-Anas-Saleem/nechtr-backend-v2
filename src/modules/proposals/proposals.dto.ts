@@ -3,6 +3,8 @@ import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   IsArray,
+  IsBoolean,
+  IsEmail,
   IsInt,
   IsNumber,
   IsOptional,
@@ -15,7 +17,11 @@ import {
   ValidateNested,
 } from 'class-validator';
 
-import { DocumentSentDto, SendDocumentDto } from '../client-links/client-links.dto.js';
+import {
+  DocumentSentDto,
+  PublicCompanyDto,
+  SendDocumentDto,
+} from '../client-links/client-links.dto.js';
 import { ClientSummaryDto } from '../customers/customers.dto.js';
 import { DocumentDto } from '../documents/documents.dto.js';
 
@@ -392,4 +398,181 @@ export class ProposalSentDto extends DocumentSentDto {
 
   @ApiProperty({ type: DocumentDto, description: 'The PDF; follow it until ready' })
   document: DocumentDto;
+}
+
+// ---- What the homeowner sees and sends (public, through a client link) ----
+
+export class SignProposalDto {
+  @ApiProperty({ format: 'uuid', description: 'The option the client chose' })
+  @IsUUID()
+  optionId: string;
+
+  @ApiProperty({ example: 'Pat Johnson', minLength: 2, maxLength: 200 })
+  @IsString()
+  @Length(2, 200)
+  signerName: string;
+
+  @ApiPropertyOptional({
+    example: 'pat@example.com',
+    description: 'Where to send the signed copy. Defaults to the email the proposal went to.',
+  })
+  @IsOptional()
+  @IsEmail()
+  @MaxLength(320)
+  signerEmail?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'A drawn signature as a PNG data URL (data:image/png;base64,...), at most 60 KB. Without it the typed name is the signature.',
+    maxLength: 90_000,
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(90_000)
+  signatureImage?: string;
+
+  @ApiProperty({
+    description: 'The client ticked the box agreeing to `consentText`. Must be true.',
+  })
+  @IsBoolean()
+  agree: boolean;
+}
+
+export class DeclineProposalDto {
+  @ApiPropertyOptional({ maxLength: 2000, example: 'We went with a smaller budget this year' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(2000)
+  reason?: string;
+}
+
+export class PublicProposalPriceDto extends OmitType(ProposalPriceDto, [
+  'materialCostCents',
+  'markupCents',
+] as const) {}
+
+export class PublicProposalOptionDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  description: string | null;
+
+  @ApiProperty()
+  recommended: boolean;
+
+  @ApiProperty({ type: [ProposalItemDto] })
+  items: ProposalItemDto[];
+
+  @ApiProperty({ type: PublicProposalPriceDto })
+  price: PublicProposalPriceDto;
+}
+
+/** A proposal as the homeowner sees it: no costs, markups or internal ids beyond the options. */
+export class PublicProposalDto {
+  @ApiProperty({ type: PublicCompanyDto })
+  company: PublicCompanyDto;
+
+  @ApiPropertyOptional({ nullable: true })
+  clientName: string | null;
+
+  @ApiProperty()
+  number: number;
+
+  @ApiProperty()
+  title: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  intro: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  terms: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  warrantyTerms: string | null;
+
+  @ApiProperty()
+  currency: string;
+
+  @ApiProperty({ enum: ['sent', 'expired', 'signed', 'declined', 'withdrawn'] })
+  status: ProposalViewStatus;
+
+  @ApiProperty()
+  validUntil: Date;
+
+  @ApiProperty({ type: [PublicProposalOptionDto] })
+  options: PublicProposalOptionDto[];
+
+  @ApiProperty({ description: 'The words the client agrees to by signing. Show them by the box.' })
+  consentText: string;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  acceptedOptionId: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  signedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  signerName: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    description:
+      'Short-lived PDF link: the signed copy once signed and ready, else the proposal. Null while it is being made.',
+  })
+  documentUrl: string | null;
+}
+
+/** The evidence behind a signed proposal, for the contractor. */
+export class ProposalSignatureDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ format: 'uuid' })
+  optionId: string;
+
+  @ApiProperty()
+  optionName: string;
+
+  @ApiProperty()
+  totalCents: number;
+
+  @ApiProperty()
+  depositCents: number;
+
+  @ApiProperty()
+  currency: string;
+
+  @ApiProperty()
+  signerName: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  signerEmail: string | null;
+
+  @ApiProperty({ enum: ['typed', 'drawn'] })
+  method: string;
+
+  @ApiPropertyOptional({ nullable: true, description: 'PNG data URL of a drawn signature' })
+  signatureImage: string | null;
+
+  @ApiProperty({ description: 'The words the client agreed to' })
+  consentText: string;
+
+  @ApiProperty({ format: 'uuid', description: 'The PDF they signed' })
+  documentId: string;
+
+  @ApiProperty({ description: 'Its SHA-256 at the moment of signing' })
+  documentSha256: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  ipAddress: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  userAgent: string | null;
+
+  @ApiProperty()
+  signedAt: Date;
 }
