@@ -10,11 +10,22 @@ import {
 import { Authenticated, RequirePermissions } from '../authz/decorators.js';
 import { CompanyDto, CreateCompanyDto, MemberDto, UpdateCompanyDto } from './companies.dto.js';
 import { CompaniesService } from './companies.service.js';
+import {
+  CompanySettingsDto,
+  CompleteLogoUploadDto,
+  CreateLogoUploadDto,
+  LogoUploadDto,
+  UpdateCompanySettingsDto,
+} from './company-settings.dto.js';
+import { CompanySettingsService } from './company-settings.service.js';
 
 @ApiTags('companies')
 @Controller({ path: 'companies', version: '1' })
 export class CompaniesController {
-  constructor(private readonly companies: CompaniesService) {}
+  constructor(
+    private readonly companies: CompaniesService,
+    private readonly settingsService: CompanySettingsService,
+  ) {}
 
   @Post()
   @HttpCode(HttpStatus.CREATED)
@@ -40,6 +51,46 @@ export class CompaniesController {
   @ApiConflictResponse({ description: 'version_conflict: reload and retry' })
   update(@Body() body: UpdateCompanyDto): Promise<CompanyDto> {
     return this.companies.updateCurrent(body);
+  }
+
+  @Get('current/settings')
+  @RequirePermissions('company.read')
+  @ApiOperation({
+    summary: 'Pricing, terms, business hours, contact details and logo (defaults until saved)',
+  })
+  @ApiOkResponse({ type: CompanySettingsDto })
+  settings(): Promise<CompanySettingsDto> {
+    return this.settingsService.get();
+  }
+
+  @Patch('current/settings')
+  @RequirePermissions('company.settings.edit')
+  @ApiOperation({
+    summary: 'Change pricing and presentation settings (audited). Send version 0 the first time.',
+  })
+  @ApiOkResponse({ type: CompanySettingsDto })
+  @ApiConflictResponse({ description: 'version_conflict: reload and retry' })
+  updateSettings(@Body() body: UpdateCompanySettingsDto): Promise<CompanySettingsDto> {
+    return this.settingsService.update(body);
+  }
+
+  @Post('current/logo/uploads')
+  @HttpCode(HttpStatus.CREATED)
+  @RequirePermissions('company.settings.edit')
+  @ApiOperation({ summary: 'Start a logo upload (presigned PUT, PNG or JPEG up to 5 MB)' })
+  @ApiCreatedResponse({ type: LogoUploadDto })
+  createLogoUpload(@Body() body: CreateLogoUploadDto): Promise<LogoUploadDto> {
+    return this.settingsService.createLogoUpload(body);
+  }
+
+  @Post('current/logo/complete')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('company.settings.edit')
+  @ApiOperation({ summary: 'Use the uploaded file as the company logo (audited)' })
+  @ApiOkResponse({ type: CompanySettingsDto })
+  @ApiConflictResponse({ description: 'upload_missing: PUT the file first' })
+  completeLogoUpload(@Body() body: CompleteLogoUploadDto): Promise<CompanySettingsDto> {
+    return this.settingsService.completeLogoUpload(body);
   }
 
   @Get('current/members')
