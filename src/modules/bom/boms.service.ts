@@ -11,6 +11,7 @@ import { AccessoriesService, type AccessoryWithBrand } from '../catalog/accessor
 import { CatalogService, type FixtureWithBrand } from '../catalog/catalog.service.js';
 import { PlacementsService } from '../design/placements.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { SiteSurveysService } from '../site/site-surveys.service.js';
 import { priceBom } from '../suppliers/pricing.js';
 import type { SupplierQuoteDto } from '../suppliers/suppliers.dto.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
@@ -39,12 +40,25 @@ export interface NewLine {
 }
 
 const ITEM_ORDER: Record<string, number> = { fixture: 0, accessory: 1, custom: 2 };
-const SOURCE_ORDER: Record<string, number> = { design: 0, voice: 1, manual: 2, bundle: 3 };
+const SOURCE_ORDER: Record<string, number> = {
+  design: 0,
+  voice: 1,
+  manual: 2,
+  survey: 3,
+  bundle: 4,
+};
+
+/** Extra cable on top of the measured runs, for burial depth, loops at fixtures and waste. */
+export const WIRE_SLACK_PERCENT = 10;
+
+/** Accessory kinds the survey's wiring decides once a BOM has survey lines. */
+const SURVEY_KINDS = new Set(['wire', 'transformer']);
 
 /**
  * Bills of materials for a project. Fixture lines come from the design, a spoken list or by
- * hand; accessory lines from bundle rules are recomputed whenever the fixture lines change.
- * Every change is audited against the project.
+ * hand; accessory lines from bundle rules are recomputed whenever the fixture lines change, and
+ * cable and transformers can come from the site survey's wiring instead. Every change is audited
+ * against the project.
  */
 @Injectable()
 export class BomsService {
@@ -58,6 +72,7 @@ export class BomsService {
     private readonly accessories: AccessoriesService,
     private readonly rules: BundleRulesService,
     private readonly suppliers: SuppliersService,
+    private readonly surveys: SiteSurveysService,
   ) {}
 
   async list(projectId: string): Promise<BomSummaryDto[]> {
@@ -190,6 +205,110 @@ export class BomsService {
     });
   }
 
+  /**
+   * Replaces the survey lines with cable by gauge (measured runs plus slack, rounded up to whole
+   * spools) and the survey's transformers, then reapplies rules without their wire and
+   * transformer lines. Without a catalog item to match, a custom line says what to get.
+   */
+  async syncSurvey(projectId: string, bomId: string): Promise<BomDto> {
+    return this.db.tenant(async (tx) => {
+      const bom = await this.requireInTx(tx, projectId, bomId, true);
+      const materials = await this.surveys.materialsInTx(tx, projectId);
+
+      if (!materials) {
+        throw AppError.notFound('site_survey');
+      }
+
+      const removed = await tx
+        .delete(bomLines)
+        .where(and(eq(bomLines.bomId, bom.id), eq(bomLines.source, 'survey')))
+        .returning();
+      const transformerIds = materials.transformers.flatMap((t) =>
+        t.accessoryId ? [t.accessoryId] : [],
+      );
+      const transformerModels = await this.accessories.findInTx(tx, transformerIds);
+      const wires = await this.accessories.wireByGaugeInTx(
+        tx,
+        materials.wire.map((wire) => wire.gaugeAwg),
+        [...transformerModels.values()].map((model) => model.brandId),
+      );
+      const lines: Parameters<BomsService['insertLines']>[2] = [];
+
+      for (const wire of materials.wire) {
+        const accessory = wires.get(wire.gaugeAwg);
+        const needed = Math.ceil(wire.cableFt * (1 + WIRE_SLACK_PERCENT / 100));
+        const runs = `${wire.runCount} run${wire.runCount === 1 ? '' : 's'}`;
+        const measured = `${wire.cableFt} ft on ${runs} + ${WIRE_SLACK_PERCENT}% slack`;
+
+        if (accessory) {
+          const pack = accessory.packSize;
+          const quantity = pack ? Math.ceil(needed / pack) * pack : needed;
+
+          lines.push({
+            itemType: 'accessory',
+            accessoryId: accessory.id,
+            quantity,
+            source: 'survey',
+            explanation: pack ? `${measured}, in ${pack} ft spools` : measured,
+          });
+        } else {
+          lines.push({
+            itemType: 'custom',
+            description: `${wire.gaugeAwg} AWG low-voltage cable`,
+            quantity: needed,
+            source: 'survey',
+            explanation: `${measured}; no ${wire.gaugeAwg} AWG cable in the catalog`,
+          });
+        }
+      }
+
+      const models = new Map<string, string[]>();
+
+      for (const transformer of materials.transformers) {
+        if (transformer.accessoryId) {
+          models.set(transformer.accessoryId, [
+            ...(models.get(transformer.accessoryId) ?? []),
+            transformer.label,
+          ]);
+        } else {
+          lines.push({
+            itemType: 'custom',
+            description: `${transformer.capacityW} W low-voltage transformer`,
+            quantity: 1,
+            source: 'survey',
+            explanation: `${transformer.label} on the site survey`,
+          });
+        }
+      }
+
+      for (const [accessoryId, labels] of models) {
+        lines.push({
+          itemType: 'accessory',
+          accessoryId,
+          quantity: labels.length,
+          source: 'survey',
+          explanation: `Site survey: ${labels.join(', ')}`,
+        });
+      }
+
+      await this.insertLines(tx, bom, lines, false);
+      await this.recomputeBundlesInTx(tx, bom);
+      await this.audit.record(tx, {
+        action: 'bom.survey_synced',
+        targetType: 'bom',
+        targetId: bom.id,
+        projectId,
+        before: { surveyLines: removed.map(pickLine) },
+        after: {
+          wire: materials.wire,
+          transformers: materials.transformers.length,
+        },
+      });
+
+      return this.toDto(tx, await this.touch(tx, bom));
+    });
+  }
+
   async addLine(projectId: string, bomId: string, input: CreateBomLineDto): Promise<BomDto> {
     const given = [input.fixtureId, input.accessoryId, input.description].filter(Boolean);
 
@@ -267,8 +386,11 @@ export class BomsService {
       }
 
       const quantityChanged = input.quantity !== undefined && input.quantity !== before.quantity;
-      // A changed bundle line is the contractor's now; recomputing skips its rule.
-      const source = before.source === 'bundle' && quantityChanged ? 'manual' : before.source;
+      // A changed bundle or survey line is the contractor's now; recomputing skips it.
+      const source =
+        (before.source === 'bundle' || before.source === 'survey') && quantityChanged
+          ? 'manual'
+          : before.source;
       const [after] = await tx
         .update(bomLines)
         .set({
@@ -575,6 +697,7 @@ export class BomsService {
     await tx.delete(bomLines).where(and(eq(bomLines.bomId, bom.id), eq(bomLines.source, 'bundle')));
 
     const rows = await tx.select().from(bomLines).where(eq(bomLines.bomId, bom.id));
+    const fromSurvey = rows.some((row) => row.source === 'survey');
     const overridden = new Set(rows.flatMap((row) => (row.ruleId ? [row.ruleId] : [])));
     const totals = new Map<string, number>();
 
@@ -595,6 +718,7 @@ export class BomsService {
       bom,
       lines
         .filter((line) => !overridden.has(line.ruleId))
+        .filter((line) => !fromSurvey || !SURVEY_KINDS.has(line.accessory.kind))
         .map((line) => ({
           itemType: 'accessory' as const,
           accessoryId: line.accessory.id,

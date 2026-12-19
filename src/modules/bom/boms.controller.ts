@@ -16,6 +16,7 @@ import {
   ApiConflictResponse,
   ApiCreatedResponse,
   ApiNoContentResponse,
+  ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
   ApiProduces,
@@ -139,6 +140,24 @@ export class BomsController {
     @Param(BOM, new ParseUUIDPipe()) bomId: string,
   ): Promise<void> {
     return this.boms.remove(projectId, bomId);
+  }
+
+  @Post(':bomId/sync-survey')
+  @HttpCode(HttpStatus.OK)
+  @RequirePermissions('bom.edit')
+  @ApiOperation({
+    summary: "Replace the cable and transformer lines with the site survey's wiring (audited)",
+    description:
+      'Cable is totalled by gauge with slack and rounded up to spools. While a BOM has survey ' +
+      'lines, bundle rules for wire and transformers are skipped.',
+  })
+  @ApiOkResponse({ type: BomDto })
+  @ApiNotFoundResponse({ description: 'site_survey_not_found' })
+  syncSurvey(
+    @Param(PROJECT, new ParseUUIDPipe()) projectId: string,
+    @Param(BOM, new ParseUUIDPipe()) bomId: string,
+  ): Promise<BomDto> {
+    return this.boms.syncSurvey(projectId, bomId);
   }
 
   @Post(':bomId/sync-design')

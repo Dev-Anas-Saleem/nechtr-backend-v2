@@ -1,0 +1,2 @@
+ALTER TABLE "bom_lines" DROP CONSTRAINT "bom_lines_source_check";--> statement-breakpoint
+ALTER TABLE "bom_lines" ADD CONSTRAINT "bom_lines_source_check" CHECK ("bom_lines"."source" IN ('design', 'bundle', 'voice', 'manual', 'survey'));

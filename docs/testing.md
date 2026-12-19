@@ -42,7 +42,9 @@ scene, upload a photo to storage, place two catalog fixtures, request a render, 
 read the "render ready" notification and the project's audit history. Then the Voice-to-BOM
 part: start a parts list (BOM) from the design, send a spoken list as text, confirm the matches
 (one by hand, which teaches the company a nickname), price it with the demo supplier and export
-the order CSV. Then the business side: create the client and their property first (the project
+the order CSV. Then the site survey: measured areas, the garage outlet, a catalog transformer and
+two wire runs, one too long for the 12 V tap; the voltage-drop check flags its fixtures, applying
+the suggestion fixes it, and the BOM gets cable by gauge and the transformer from the survey. Then the business side: create the client and their property first (the project
 belongs to that property), set the company's labor rate, markup, tax and deposit, move the project
 to the `proposed` stage, make a branded PDF, email it to the client as a secure link, open that
 link as the homeowner (no sign-in) and read the "opened your link" notification. Then
@@ -63,8 +65,9 @@ print each message, with its link, in the worker log as `Email (not sent: ...)`.
 `db:seed` also makes "Demo Landscape Lighting", owned by the dev user `anas`, with two clients,
 their properties and a project each. It prints the `X-Company-Id` to use with
 `dev:anas:anas@example.com`. The demo company buys from the demo supplier and has draft proposal
-1001 (good, better, best) on the Johnson project, ready to send. Running `db:seed` on a database
-seeded before adds these to the existing demo company.
+1001 (good, better, best) on the Johnson project, ready to send, and a site survey on the same
+project whose "Back oaks" run fails the voltage-drop check until you apply the suggestion. Running
+`db:seed` on a database seeded before adds these to the existing demo company.
 
 ### If something fails
 
@@ -212,6 +215,31 @@ curl -s $API/v1/proposals/$PROP/signature "${H[@]}" | jq '{optionName, totalCent
 curl -s $API/v1/projects/$PROJECT "${H[@]}" | jq .stage
 ```
 
+### A site survey and the voltage-drop check, by hand
+
+```bash
+S=$API/v1/projects/$PROJECT/survey
+curl -s -X POST $S "${H[@]}" -d '{"soilType":"clay","hasIrrigation":true}' | jq .id
+OUTLET=$(curl -s -X POST $S/power-sources "${H[@]}" \
+  -d '{"label":"Garage outlet","kind":"outlet","circuitAmps":20,"gfci":true}' | jq -r .id)
+
+# A catalog transformer (capacity and taps come with it) and a long run of spotlights
+TX_MODEL=$(curl -s "$API/v1/catalog/accessories?q=DEMO-TX-300" "${H[@]}" | jq -r '.items[0].id')
+SPOT=$(curl -s "$API/v1/catalog/fixtures?q=DEMO-SPOT-35" "${H[@]}" | jq -r '.items[0].id')
+TX=$(curl -s -X POST $S/transformers "${H[@]}" \
+  -d "{\"label\":\"T1\",\"accessoryId\":\"$TX_MODEL\",\"powerSourceId\":\"$OUTLET\"}" | jq -r .id)
+curl -s -X POST $S/wire-runs "${H[@]}" -d "{\"label\":\"Back oaks\",\"transformerId\":\"$TX\",
+  \"gaugeAwg\":12,\"tapV\":12,\"fixtures\":[{\"fixtureId\":\"$SPOT\",\"distanceFt\":220,\"quantity\":6}]}" | jq '{cableFt, totalWatts}'
+
+# Volts at each fixture, the transformer load, and the fix; then apply it
+curl -s $S/electrical-check "${H[@]}" | jq '{ok, issues: [.issues[].message], fix: [.runs[].suggestion]}'
+curl -s -X POST $S/electrical-check/apply "${H[@]}" -d '{}' | jq '{ok, runs: [.runs[] | {label, gaugeAwg, tapV, lowestVoltage}]}'
+
+# Cable and the transformer onto a BOM
+curl -s -X POST $API/v1/projects/$PROJECT/boms/$BOM/sync-survey "${H[@]}" \
+  | jq '[.lines[] | select(.source=="survey") | {quantity, item: (.accessory.name // .description), explanation}]'
+```
+
 ### On Windows (PowerShell)
 
 `npm run smoke` works the same in PowerShell. For calls by hand, `Invoke-RestMethod` replaces
@@ -272,6 +300,17 @@ Invoke-RestMethod -Method Post "$API/v1/public/links/$token/proposal/sign" `
   -Body (@{ optionId = $view.options[1].id; signerName = "Dana Johnson"; agree = $true } | ConvertTo-Json)
 Start-Sleep 3
 Start-Process $sentProposal.link.url   # now opens the signed copy with its certificate
+
+# The seeded demo survey: its "Back oaks" run fails the voltage-drop check until you apply the fix
+$HD = @{ Authorization = "Bearer dev:anas:anas@example.com"; "X-Company-Id" = "<id printed by db:seed>" }
+$demo = (Invoke-RestMethod "$API/v1/projects?limit=10" -Headers $HD).items |
+  Where-Object name -like "Johnson*"
+$check = Invoke-RestMethod "$API/v1/projects/$($demo.id)/survey/electrical-check" -Headers $HD
+$check.issues | Select-Object severity, message
+$check.runs | Select-Object label, lowestVoltage, @{ n = "fix"; e = { $_.suggestion.summary } }
+$fixed = Invoke-RestMethod -Method Post "$API/v1/projects/$($demo.id)/survey/electrical-check/apply" `
+  -Headers $HD -ContentType "application/json" -Body '{}'
+$fixed.ok
 ```
 
 ### Using Claude to read transcripts (optional)

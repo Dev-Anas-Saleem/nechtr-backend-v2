@@ -302,6 +302,13 @@
       "when": 1797675422291,
       "tag": "0042_electrical_settings",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797675575883,
+      "tag": "0043_bom_survey_lines",
+      "breakpoints": true
     }
   ]
 }

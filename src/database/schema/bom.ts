@@ -137,8 +137,10 @@ export type BomItemType = (typeof BOM_ITEM_TYPES)[number];
  * - bundle: added by a bundle rule; recomputed whenever fixture lines change
  * - voice: confirmed from a spoken parts list
  * - manual: added or overridden by hand. A manual line with a `rule_id` overrides that rule.
+ * - survey: cable and transformers from the site survey's wiring; replaced on each survey sync.
+ *   While a BOM has any, bundle rules for wire and transformers are skipped.
  */
-export const BOM_LINE_SOURCES = ['design', 'bundle', 'voice', 'manual'] as const;
+export const BOM_LINE_SOURCES = ['design', 'bundle', 'voice', 'manual', 'survey'] as const;
 export type BomLineSource = (typeof BOM_LINE_SOURCES)[number];
 
 export const bomLines = pgTable(
@@ -169,7 +171,10 @@ export const bomLines = pgTable(
     }).onDelete('cascade'),
     index('bom_lines_bom_idx').on(t.bomId),
     check('bom_lines_item_type_check', sql`${t.itemType} IN ('fixture', 'accessory', 'custom')`),
-    check('bom_lines_source_check', sql`${t.source} IN ('design', 'bundle', 'voice', 'manual')`),
+    check(
+      'bom_lines_source_check',
+      sql`${t.source} IN ('design', 'bundle', 'voice', 'manual', 'survey')`,
+    ),
     check(
       'bom_lines_item_check',
       sql`(${t.itemType} = 'fixture' AND ${t.fixtureId} IS NOT NULL AND ${t.accessoryId} IS NULL)

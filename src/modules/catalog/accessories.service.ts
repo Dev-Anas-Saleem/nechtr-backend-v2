@@ -131,6 +131,42 @@ export class AccessoriesService {
     return found;
   }
 
+  /**
+   * For BOMs: an active catalog wire of each gauge. One from a preferred brand (the brand of the
+   * transformers) wins; otherwise the first by name, so the choice is stable.
+   */
+  async wireByGaugeInTx(
+    tx: Tx,
+    gauges: number[],
+    preferBrandIds: string[] = [],
+  ): Promise<Map<number, AccessoryWithBrand>> {
+    if (gauges.length === 0) {
+      return new Map();
+    }
+
+    const rows = await this.selectWithBrand(tx)
+      .where(
+        and(
+          eq(accessories.kind, 'wire'),
+          eq(accessories.active, true),
+          inArray(accessories.gaugeAwg, [...new Set(gauges)]),
+        ),
+      )
+      .orderBy(asc(accessories.name), asc(accessories.id));
+    const preferred = new Set(preferBrandIds);
+    const found = new Map<number, AccessoryWithBrand>();
+
+    for (const row of rows) {
+      const current = found.get(row.gaugeAwg!);
+
+      if (!current || (preferred.has(row.brandId) && !preferred.has(current.brandId))) {
+        found.set(row.gaugeAwg!, row);
+      }
+    }
+
+    return found;
+  }
+
   // ---- Staff edits (system role, platform audit events) ----
 
   async create(input: CreateAccessoryDto): Promise<AccessoryDto> {

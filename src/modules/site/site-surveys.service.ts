@@ -16,9 +16,15 @@ import type {
   SurveyDto,
   UpdateSurveyDto,
 } from './site-surveys.dto.js';
-import { loadWiring, toTransformerDto, toWireRunDto } from './wiring.reader.js';
+import { cableFt, loadWiring, toTransformerDto, toWireRunDto } from './wiring.reader.js';
 
 export type SurveyRow = typeof siteSurveys.$inferSelect;
+
+/** What the survey's wiring needs ordered: cable by gauge and the transformers. */
+export interface SiteMaterials {
+  wire: Array<{ gaugeAwg: number; cableFt: number; runCount: number }>;
+  transformers: Array<{ accessoryId: string | null; label: string; capacityW: number }>;
+}
 export type SurveyAreaRow = typeof siteSurveyAreas.$inferSelect;
 export type PowerSourceRow = typeof sitePowerSources.$inferSelect;
 
@@ -180,6 +186,44 @@ export class SiteSurveysService {
     }
 
     return row;
+  }
+
+  /** For BOMs: what the project's survey wiring needs ordered. Null when there is no survey. */
+  async materialsInTx(tx: Tx, projectId: string): Promise<SiteMaterials | null> {
+    const [survey] = await tx
+      .select()
+      .from(siteSurveys)
+      .where(eq(siteSurveys.projectId, projectId));
+
+    if (!survey) {
+      return null;
+    }
+
+    const wiring = await loadWiring(tx, survey.id);
+    const byGauge = new Map<number, { cableFt: number; runCount: number }>();
+
+    for (const run of wiring.runs) {
+      const feet = cableFt(run);
+
+      if (feet === 0) {
+        continue;
+      }
+
+      const total = byGauge.get(run.gaugeAwg) ?? { cableFt: 0, runCount: 0 };
+
+      byGauge.set(run.gaugeAwg, { cableFt: total.cableFt + feet, runCount: total.runCount + 1 });
+    }
+
+    return {
+      wire: [...byGauge]
+        .sort(([a], [b]) => b - a)
+        .map(([gaugeAwg, total]) => ({ gaugeAwg, ...total })),
+      transformers: wiring.transformers.map((row) => ({
+        accessoryId: row.accessoryId,
+        label: row.label,
+        capacityW: row.capacityW,
+      })),
+    };
   }
 
   /** Marks the survey changed when something recorded on it changes. */
