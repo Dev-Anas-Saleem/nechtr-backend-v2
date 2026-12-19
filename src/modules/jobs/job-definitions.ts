@@ -2,7 +2,16 @@
  * Every async job type, the queue it runs on and its limits. Separate queues per kind of work keep
  * a burst of videos from delaying renders. Feature modules add their job types here.
  */
-export const QUEUES = ['render', 'video', 'voice', 'import', 'notify', 'events', 'system'] as const;
+export const QUEUES = [
+  'render',
+  'video',
+  'voice',
+  'import',
+  'notify',
+  'documents',
+  'events',
+  'system',
+] as const;
 export type QueueName = (typeof QUEUES)[number];
 
 export interface JobDefinition {
@@ -34,6 +43,13 @@ export const JOB_DEFINITIONS = {
     maxAttempts: 3,
     attemptTimeoutSeconds: 120,
     deadlineSeconds: 600,
+  },
+  /** Renders a branded PDF from a template and stores it. A few seconds. */
+  'document.render': {
+    queue: 'documents',
+    maxAttempts: 3,
+    attemptTimeoutSeconds: 60,
+    deadlineSeconds: 900,
   },
   /** Hands one domain event to one subscriber (see events/domain-events.ts). */
   'event.deliver': {

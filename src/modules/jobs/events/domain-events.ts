@@ -12,6 +12,7 @@ import type { JobContext } from '../job-handler.js';
 export interface DomainEventMap {
   'customer.created': { customerId: string; name: string };
   'project.stage_changed': { projectId: string; from: string; to: string };
+  'document.ready': { documentId: string; kind: string; sha256: string };
 }
 
 export type DomainEventType = keyof DomainEventMap;

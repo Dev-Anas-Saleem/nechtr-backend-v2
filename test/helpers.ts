@@ -16,6 +16,7 @@ import {
 } from '../src/database/schema/index.js';
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
+import { DocumentsWorkerModule } from '../src/modules/documents/documents.module.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
 import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
@@ -55,6 +56,7 @@ export async function createTestApp(
           RenderingWorkerModule,
           NotificationsWorkerModule,
           BomWorkerModule,
+          DocumentsWorkerModule,
         ]
       : [AppModule],
     providers: options.providers ?? [],
