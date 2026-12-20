@@ -137,6 +137,7 @@ export function toWireRunDto(run: RunWithFixtures): WireRunDto {
       distanceFt: stop.distanceFt,
       legFt: stop.legFt,
       label: stop.label,
+      planFixtureId: stop.planFixtureId,
     })),
     cableFt: cableFt(run),
     totalWatts:

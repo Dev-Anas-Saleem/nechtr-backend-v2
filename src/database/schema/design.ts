@@ -7,6 +7,7 @@ import {
   integer,
   pgTable,
   text,
+  unique,
   uuid,
 } from 'drizzle-orm/pg-core';
 
@@ -43,6 +44,7 @@ export const fixturePlacements = pgTable(
       columns: [t.companyId, t.sceneId],
       foreignColumns: [scenes.companyId, scenes.id],
     }),
+    unique('fixture_placements_company_id_key').on(t.companyId, t.id),
     index('fixture_placements_scene_idx').on(t.sceneId),
     index('fixture_placements_project_idx').on(t.projectId),
     check(

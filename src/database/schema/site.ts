@@ -295,6 +295,8 @@ export const siteWireRunFixtures = pgTable(
     distanceFt: doublePrecision('distance_ft').notNull(),
     legFt: doublePrecision('leg_ft').notNull().default(0),
     label: text('label'),
+    /** The fixture on the lighting plan this entry was measured from, when synced from it. */
+    planFixtureId: uuid('plan_fixture_id'),
   },
   (t) => [
     foreignKey({
