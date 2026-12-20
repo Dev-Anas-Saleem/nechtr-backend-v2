@@ -102,6 +102,15 @@ export const envSchema = z
      */
     CLIENT_LINK_BASE_URL: z.url().default('http://localhost:3000/v1/public/links'),
     CLIENT_LINK_TTL_DAYS: z.coerce.number().int().min(1).max(365).default(30),
+    /**
+     * The API's public address, for addresses handed to the outside world: website lead form
+     * posts and calendar feeds.
+     */
+    PUBLIC_API_BASE_URL: z.url().default('http://localhost:3000'),
+    /** Website form posts per minute per form, on top of the per-IP public limit. */
+    LEAD_FORM_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
+    /** How often the worker looks for appointment reminders that are due. */
+    APPOINTMENT_REMINDER_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
     /** Requests per minute per IP address on public (no sign-in) routes. */
     PUBLIC_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
     /** Proxies in front of the API (1 behind an AWS load balancer), so req.ip is the client's. */

@@ -7,7 +7,8 @@
  * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
  * transformer on the BOM; then draw the top-down lighting plan, send its lengths to the survey and
  * print the installer plan; then write a proposal with good, better and best options, send it, and
- * sign it as the client.
+ * sign it as the client; then take a lead from a website form, book a night demo, convert the lead
+ * into a client and project, and read the team calendar feed.
  * Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
@@ -183,6 +184,7 @@ async function main(): Promise<void> {
   await lightingPlan(project.id as string, scene.id as string);
   await foundation(project.id as string, customer.name as string);
   await proposal(project.id as string, bom);
+  await leadsAndBooking();
   console.log('\nAll steps passed.');
 }
 
@@ -747,6 +749,7 @@ async function proposal(projectId: string, bom: { id: string; quote: Json }): Pr
   }
 
   const won = await call('GET', `/v1/projects/${projectId}`);
+
   step(
     'The signed copy has the signature certificate, and the project is won',
     `${copy.pageCount} page(s) (the proposal had ${document.pageCount}); signed PDF sha256 ${signature.documentSha256.slice(0, 12)}… from ${signature.ipAddress}; project stage ${won.stage}`,
@@ -771,6 +774,151 @@ async function proposal(projectId: string, bom: { id: string; quote: Json }): Pr
   }
 
   throw new Error('No "signed proposal" notification within 30 s. Is the worker running?');
+}
+
+/**
+ * Leads and booking: a website form sends a lead, the owner is told, a night demo is booked (the
+ * homeowner gets a text), a second booking at the same time is refused, the demo moves, the lead
+ * becomes a client and project, and the team calendar feed shows it.
+ */
+async function leadsAndBooking(): Promise<void> {
+  const source = await call('POST', '/v1/lead-sources', {
+    name: 'Website form',
+    kind: 'website_form',
+    publicForm: true,
+  });
+
+  step('Added a lead source with a website form', `the form posts to ${source.formUrl}`);
+
+  const formPath = new URL(source.formUrl as string).pathname;
+
+  await publicCall('POST', formPath, {
+    name: 'Morgan Diaz',
+    email: 'morgan@example.com',
+    phone: '(512) 555-0199',
+    addressLine1: '88 Cedar Ct',
+    city: 'Austin',
+    region: 'TX',
+    message: 'Path lights and uplights on two oaks',
+  });
+
+  const leads = await call('GET', `/v1/leads?sourceId=${source.id}`);
+  const lead = (leads.items as Json[])[0]!;
+
+  step(
+    'A homeowner sent the website form',
+    `${lead.name}, ${lead.formattedAddress}: "${lead.message}"`,
+  );
+
+  for (let i = 0; i < 30; i++) {
+    const page = await call('GET', '/v1/notifications');
+    const found = (page.items as Json[]).find(
+      (n) => n.type === 'lead.created' && n.data.leadId === lead.id,
+    );
+
+    if (found) {
+      step('The owner was told', `"${found.title}": ${found.body}`);
+      break;
+    }
+
+    if (i === 29) {
+      throw new Error('No "new lead" notification within 30 s. Is the worker running?');
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  // Tomorrow evening, an hour after dark in Texas (01:00 UTC).
+  const start = new Date(Date.now() + 2 * 24 * 3600 * 1000);
+
+  start.setUTCHours(1, 0, 0, 0);
+
+  const hour = 3600 * 1000;
+  const demo = await call('POST', '/v1/appointments', {
+    type: 'night_demo',
+    leadId: lead.id,
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + hour).toISOString(),
+  });
+  const booked = await call('GET', `/v1/leads/${lead.id}`);
+
+  step(
+    'Booked a night demo for the lead',
+    `"${demo.title}" at ${demo.where}, ${demo.startsAt}; lead is now ${booked.status}; the homeowner gets a text (worker log) and a reminder a day before`,
+  );
+
+  const clash = await fetch(`${API}/v1/appointments`, {
+    method: 'POST',
+    headers: { ...auth, 'X-Company-Id': companyId, 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      type: 'consultation',
+      title: 'Double booking',
+      startsAt: new Date(start.getTime() + hour / 2).toISOString(),
+      endsAt: new Date(start.getTime() + 2 * hour).toISOString(),
+    }),
+  });
+  const refused = (await clash.json()) as Json;
+
+  if (clash.status !== 409 || refused.code !== 'schedule_conflict') {
+    throw new Error(`Expected a schedule conflict, got ${clash.status}`);
+  }
+
+  step('A second booking at the same time was refused', `409 ${refused.code}: ${refused.detail}`);
+
+  const moved = await call('PATCH', `/v1/appointments/${demo.id}`, {
+    version: demo.version,
+    startsAt: new Date(start.getTime() + hour).toISOString(),
+    endsAt: new Date(start.getTime() + 2 * hour).toISOString(),
+  });
+
+  step(
+    'Moved the demo an hour later',
+    `new reminder due ${moved.reminderDueAt}; the homeowner is told`,
+  );
+
+  const converted = await call('POST', `/v1/leads/${lead.id}/convert`, { version: booked.version });
+
+  step(
+    'Converted the lead into a client, a property and a project',
+    `customer ${converted.customerId}, project ${converted.projectId}`,
+  );
+
+  for (let i = 0; i < 30; i++) {
+    const appointment = await call('GET', `/v1/appointments/${demo.id}`);
+
+    if (appointment.projectId === converted.projectId) {
+      step('The demo moved onto the new project', `project ${appointment.projectId}`);
+      break;
+    }
+
+    if (i === 29) {
+      throw new Error('The demo did not move to the project within 30 s. Is the worker running?');
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  const feed = await call('POST', '/v1/calendar-feed');
+  const ics = await fetch(feed.url as string);
+  const text = await ics.text();
+
+  if (!ics.ok || !text.startsWith('BEGIN:VCALENDAR')) {
+    throw new Error(`Calendar feed failed: ${ics.status}\n${text}`);
+  }
+
+  step(
+    'Read the team calendar feed (paste the address into Google, Outlook or Apple Calendar)',
+    `${text.match(/BEGIN:VEVENT/g)?.length ?? 0} event(s) at ${feed.url}`,
+  );
+
+  const pipeline = await call('GET', '/v1/leads/pipeline');
+
+  step(
+    'Lead pipeline',
+    Object.entries(pipeline.counts as Json)
+      .map(([status, count]) => `${status} ${count}`)
+      .join(', '),
+  );
 }
 
 /** A call as the homeowner: no sign-in, no company header. */

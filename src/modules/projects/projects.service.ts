@@ -41,44 +41,47 @@ export class ProjectsService {
   ) {}
 
   async create(input: CreateProjectDto): Promise<ProjectDto> {
+    return this.db.tenant(async (tx) => this.toDto(tx, await this.createInTx(tx, input)));
+  }
+
+  /** For other modules (converting a lead): inserts and audits a project in their transaction. */
+  async createInTx(tx: Tx, input: CreateProjectDto): Promise<ProjectRow> {
     const { companyId } = this.context.requireTenant();
     const actor = this.context.requireActor();
     const id = input.id ?? newId();
     const values = pickEditable(input);
 
-    return this.db.tenant(async (tx) => {
-      if (values.propertyId) {
-        await this.properties.requireInTx(tx, values.propertyId);
-      }
+    if (values.propertyId) {
+      await this.properties.requireInTx(tx, values.propertyId);
+    }
 
-      const [created] = await tx
-        .insert(projects)
-        .values({
-          ...values,
-          name: input.name,
-          id,
-          companyId,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        })
-        .onConflictDoNothing({ target: projects.id })
-        .returning();
+    const [created] = await tx
+      .insert(projects)
+      .values({
+        ...values,
+        name: input.name,
+        id,
+        companyId,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .onConflictDoNothing({ target: projects.id })
+      .returning();
 
-      if (!created) {
-        // A retried offline create: return what the first request made.
-        return this.toDto(tx, await this.requireRow(tx, id, () => idTaken()));
-      }
+    if (!created) {
+      // A retried offline create: return what the first request made.
+      return this.requireRow(tx, id, () => idTaken());
+    }
 
-      await this.audit.record(tx, {
-        action: 'project.created',
-        targetType: 'project',
-        targetId: id,
-        projectId: id,
-        after: pickAudited(created),
-      });
-
-      return this.toDto(tx, created);
+    await this.audit.record(tx, {
+      action: 'project.created',
+      targetType: 'project',
+      targetId: id,
+      projectId: id,
+      after: pickAudited(created),
     });
+
+    return created;
   }
 
   async list(query: ProjectQueryDto): Promise<ProjectPageDto> {

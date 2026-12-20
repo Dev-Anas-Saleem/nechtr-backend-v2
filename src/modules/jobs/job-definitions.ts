@@ -58,6 +58,13 @@ export const JOB_DEFINITIONS = {
     attemptTimeoutSeconds: 30,
     deadlineSeconds: 3600,
   },
+  /** Reminds a client of an appointment by text or email (queues a message.send). */
+  'appointment.remind': {
+    queue: 'notify',
+    maxAttempts: 5,
+    attemptTimeoutSeconds: 30,
+    deadlineSeconds: 3600,
+  },
   /** Hands one domain event to one subscriber (see events/domain-events.ts). */
   'event.deliver': {
     queue: 'events',

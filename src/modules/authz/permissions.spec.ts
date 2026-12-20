@@ -64,6 +64,17 @@ describe('RBAC', () => {
     expect(roleHasPermissions('sales', ['plan.edit', 'survey.edit'])).toBe(true);
   });
 
+  it('shows installers the calendar but not leads, and lets sales work both', () => {
+    expect(roleHasPermissions('installer', ['schedule.read'])).toBe(true);
+    expect(roleHasPermissions('installer', ['lead.read'])).toBe(false);
+    expect(roleHasPermissions('installer', ['schedule.edit'])).toBe(false);
+    expect(roleHasPermissions('viewer', ['lead.read', 'schedule.read'])).toBe(true);
+    expect(roleHasPermissions('viewer', ['lead.edit'])).toBe(false);
+    expect(roleHasPermissions('sales', ['lead.edit', 'schedule.edit'])).toBe(true);
+    expect(roleHasPermissions('sales', ['lead.delete'])).toBe(false);
+    expect(roleHasPermissions('admin', ['lead.delete'])).toBe(true);
+  });
+
   it('lets installers read the site survey, and sales fill it in', () => {
     expect(roleHasPermissions('installer', ['survey.read'])).toBe(true);
     expect(roleHasPermissions('installer', ['survey.edit'])).toBe(false);

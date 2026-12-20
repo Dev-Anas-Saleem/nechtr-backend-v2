@@ -27,6 +27,7 @@ import { PlanWorkerModule } from '../src/modules/plan/plan.module.js';
 import { ProposalsWorkerModule } from '../src/modules/proposals/proposals.module.js';
 import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
 import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
+import { SchedulingWorkerModule } from '../src/modules/scheduling/scheduling.module.js';
 import { setupApp } from '../src/setup-app.js';
 import { FakeEmailSender, FakeSmsSender } from './fakes/fake-message-senders.js';
 import { FakePushSender } from './fakes/fake-push-sender.js';
@@ -69,6 +70,7 @@ export async function createTestApp(
           DocumentsWorkerModule,
           ProposalsWorkerModule,
           PlanWorkerModule,
+          SchedulingWorkerModule,
         ]
       : [AppModule],
     providers: options.providers ?? [],

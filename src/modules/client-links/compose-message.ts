@@ -100,7 +100,7 @@ ${input.note ? `<p style="margin:0 0 16px;white-space:pre-line">${escapeHtml(inp
   };
 }
 
-function escapeHtml(value: string): string {
+export function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')

@@ -8,8 +8,12 @@ import { NotificationsWorkerModule } from './modules/notifications/notifications
 import { PlanWorkerModule } from './modules/plan/plan.module.js';
 import { ProposalsWorkerModule } from './modules/proposals/proposals.module.js';
 import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
+import { SchedulingWorkerModule } from './modules/scheduling/scheduling.module.js';
 
-/** The worker process: no HTTP server, runs queued jobs, the outbox relay and the sweeper. */
+/**
+ * The worker process: no HTTP server, runs queued jobs, the outbox relay, the sweeper and the
+ * appointment reminder scan.
+ */
 @Module({
   imports: [
     CoreModule,
@@ -20,6 +24,7 @@ import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
     DocumentsWorkerModule,
     ProposalsWorkerModule,
     PlanWorkerModule,
+    SchedulingWorkerModule,
   ],
 })
 export class WorkerModule {}
