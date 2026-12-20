@@ -26,6 +26,11 @@ export const PERMISSIONS = [
   'customer.read',
   'customer.edit',
   'customer.delete',
+  'lead.read',
+  'lead.edit',
+  'lead.delete',
+  'schedule.read',
+  'schedule.edit',
   'project.read',
   'project.edit',
   'project.delete',
@@ -50,8 +55,8 @@ export const PERMISSIONS = [
 export type Permission = (typeof PERMISSIONS)[number];
 
 /**
- * Install crews: the job, the property, the site survey and lighting plan (where the wire goes)
- * and how to reach the client, but no prices. Not part of the viewer-to-owner chain below,
+ * Install crews: the job, the property, the site survey and lighting plan (where the wire goes),
+ * the team calendar and how to reach the client, but no prices or sales leads. Not part of the viewer-to-owner chain below,
  * because viewers can read BOMs (which carry prices).
  */
 const INSTALLER: Permission[] = [
@@ -60,11 +65,14 @@ const INSTALLER: Permission[] = [
   'project.read',
   'survey.read',
   'plan.read',
+  'schedule.read',
   'job.read',
 ];
 const VIEWER: Permission[] = [
   'company.read',
   'customer.read',
+  'lead.read',
+  'schedule.read',
   'project.read',
   'bom.read',
   'document.read',
@@ -76,6 +84,8 @@ const VIEWER: Permission[] = [
 const SALES: Permission[] = [
   ...VIEWER,
   'customer.edit',
+  'lead.edit',
+  'schedule.edit',
   'render.request',
   'video.request',
   'bom.edit',
@@ -93,6 +103,7 @@ const ADMIN: Permission[] = [
   'company.members.read',
   'company.members.manage',
   'customer.delete',
+  'lead.delete',
   'project.delete',
   'bom.order',
   'audit.read',

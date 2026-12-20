@@ -13,12 +13,14 @@ import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
+import { LeadsModule } from './modules/leads/leads.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PlanModule } from './modules/plan/plan.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { ProposalsModule } from './modules/proposals/proposals.module.js';
 import { RenderingModule } from './modules/rendering/rendering.module.js';
+import { SchedulingModule } from './modules/scheduling/scheduling.module.js';
 import { SiteModule } from './modules/site/site.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
 
@@ -49,6 +51,8 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
     ProposalsModule,
     SiteModule,
     PlanModule,
+    LeadsModule,
+    SchedulingModule,
   ],
 })
 export class AppModule {}

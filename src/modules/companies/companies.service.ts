@@ -1,10 +1,10 @@
-import { Injectable } from '@nestjs/common';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
-import { DatabaseService } from '../../database/database.service.js';
+import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { companies, companyMemberships, users } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { CompanyDto, MemberDto, UpdateCompanyDto } from './companies.dto.js';
@@ -115,6 +115,41 @@ export class CompaniesService {
     });
 
     return toDto(updated);
+  }
+
+  /**
+   * For other modules: checks that every user id is an active member of the current company
+   * (lead owners, appointment assignees). 422 `not_a_member` names the ones that are not.
+   */
+  async requireActiveMembersInTx(tx: Tx, userIds: readonly string[]): Promise<void> {
+    const ids = [...new Set(userIds)];
+
+    if (ids.length === 0) {
+      return;
+    }
+
+    const { companyId } = this.context.requireTenant();
+    const rows = await tx
+      .select({ userId: companyMemberships.userId })
+      .from(companyMemberships)
+      .where(
+        and(
+          eq(companyMemberships.companyId, companyId),
+          eq(companyMemberships.status, 'active'),
+          inArray(companyMemberships.userId, ids),
+        ),
+      );
+    const found = new Set(rows.map((row) => row.userId));
+    const missing = ids.filter((id) => !found.has(id));
+
+    if (missing.length > 0) {
+      throw new AppError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'not_a_member',
+        'Only active members of this company can be chosen',
+        { userIds: missing },
+      );
+    }
   }
 
   async listMembers(): Promise<MemberDto[]> {

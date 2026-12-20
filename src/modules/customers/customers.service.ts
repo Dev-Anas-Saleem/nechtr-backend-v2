@@ -19,7 +19,12 @@ import type {
   CustomerQueryDto,
   UpdateCustomerDto,
 } from './customers.dto.js';
-import { formatAddress, PropertiesService, toPropertyDto } from './properties.service.js';
+import {
+  formatAddress,
+  PropertiesService,
+  toPropertyDto,
+  type PropertyRow,
+} from './properties.service.js';
 
 export type CustomerRow = typeof customers.$inferSelect;
 
@@ -41,49 +46,61 @@ export class CustomersService {
   ) {}
 
   async create(input: CreateCustomerDto): Promise<CustomerDetailDto> {
-    const { companyId } = this.context.requireTenant();
-    const actor = this.context.requireActor();
-    const id = input.id ?? newId();
-
     const customer = await this.db.tenant(async (tx) => {
-      const [row] = await tx
-        .insert(customers)
-        .values({
-          ...pickEditable(input),
-          name: input.name,
-          id,
-          companyId,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        })
-        .onConflictDoNothing({ target: customers.id })
-        .returning();
+      const { customer } = await this.createInTx(tx, input);
 
-      if (!row) {
-        // A retried offline create: return what the first request made.
-        return this.requireRow(tx, id, () => idTaken());
-      }
-
-      await this.audit.record(tx, {
-        action: 'customer.created',
-        targetType: 'customer',
-        targetId: id,
-        after: pickAudited(row),
-      });
-
-      await this.events.publish(tx, {
-        type: 'customer.created',
-        data: { customerId: id, name: row.name },
-      });
-
-      if (input.property) {
-        await this.properties.createInTx(tx, id, input.property);
-      }
-
-      return row;
+      return customer;
     });
 
     return this.get(customer.id);
+  }
+
+  /**
+   * For other modules (converting a lead): inserts, audits and announces a customer, and their
+   * first property when one is given, inside the caller's transaction.
+   */
+  async createInTx(
+    tx: Tx,
+    input: CreateCustomerDto,
+  ): Promise<{ customer: CustomerRow; property: PropertyRow | null }> {
+    const { companyId } = this.context.requireTenant();
+    const actor = this.context.requireActor();
+    const id = input.id ?? newId();
+    const [row] = await tx
+      .insert(customers)
+      .values({
+        ...pickEditable(input),
+        name: input.name,
+        id,
+        companyId,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .onConflictDoNothing({ target: customers.id })
+      .returning();
+
+    if (!row) {
+      // A retried offline create: return what the first request made.
+      return { customer: await this.requireRow(tx, id, () => idTaken()), property: null };
+    }
+
+    await this.audit.record(tx, {
+      action: 'customer.created',
+      targetType: 'customer',
+      targetId: id,
+      after: pickAudited(row),
+    });
+
+    await this.events.publish(tx, {
+      type: 'customer.created',
+      data: { customerId: id, name: row.name },
+    });
+
+    const property = input.property
+      ? await this.properties.createInTx(tx, id, input.property)
+      : null;
+
+    return { customer: row, property };
   }
 
   async list(query: CustomerQueryDto): Promise<CustomerPageDto> {

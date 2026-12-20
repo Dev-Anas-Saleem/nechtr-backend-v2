@@ -8,6 +8,7 @@ import { EmailSender, LogEmailSender, SesEmailSender } from './channels/email-se
 import { LogSmsSender, SmsSender, TwilioSmsSender } from './channels/sms-sender.js';
 import { ClientViewedNotifier } from './client-viewed.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
+import { LeadArrivedNotifier } from './lead-arrived.subscriber.js';
 import { MessageSendHandler } from './message-send.handler.js';
 import { MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
@@ -30,14 +31,15 @@ import { UserNotifier } from './user-notifier.js';
 export class NotificationsModule {}
 
 /**
- * Worker side: notifications and pushes for finished jobs, client views and proposal outcomes;
- * sends messages.
+ * Worker side: notifications and pushes for finished jobs, client views, proposal outcomes and
+ * website leads; sends messages.
  */
 @Module({
   providers: [
     JobFinishedHandler,
     ClientViewedNotifier,
     ProposalOutcomeNotifier,
+    LeadArrivedNotifier,
     MessageSendHandler,
     UserNotifier,
     {

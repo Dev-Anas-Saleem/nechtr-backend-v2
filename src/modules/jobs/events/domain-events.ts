@@ -50,6 +50,45 @@ export interface DomainEventMap {
   };
   /** The contractor marked the site visit done. */
   'site_survey.completed': { surveyId: string; projectId: string };
+  /** A new lead, typed in by the team or sent from a website form. */
+  'lead.created': {
+    leadId: string;
+    name: string;
+    sourceName: string | null;
+    /** True when it came from a public form, so the owner is told. */
+    viaForm: boolean;
+    ownerId: string | null;
+  };
+  /** A lead became a client: the customer, property and project it made. */
+  'lead.converted': {
+    leadId: string;
+    customerId: string;
+    propertyId: string | null;
+    projectId: string | null;
+  };
+  'appointment.scheduled': {
+    appointmentId: string;
+    type: string;
+    startsAt: string;
+    endsAt: string;
+    assigneeIds: string[];
+    leadId: string | null;
+  };
+  'appointment.rescheduled': {
+    appointmentId: string;
+    type: string;
+    startsAt: string;
+    endsAt: string;
+    previousStartsAt: string;
+  };
+  'appointment.cancelled': { appointmentId: string; type: string; reason: string | null };
+  /** Marked done (or the client wasn't there: outcome no_show). */
+  'appointment.completed': {
+    appointmentId: string;
+    type: string;
+    outcome: 'completed' | 'no_show';
+    leadId: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

@@ -3,10 +3,13 @@ import { sql } from 'drizzle-orm';
 import { newId } from '../src/common/ids.js';
 import {
   accessories,
+  appointmentAssignees,
+  appointments,
   auditEvents,
   bomLines,
   boms,
   bundleRules,
+  calendarFeeds,
   clientLinks,
   companies,
   companyNicknames,
@@ -17,6 +20,8 @@ import {
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  leads,
+  leadSources,
   lightingPlans,
   mediaAssets,
   messages,
@@ -925,6 +930,106 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /plan_wire_runs_wire_run_fk/,
+    );
+  });
+
+  it("hides another company's leads, appointments and feeds, and refuses cross-company links", async () => {
+    const sourceB = newId();
+    const leadB = newId();
+    const appointmentB = newId();
+    const starts = new Date('2030-01-01T15:00:00Z');
+    const ends = new Date('2030-01-01T16:00:00Z');
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(leadSources).values({
+          id: sourceB,
+          companyId: companyB,
+          name: 'B form',
+          kind: 'website_form',
+          formKey: `b-${sourceB}`,
+        });
+        await tx
+          .insert(leads)
+          .values({ id: leadB, companyId: companyB, name: 'B lead', sourceId: sourceB });
+        await tx.insert(appointments).values({
+          id: appointmentB,
+          companyId: companyB,
+          type: 'consultation',
+          title: 'B visit',
+          startsAt: starts,
+          endsAt: ends,
+          leadId: leadB,
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        sources: await tx.select().from(leadSources),
+        leads: await tx.select().from(leads),
+        appointments: await tx.select().from(appointments),
+        assignees: await tx.select().from(appointmentAssignees),
+        feeds: await tx.select().from(calendarFeeds),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.sources.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.leads.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.appointments.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.assignees.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.feeds.every((row) => row.companyId === companyA)).toBe(true);
+
+    // Company A can't book B's lead, put a lead on B's source, or assign itself to B's appointment.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(appointments).values({
+            id: newId(),
+            companyId: companyA,
+            type: 'consultation',
+            title: 'x',
+            startsAt: starts,
+            endsAt: ends,
+            leadId: leadB,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /appointments_lead_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(leads)
+            .values({ id: newId(), companyId: companyA, name: 'x', sourceId: sourceB }),
+        { companyId: companyA, userId: null },
+      ),
+      /leads_source_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(appointmentAssignees)
+            .values({ companyId: companyA, appointmentId: appointmentB, userId: userA }),
+        { companyId: companyA, userId: null },
+      ),
+      /appointment_assignees_appointment_fk/,
+    );
+
+    // Nor assign someone who isn't a member of A (user A is not a member of B).
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(appointmentAssignees)
+            .values({ companyId: companyB, appointmentId: appointmentB, userId: userA }),
+        { companyId: companyB, userId: null },
+      ),
+      /appointment_assignees_member_fk/,
     );
   });
 
