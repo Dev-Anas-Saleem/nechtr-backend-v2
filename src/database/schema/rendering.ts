@@ -66,6 +66,8 @@ export const renders = pgTable(
       columns: [t.companyId, t.outputMediaId],
       foreignColumns: [mediaAssets.companyId, mediaAssets.id],
     }),
+    // Target of the composite foreign key from design videos.
+    unique('renders_company_id_key').on(t.companyId, t.id),
     unique('renders_job_key').on(t.jobId),
     index('renders_project_idx').on(t.projectId, t.createdAt.desc()),
     index('renders_scene_idx')

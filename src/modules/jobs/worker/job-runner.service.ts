@@ -126,6 +126,7 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     });
 
     const logger = new Logger(`job:${job.type}`);
+    const heartbeat = this.startHeartbeat(job);
 
     try {
       const result = await this.cls.run(async () => {
@@ -154,7 +155,35 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       await this.handleFailure(job, error);
     } finally {
       clearTimeout(timer);
+      clearInterval(heartbeat);
     }
+  }
+
+  /**
+   * Keeps a long attempt (a video that takes ten minutes) from looking stalled to the sweeper:
+   * touches the job row a few times per JOB_STALLED_AFTER_SECONDS while the handler runs. Only
+   * this attempt's row is touched, and a missed beat is only logged.
+   */
+  private startHeartbeat(job: JobRow): NodeJS.Timeout {
+    const everyMs = Math.max(250, (this.env.JOB_STALLED_AFTER_SECONDS * 1000) / 3);
+    const timer = setInterval(() => {
+      this.db
+        .system((tx) =>
+          tx
+            .update(jobs)
+            .set({ updatedAt: new Date() })
+            .where(
+              and(eq(jobs.id, job.id), eq(jobs.status, 'running'), eq(jobs.attempts, job.attempts)),
+            ),
+        )
+        .catch((error: unknown) =>
+          this.logger.warn({ err: error, jobId: job.id }, 'Job heartbeat failed'),
+        );
+    }, everyMs);
+
+    timer.unref();
+
+    return timer;
   }
 
   private async claim(jobId: string): Promise<JobRow | undefined> {

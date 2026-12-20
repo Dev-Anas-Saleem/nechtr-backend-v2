@@ -5,8 +5,9 @@
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
  * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send and a
  * site survey whose back wire run needs a fix, a lighting plan of it ready to sync, and a lead
- * pipeline (a website form, three leads, a booked night demo). The specs and prices are generic
- * examples, not a real product line.
+ * pipeline (a website form, three leads, a booked night demo), and an AI avatar for presenter
+ * videos (placeholder HeyGen ids). The specs and prices are generic examples, not a real product
+ * line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
@@ -52,6 +53,7 @@ import {
   supplierItems,
   suppliers,
   users,
+  videoPresenters,
 } from '../src/database/schema/index.js';
 
 const BRAND = 'Nechtr Demo';
@@ -796,6 +798,43 @@ async function seedDemoLeads(
   console.log(`3 demo leads and a night demo. Website form: POST /v1/public/lead-forms/${formKey}`);
 }
 
+/**
+ * Anas's AI avatar for presenter videos. The HeyGen ids are placeholders: with AVATAR_PROVIDER=fake
+ * they are never sent; for real videos, PATCH them to the ids of an avatar made in HeyGen. Left
+ * alone once the user has an avatar.
+ */
+async function seedDemoPresenter(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: videoPresenters.id })
+    .from(videoPresenters)
+    .where(
+      and(
+        eq(videoPresenters.companyId, companyId),
+        eq(videoPresenters.userId, userId),
+        isNull(videoPresenters.archivedAt),
+      ),
+    );
+
+  if (existing) {
+    return;
+  }
+
+  await tx.insert(videoPresenters).values({
+    id: newId(),
+    companyId,
+    userId,
+    name: 'Anas',
+    avatarId: 'demo_avatar_replace_me',
+    voiceId: null,
+    createdBy: userId,
+    updatedBy: userId,
+  });
+  console.log('AI avatar "Anas" for presenter videos (placeholder HeyGen ids).');
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -919,6 +958,7 @@ async function main(): Promise<void> {
       await seedDemoProposal(tx, demo, supplier!.id);
       await seedDemoSurvey(tx, demo, brand!.id);
       await seedDemoLeads(tx, demo);
+      await seedDemoPresenter(tx, demo);
     });
   } finally {
     await pool.end();

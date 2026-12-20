@@ -16,6 +16,7 @@ import {
   companySettings,
   companySuppliers,
   customers,
+  designVideos,
   documents,
   fixtureBrands,
   fixturePlacements,
@@ -35,6 +36,7 @@ import {
   proposalOptions,
   proposals,
   proposalSignatures,
+  renders,
   scenes,
   sitePowerSources,
   siteSurveyAreas,
@@ -43,6 +45,7 @@ import {
   siteWireRunFixtures,
   siteWireRuns,
   suppliers,
+  videoPresenters,
   voiceCaptures,
 } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
@@ -1030,6 +1033,116 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyB, userId: null },
       ),
       /appointment_assignees_member_fk/,
+    );
+  });
+
+  it("hides another company's videos and avatars, and refuses a video of another company's render", async () => {
+    const projectB = newId();
+    const sceneB = newId();
+    const photoB = newId();
+    const renderB = newId();
+    const presenterB = newId();
+    const videoB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(mediaAssets).values({
+          id: photoB,
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'site_photo',
+          status: 'ready',
+          storageKey: `companies/${companyB}/projects/${projectB}/media/${photoB}.jpg`,
+          contentType: 'image/jpeg',
+        });
+        await tx
+          .insert(scenes)
+          .values({ id: sceneB, companyId: companyB, projectId: projectB, name: 'Front' });
+        await tx.insert(renders).values({
+          id: renderB,
+          companyId: companyB,
+          projectId: projectB,
+          sceneId: sceneB,
+          sourceMediaId: photoB,
+          jobId: newId(),
+          design: [],
+          prompt: 'night',
+          provider: 'fake',
+          model: 'none',
+        });
+        await tx
+          .insert(videoPresenters)
+          .values({ id: presenterB, companyId: companyB, name: 'B rep', avatarId: 'avatar_b' });
+        await tx.insert(designVideos).values({
+          id: videoB,
+          companyId: companyB,
+          projectId: projectB,
+          renderId: renderB,
+          kind: 'presenter',
+          presenterId: presenterB,
+          script: 'Hi',
+          provider: 'fake',
+          model: 'none',
+          jobId: newId(),
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        presenters: await tx.select().from(videoPresenters),
+        videos: await tx.select().from(designVideos),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.presenters.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.videos.every((row) => row.companyId === companyA)).toBe(true);
+
+    // Company A can't make a video of B's render, nor present with B's avatar.
+    const projectA = newId();
+
+    await t.db.tenant(
+      (tx) => tx.insert(projects).values({ id: projectA, companyId: companyA, name: 'A job' }),
+      { companyId: companyA, userId: null },
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(designVideos).values({
+            id: newId(),
+            companyId: companyA,
+            projectId: projectA,
+            renderId: renderB,
+            kind: 'motion',
+            style: 'night_drift',
+            provider: 'fake',
+            model: 'none',
+            jobId: newId(),
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /design_videos_render_fk/,
+    );
+    await expectDbError(
+      t.db
+        .tenant(
+          (tx) =>
+            tx
+              .update(videoPresenters)
+              .set({ name: 'taken' })
+              .where(sql`id = ${presenterB}`)
+              .returning(),
+          { companyId: companyA, userId: null },
+        )
+        .then((rows) => {
+          if (rows.length === 0) {
+            throw new Error('no rows updated');
+          }
+        }),
+      /no rows updated/,
     );
   });
 

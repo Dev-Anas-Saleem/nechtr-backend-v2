@@ -37,6 +37,17 @@ export const JOB_DEFINITIONS = {
     deadlineSeconds: 900,
     notifyOnFinish: true,
   },
+  /**
+   * A design video: a motion clip from a night render (Replicate) or the contractor's avatar
+   * presenting it (HeyGen). Usually 1 to 10 minutes; retries resume the provider's job.
+   */
+  'video.generate': {
+    queue: 'video',
+    maxAttempts: 3,
+    attemptTimeoutSeconds: 1800,
+    deadlineSeconds: 7200,
+    notifyOnFinish: true,
+  },
   /** Splits a spoken parts list and matches it to the catalog. Seconds; the LLM parser at most a minute. */
   'bom.voice_parse': {
     queue: 'voice',

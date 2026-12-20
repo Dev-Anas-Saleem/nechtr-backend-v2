@@ -337,6 +337,20 @@
       "when": 1797739840616,
       "tag": "0047_leads_and_scheduling_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797762897757,
+      "tag": "0048_design_videos",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797762905402,
+      "tag": "0049_design_videos_rls",
+      "breakpoints": true
     }
   ]
 }

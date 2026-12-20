@@ -28,7 +28,10 @@ import { ProposalsWorkerModule } from '../src/modules/proposals/proposals.module
 import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
 import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
 import { SchedulingWorkerModule } from '../src/modules/scheduling/scheduling.module.js';
+import { HeyGenClient } from '../src/modules/videos/heygen.client.js';
+import { VideosWorkerModule } from '../src/modules/videos/videos.module.js';
 import { setupApp } from '../src/setup-app.js';
+import { FakeHeyGenClient } from './fakes/fake-heygen.js';
 import { FakeEmailSender, FakeSmsSender } from './fakes/fake-message-senders.js';
 import { FakePushSender } from './fakes/fake-push-sender.js';
 import { FakeReplicateClient } from './fakes/fake-replicate.js';
@@ -42,6 +45,8 @@ export interface TestApp {
   storage: MemoryObjectStorage;
   /** Stands in for Replicate in every e2e test. */
   replicate: FakeReplicateClient;
+  /** Stands in for HeyGen in every e2e test. */
+  heygen: FakeHeyGenClient;
   /** Records pushes the worker sends. */
   push: FakePushSender;
   /** Records emails and texts the worker sends. */
@@ -56,6 +61,7 @@ export async function createTestApp(
 ): Promise<TestApp> {
   const storage = new MemoryObjectStorage();
   const replicate = new FakeReplicateClient();
+  const heygen = new FakeHeyGenClient();
   const push = new FakePushSender();
   const email = new FakeEmailSender();
   const sms = new FakeSmsSender();
@@ -71,6 +77,7 @@ export async function createTestApp(
           ProposalsWorkerModule,
           PlanWorkerModule,
           SchedulingWorkerModule,
+          VideosWorkerModule,
         ]
       : [AppModule],
     providers: options.providers ?? [],
@@ -79,6 +86,8 @@ export async function createTestApp(
     .useValue(storage)
     .overrideProvider(ReplicateClient)
     .useValue(replicate)
+    .overrideProvider(HeyGenClient)
+    .useValue(heygen)
     .overrideProvider(PushSender)
     .useValue(push)
     .overrideProvider(EmailSender)
@@ -97,6 +106,7 @@ export async function createTestApp(
     http: request(app.getHttpServer()),
     storage,
     replicate,
+    heygen,
     push,
     email,
     sms,

@@ -18,27 +18,28 @@ worker on queue depth.
 Modules follow business areas and talk to each other only through exported services, never each
 other's tables. That keeps a later split into services possible.
 
-| Module         | Status  | Owns                                                          |
-| -------------- | ------- | ------------------------------------------------------------- |
-| identity       | built   | users, Firebase token verification, the global auth guard     |
-| authz          | built   | company roles, platform roles, permissions, permissions guard |
-| companies      | built   | companies (tenants), memberships, settings, branding          |
-| audit          | built   | append-only audit events (feature 7)                          |
-| jobs           | built   | job table, outbox, queues, runner, sweeper, domain events     |
-| admin          | started | `/v1/admin` routes for Nechtr staff                           |
-| customers      | built   | clients (homeowners) and their properties                     |
-| projects       | built   | projects (one per job at a client property) and their scenes  |
-| health         | built   | liveness and readiness                                        |
-| bom            | built   | nicknames, matching, bundle rules, BOMs, Voice-to-BOM         |
-| suppliers      | built   | suppliers, price lists, company accounts and discounts        |
-| site           | built   | site surveys, transformers, wire runs, voltage-drop check     |
-| plan           | built   | top-down lighting plan, measured runs, installer plan PDF     |
-| leads          | built   | lead sources, public website forms, pipeline, convert         |
-| scheduling     | built   | appointments, conflict checks, client reminders, iCal feeds   |
-| documents      | built   | branded PDFs rendered by the worker and stored in S3          |
-| client-links   | built   | homeowner links (no sign-in), sending documents by email/SMS  |
-| notifications  | built   | in-app notifications, push, email and SMS to clients          |
-| video, billing | planned | see the roadmap phases in the system design                   |
+| Module        | Status  | Owns                                                          |
+| ------------- | ------- | ------------------------------------------------------------- |
+| identity      | built   | users, Firebase token verification, the global auth guard     |
+| authz         | built   | company roles, platform roles, permissions, permissions guard |
+| companies     | built   | companies (tenants), memberships, settings, branding          |
+| audit         | built   | append-only audit events (feature 7)                          |
+| jobs          | built   | job table, outbox, queues, runner, sweeper, domain events     |
+| admin         | started | `/v1/admin` routes for Nechtr staff                           |
+| customers     | built   | clients (homeowners) and their properties                     |
+| projects      | built   | projects (one per job at a client property) and their scenes  |
+| health        | built   | liveness and readiness                                        |
+| bom           | built   | nicknames, matching, bundle rules, BOMs, Voice-to-BOM         |
+| suppliers     | built   | suppliers, price lists, company accounts and discounts        |
+| site          | built   | site surveys, transformers, wire runs, voltage-drop check     |
+| plan          | built   | top-down lighting plan, measured runs, installer plan PDF     |
+| leads         | built   | lead sources, public website forms, pipeline, convert         |
+| scheduling    | built   | appointments, conflict checks, client reminders, iCal feeds   |
+| documents     | built   | branded PDFs rendered by the worker and stored in S3          |
+| client-links  | built   | homeowner links (no sign-in), sending documents by email/SMS  |
+| notifications | built   | in-app notifications, push, email and SMS to clients          |
+| videos        | built   | design videos (motion clips, AI avatar presentations)         |
+| billing       | planned | see the roadmap phases in the system design                   |
 
 ## Request flow
 

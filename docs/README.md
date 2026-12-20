@@ -9,6 +9,8 @@ implements it.
 - [Job framework](architecture/jobs.md): outbox, queue, worker, sweeper
 - [Media](architecture/media.md): presigned uploads and downloads in S3
 - [Rendering](architecture/rendering.md): night renders through Replicate
+- [Design videos](architecture/design-videos.md): motion clips from renders (Replicate) and AI
+  avatar presentations (HeyGen)
 - [Documents](architecture/documents.md): branded PDFs made by the worker
 - [Client links, email and SMS](architecture/client-links.md): reaching homeowners without sign-in
 - [Proposals and e-signature](architecture/proposals.md): good, better, best, sent and signed online
@@ -20,7 +22,7 @@ implements it.
   converting a lead, appointments with conflict checks, client reminders and calendar feeds
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
-- [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push
+- [Trying it end to end](testing.md): run locally, seed, smoke test, real renders, videos and push
 - [Development](development.md): local setup, tests, adding a module or migration
 - [Operations](operations.md): environment variables, database roles, deploy order
 - [Architecture decision records](adr/)
