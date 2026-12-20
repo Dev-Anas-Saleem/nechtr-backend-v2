@@ -179,7 +179,7 @@ export class MediaService {
   }
 
   /**
-   * For the worker: stores a generated file (a render) in object storage. Call `insertGeneratedInTx`
+   * For the worker: stores a generated file (a render or video) in object storage. Call `insertGeneratedInTx`
    * afterwards to record it; an object without a row is harmless and cleaned up by lifecycle rules.
    */
   async uploadGenerated(
@@ -334,8 +334,14 @@ export function storageKey(
   return `companies/${companyId}/projects/${projectId}/media/${mediaId}.${extension}`;
 }
 
+const GENERATED_EXTENSIONS: Record<string, string> = {
+  ...PHOTO_CONTENT_TYPES,
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+};
+
 function extensionFor(contentType: string): string {
-  return (PHOTO_CONTENT_TYPES as Record<string, string>)[contentType] ?? 'bin';
+  return GENERATED_EXTENSIONS[contentType] ?? 'bin';
 }
 
 function tooLarge(max: number): AppError {

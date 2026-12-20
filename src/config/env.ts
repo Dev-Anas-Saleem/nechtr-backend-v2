@@ -80,6 +80,33 @@ export const envSchema = z
     REPLICATE_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(2000),
 
     /**
+     * Design videos. `replicate` turns a night render into a short motion clip; `fake`
+     * (development only) stores a tiny placeholder clip, so the flow works without a key.
+     */
+    VIDEO_PROVIDER: z.enum(['replicate', 'fake']).default('replicate'),
+    /** An image-to-video model, as owner/name. Its input schema is mapped in motion-video.ts. */
+    REPLICATE_VIDEO_MODEL: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/)
+      .default('kwaivgi/kling-v2.1'),
+    /**
+     * Presenter videos (the contractor's AI avatar). `heygen` calls HeyGen; `fake` (development
+     * only) stores the placeholder clip.
+     */
+    AVATAR_PROVIDER: z.enum(['heygen', 'fake']).default('heygen'),
+    /** HeyGen API key. Without it, presenter video jobs fail with provider_not_configured. */
+    HEYGEN_API_KEY: z.string().min(1).optional(),
+    HEYGEN_API_URL: z.url().default('https://api.heygen.com'),
+    /** How often a video job asks its provider whether the video is done. */
+    VIDEO_POLL_INTERVAL_MS: z.coerce.number().int().positive().default(5000),
+    /** Largest finished video the worker will store. */
+    VIDEO_MAX_BYTES: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(300 * 1024 * 1024),
+
+    /**
      * How a spoken parts list is split into quantities and phrases. `rules` is plain code and
      * free; `anthropic` asks Claude, which copes better with rambling speech, and falls back to
      * `rules` if the call fails.
@@ -158,6 +185,16 @@ export const envSchema = z
         path: ['RENDER_PROVIDER'],
         message: 'RENDER_PROVIDER=fake is not allowed in production',
       });
+    }
+
+    for (const key of ['VIDEO_PROVIDER', 'AVATAR_PROVIDER'] as const) {
+      if (env.NODE_ENV === 'production' && env[key] === 'fake') {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: `${key}=fake is not allowed in production`,
+        });
+      }
     }
 
     if (env.NODE_ENV === 'production' && env.CLIENT_LINK_SECRET === DEV_CLIENT_LINK_SECRET) {

@@ -23,6 +23,7 @@ import { RenderingModule } from './modules/rendering/rendering.module.js';
 import { SchedulingModule } from './modules/scheduling/scheduling.module.js';
 import { SiteModule } from './modules/site/site.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
+import { VideosModule } from './modules/videos/videos.module.js';
 
 /**
  * The API process. Feature modules (projects, media, catalog, design, rendering, video, BOM,
@@ -53,6 +54,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
     PlanModule,
     LeadsModule,
     SchedulingModule,
+    VideosModule,
   ],
 })
 export class AppModule {}

@@ -12,6 +12,7 @@ export const TEST_ENV_DEFAULTS: Record<string, string> = {
   APPOINTMENT_REMINDER_INTERVAL_MS: '3600000',
   WORKER_CONCURRENCY: '2',
   REPLICATE_POLL_INTERVAL_MS: '20',
+  VIDEO_POLL_INTERVAL_MS: '20',
 };
 
 export function applyTestEnv(): void {

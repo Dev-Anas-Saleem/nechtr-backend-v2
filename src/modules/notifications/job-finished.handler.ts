@@ -76,6 +76,33 @@ export function describe(job: FinishedJobRow): Message | null {
           };
     }
 
+    case 'video.generate': {
+      const data = {
+        projectId: payload.projectId ?? '',
+        renderId: payload.renderId ?? '',
+        videoId: payload.videoId ?? '',
+        kind: payload.kind ?? '',
+      };
+      const what = payload.kind === 'presenter' ? 'presentation video' : 'design video';
+
+      return job.status === 'succeeded'
+        ? {
+            type: 'video.succeeded',
+            title: `Your ${what} is ready`,
+            body:
+              payload.kind === 'presenter'
+                ? 'Tap to watch it before you share it with the client.'
+                : 'Tap to watch the design come to life.',
+            data,
+          }
+        : {
+            type: 'video.failed',
+            title: `Your ${what} did not finish`,
+            body: 'Something went wrong while making the video. Try again from the render.',
+            data,
+          };
+    }
+
     default:
       return null;
   }

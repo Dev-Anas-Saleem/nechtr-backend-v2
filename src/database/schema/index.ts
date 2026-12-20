@@ -18,3 +18,4 @@ export * from './site.js';
 export * from './plan.js';
 export * from './leads.js';
 export * from './scheduling.js';
+export * from './videos.js';
