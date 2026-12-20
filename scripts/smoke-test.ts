@@ -5,7 +5,8 @@
  * nickname, and price it with a supplier; then set company pricing, move the project stage, make
  * a branded PDF, email it to the client through a secure link and open that link as the client;
  * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
- * transformer on the BOM; then write a proposal with good, better and best options, send it, and
+ * transformer on the BOM; then draw the top-down lighting plan, send its lengths to the survey and
+ * print the installer plan; then write a proposal with good, better and best options, send it, and
  * sign it as the client.
  * Prints each step.
  *
@@ -179,6 +180,7 @@ async function main(): Promise<void> {
   const bom = await voiceToBom(project.id as string);
 
   await siteSurvey(project.id as string, bom.id);
+  await lightingPlan(project.id as string, scene.id as string);
   await foundation(project.id as string, customer.name as string);
   await proposal(project.id as string, bom);
   console.log('\nAll steps passed.');
@@ -294,6 +296,130 @@ async function siteSurvey(projectId: string, bomId: string): Promise<void> {
   const done = await call('PATCH', base, { version: 1, status: 'completed' });
 
   step('Marked the site visit done', `completed at ${done.completedAt}`);
+}
+
+/**
+ * Lighting plan: a blank grid in feet, the transformer, a zone, and the front walk run drawn with
+ * four path lights plus the fixture already placed on the photo, linked to it. The plan measures
+ * the run, sends the lengths to the survey, the check gives each fixture's voltage, and the worker
+ * prints the installer plan.
+ */
+async function lightingPlan(projectId: string, sceneId: string): Promise<void> {
+  const base = `/v1/projects/${projectId}/plan`;
+  const survey = await call('GET', `/v1/projects/${projectId}/survey`);
+  const transformer = (survey.transformers as Json[])[0]!;
+  const front = (survey.wireRuns as Json[]).find((run) => run.label === 'Front walk')!;
+  const pathLight = (front.fixtures as Json[])[0]!.fixtureId as string;
+  const plan = await call('POST', base, { width: 200, height: 150, northDeg: 0 });
+
+  await call('POST', `${base}/markers`, {
+    kind: 'transformer',
+    transformerId: transformer.id,
+    x: 10,
+    y: 60,
+  });
+  await call('POST', `${base}/markers`, {
+    kind: 'note',
+    x: 40,
+    y: 80,
+    label: 'Bore under the walk',
+  });
+  await call('POST', `${base}/zones`, {
+    name: 'Front walk',
+    color: '#2E7D32',
+    points: [
+      { x: 30, y: 52 },
+      { x: 90, y: 52 },
+      { x: 90, y: 70 },
+      { x: 30, y: 70 },
+    ],
+  });
+
+  let drawn = await call('POST', `${base}/runs`, {
+    wireRunId: front.id,
+    path: [{ x: 80, y: 60 }],
+  });
+  const runId = (drawn.runs as Json[])[0]!.id as string;
+
+  for (const [i, x] of [35, 45, 55, 65].entries()) {
+    drawn = await call('POST', `${base}/fixtures`, {
+      fixtureId: pathLight,
+      x,
+      y: 62,
+      label: `Path ${i + 1}`,
+      runId,
+    });
+  }
+
+  const placements = (await call(
+    'GET',
+    `/v1/projects/${projectId}/scenes/${sceneId}/placements`,
+  )) as unknown as Json[];
+  const placement = placements[0];
+
+  if (placement) {
+    drawn = await call('POST', `${base}/fixtures`, {
+      fixtureId: placement.fixture.id,
+      x: 80,
+      y: 66,
+      aimDeg: 0,
+      riseFt: 2,
+      label: placement.label ?? 'From the photo',
+      runId,
+      placementIds: [placement.id],
+    });
+  }
+
+  const run = (drawn.runs as Json[])[0]!;
+
+  step(
+    'Drew the lighting plan',
+    [
+      `plan ${plan.id}: ${drawn.base.widthFt} × ${drawn.base.heightFt} ft, ${drawn.totals.fixtures} fixtures, ${drawn.zones[0].areaSqFt} sq ft zone`,
+      `${run.label}: drawn ${run.cableFt} ft, survey has ${run.surveyCableFt} ft`,
+      ...(drawn.issues as Json[]).map((issue) => `${issue.severity}: ${issue.message}`),
+    ].join('\n  '),
+  );
+
+  const synced = await call('POST', `${base}/sync-survey`, {});
+  const fixtures = synced.plan.fixtures as Json[];
+
+  if (synced.synced.length !== 1 || !synced.plan.runs[0].inSync) {
+    throw new Error(`The plan did not sync: ${JSON.stringify(synced.skipped)}`);
+  }
+
+  step(
+    "Sent the plan's lengths to the survey; voltages from the check",
+    fixtures
+      .map(
+        (f) =>
+          `${f.label}: ${f.electrical ? `${f.electrical.voltage} V (${f.electrical.status})` : 'no voltage'}` +
+          (f.placementIds.length ? ' [on the photo]' : ''),
+      )
+      .join('\n  '),
+  );
+
+  const requested = await call('POST', `${base}/pdf`, undefined, {
+    'Idempotency-Key': randomUUID(),
+  });
+
+  for (let i = 0; i < 30; i++) {
+    const document = await call('GET', `/v1/documents/${requested.document.id}`);
+
+    if (document.status === 'ready') {
+      step('Printed the installer plan', `${document.pageCount} page(s): ${document.downloadUrl}`);
+
+      return;
+    }
+
+    if (document.status === 'failed') {
+      throw new Error(`The plan PDF failed: ${JSON.stringify(document.error)}`);
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  throw new Error('The plan PDF was not ready within 30 s. Is the worker running?');
 }
 
 /** Voice-to-BOM: a BOM from the design, a spoken list, a correction, and supplier pricing. */

@@ -17,9 +17,14 @@ import {
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  lightingPlans,
   mediaAssets,
   messages,
   notifications,
+  planFixtures,
+  planRunFixtures,
+  planWireRuns,
+  planZones,
   projects,
   properties,
   proposalOptions,
@@ -800,6 +805,126 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /site_wire_run_fixtures_run_fk/,
+    );
+  });
+
+  it("hides another company's lighting plans and refuses wiring a fixture to one", async () => {
+    const projectB = newId();
+    const surveyB = newId();
+    const transformerB = newId();
+    const wireRunB = newId();
+    const planB = newId();
+    const planRunB = newId();
+    const fixtureId = newId();
+    const brandId = newId();
+    const projectA = newId();
+    const planA = newId();
+    const planFixtureA = newId();
+
+    await t.db.system(async (tx) => {
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Plan ${brandId}` });
+      await tx
+        .insert(fixtures)
+        .values({ id: fixtureId, brandId, model: 'P1', name: 'Path', fixtureType: 'path' });
+    });
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx
+          .insert(siteSurveys)
+          .values({ id: surveyB, companyId: companyB, projectId: projectB });
+        await tx.insert(siteTransformers).values({
+          id: transformerB,
+          companyId: companyB,
+          surveyId: surveyB,
+          label: 'T1',
+          capacityW: 300,
+        });
+        await tx.insert(siteWireRuns).values({
+          id: wireRunB,
+          companyId: companyB,
+          surveyId: surveyB,
+          transformerId: transformerB,
+          label: 'Run',
+        });
+        await tx.insert(lightingPlans).values({
+          id: planB,
+          companyId: companyB,
+          projectId: projectB,
+          width: 100,
+          height: 100,
+        });
+        await tx.insert(planZones).values({
+          id: newId(),
+          companyId: companyB,
+          planId: planB,
+          name: 'Front',
+          points: [
+            { x: 0, y: 0 },
+            { x: 1, y: 0 },
+            { x: 1, y: 1 },
+          ],
+        });
+        await tx
+          .insert(planWireRuns)
+          .values({ id: planRunB, companyId: companyB, planId: planB, wireRunId: wireRunB });
+      },
+      { companyId: companyB, userId: null },
+    );
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectA, companyId: companyA, name: 'A job' });
+        await tx.insert(lightingPlans).values({
+          id: planA,
+          companyId: companyA,
+          projectId: projectA,
+          width: 100,
+          height: 100,
+        });
+        await tx
+          .insert(planFixtures)
+          .values({ id: planFixtureA, companyId: companyA, planId: planA, fixtureId, x: 1, y: 1 });
+      },
+      { companyId: companyA, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        plans: await tx.select().from(lightingPlans),
+        zones: await tx.select().from(planZones),
+        runs: await tx.select().from(planWireRuns),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.plans.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.zones.every((r) => r.companyId === companyA)).toBe(true);
+    expect(visible.runs.every((r) => r.companyId === companyA)).toBe(true);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(planRunFixtures).values({
+            id: newId(),
+            companyId: companyA,
+            runId: planRunB,
+            planFixtureId: planFixtureA,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /plan_run_fixtures_run_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(planWireRuns).values({
+            id: newId(),
+            companyId: companyA,
+            planId: planA,
+            wireRunId: wireRunB,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /plan_wire_runs_wire_run_fk/,
     );
   });
 

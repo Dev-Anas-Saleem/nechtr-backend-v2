@@ -188,6 +188,13 @@ export class SiteSurveysService {
     return row;
   }
 
+  /** For other modules: the project's survey, or null when it has none. */
+  async findInTx(tx: Tx, projectId: string): Promise<SurveyRow | null> {
+    const [row] = await tx.select().from(siteSurveys).where(eq(siteSurveys.projectId, projectId));
+
+    return row ?? null;
+  }
+
   /** For BOMs: what the project's survey wiring needs ordered. Null when there is no survey. */
   async materialsInTx(tx: Tx, projectId: string): Promise<SiteMaterials | null> {
     const [survey] = await tx

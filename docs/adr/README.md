@@ -13,3 +13,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0005](0005-dev-auth-mode.md)               | Dev auth mode for local work and tests                          | Accepted |
 | [0006](0006-own-e-signature.md)             | Our own e-signature instead of DocuSign                         | Accepted |
 | [0007](0007-voltage-drop-model.md)          | Voltage drop computed live from a constant-power model          | Accepted |
+| [0008](0008-lighting-plan-geometry.md)      | Plan stores geometry; the survey stays the electrical input     | Accepted |

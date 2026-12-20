@@ -252,6 +252,14 @@ export class WireRunFixtureDto {
 
   @ApiPropertyOptional({ nullable: true })
   label: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description:
+      'The lighting plan fixture this entry was measured from, when synced from the plan',
+  })
+  planFixtureId: string | null;
 }
 
 export class WireRunDto {

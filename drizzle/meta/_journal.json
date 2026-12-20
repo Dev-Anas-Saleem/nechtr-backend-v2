@@ -309,6 +309,20 @@
       "when": 1797675575883,
       "tag": "0043_bom_survey_lines",
       "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797734670336,
+      "tag": "0044_lighting_plans",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797734671191,
+      "tag": "0045_lighting_plans_rls",
+      "breakpoints": true
     }
   ]
 }

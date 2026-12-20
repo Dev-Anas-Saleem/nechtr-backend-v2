@@ -4,7 +4,7 @@
  * are not empty when trying the app locally. Also a demo company owned by the dev user
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
  * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send and a
- * site survey whose back wire run needs a fix. The specs and prices are generic examples, not a
+ * site survey whose back wire run needs a fix, and a lighting plan of it ready to sync. The specs and prices are generic examples, not a
  * real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
@@ -26,6 +26,12 @@ import {
   customers,
   fixtureBrands,
   fixtures,
+  lightingPlans,
+  planFixtures,
+  planMarkers,
+  planRunFixtures,
+  planWireRuns,
+  planZones,
   projects,
   properties,
   proposalOptions,
@@ -544,6 +550,141 @@ async function seedDemoSurvey(
     })),
   );
   console.log(`  Site survey with 2 wire runs (the back one needs a fix): ${surveyId}`);
+  await seedDemoPlan(tx, { companyId, userId }, project.id, {
+    transformerId,
+    frontRun,
+    backRun,
+    models: { path, spot, well },
+  });
+}
+
+/**
+ * The top-down plan of the demo survey, on a blank grid in feet: zones, the transformer by the
+ * garage, both runs drawn with their fixtures and a note for the crew. Not synced, so the plan
+ * shows the survey is out of date until POST .../plan/sync-survey.
+ */
+async function seedDemoPlan(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+  projectId: string,
+  wiring: {
+    transformerId: string;
+    frontRun: string;
+    backRun: string;
+    models: { path: string; spot: string; well: string };
+  },
+): Promise<void> {
+  const by = { createdBy: userId, updatedBy: userId };
+  const planId = newId();
+  const frontPlanRun = newId();
+  const backPlanRun = newId();
+  const { path, spot, well } = wiring.models;
+
+  await tx.insert(lightingPlans).values({
+    id: planId,
+    companyId,
+    projectId,
+    width: 160,
+    height: 120,
+    northDeg: 0,
+    notes: 'Keep cable 6 in deep; hand-dig near the oak roots.',
+    ...by,
+  });
+  await tx.insert(planZones).values(
+    [
+      { name: 'Front walk', color: '#2E7D32', box: [30, 54, 70, 68] },
+      { name: 'Back oaks', color: '#1565C0', box: [125, 20, 155, 105] },
+    ].map(({ box: [left, top, right, bottom], ...zone }) => ({
+      ...zone,
+      id: newId(),
+      companyId,
+      planId,
+      points: [
+        { x: left!, y: top! },
+        { x: right!, y: top! },
+        { x: right!, y: bottom! },
+        { x: left!, y: bottom! },
+      ],
+      ...by,
+    })),
+  );
+  await tx.insert(planMarkers).values([
+    {
+      id: newId(),
+      companyId,
+      planId,
+      kind: 'transformer' as const,
+      transformerId: wiring.transformerId,
+      x: 10,
+      y: 60,
+      ...by,
+    },
+    {
+      id: newId(),
+      companyId,
+      planId,
+      kind: 'note' as const,
+      x: 10,
+      y: 85,
+      label: 'Bore under the driveway',
+      ...by,
+    },
+  ]);
+  await tx.insert(planWireRuns).values(
+    [
+      { id: frontPlanRun, wireRunId: wiring.frontRun, path: [{ x: 65, y: 60 }] },
+      {
+        id: backPlanRun,
+        wireRunId: wiring.backRun,
+        path: [
+          { x: 10, y: 110 },
+          { x: 140, y: 110 },
+          { x: 140, y: 30 },
+        ],
+      },
+    ].map((run) => ({ ...run, companyId, planId, ...by })),
+  );
+
+  const fixturesOnPlan = [
+    ...[35, 45, 55, 65].map((x, i) => ({
+      fixtureId: path,
+      x,
+      y: 62,
+      label: `Path ${i + 1}`,
+      runId: frontPlanRun,
+    })),
+    ...[95, 80, 65, 50].map((y, i) => ({
+      fixtureId: spot,
+      x: 143,
+      y,
+      aimDeg: 270,
+      riseFt: 0,
+      label: `Oak ${Math.floor(i / 2) + 1} uplight`,
+      runId: backPlanRun,
+    })),
+    ...[40, 30].map((y) => ({
+      fixtureId: well,
+      x: 143,
+      y,
+      label: 'Fence well light',
+      runId: backPlanRun,
+    })),
+  ].map((fixture) => ({ ...fixture, id: newId() }));
+
+  await tx
+    .insert(planFixtures)
+    .values(
+      fixturesOnPlan.map(({ runId: _, ...fixture }) => ({ ...fixture, companyId, planId, ...by })),
+    );
+  await tx.insert(planRunFixtures).values(
+    fixturesOnPlan.map((fixture) => ({
+      id: newId(),
+      companyId,
+      runId: fixture.runId,
+      planFixtureId: fixture.id,
+    })),
+  );
+  console.log(`  Lighting plan with 2 drawn runs, ready to sync to the survey: ${planId}`);
 }
 
 async function main(): Promise<void> {

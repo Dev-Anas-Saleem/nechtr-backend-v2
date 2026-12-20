@@ -44,7 +44,11 @@ part: start a parts list (BOM) from the design, send a spoken list as text, conf
 (one by hand, which teaches the company a nickname), price it with the demo supplier and export
 the order CSV. Then the site survey: measured areas, the garage outlet, a catalog transformer and
 two wire runs, one too long for the 12 V tap; the voltage-drop check flags its fixtures, applying
-the suggestion fixes it, and the BOM gets cable by gauge and the transformer from the survey. Then the business side: create the client and their property first (the project
+the suggestion fixes it, and the BOM gets cable by gauge and the transformer from the survey. Then
+the lighting plan: a blank grid in feet, the transformer and a zone, the front walk run drawn with
+four path lights and the photo's fixture (linked to its placement); the plan measures the run,
+sends the lengths to the survey, shows each fixture's voltage, and the worker prints the installer
+plan PDF. Then the business side: create the client and their property first (the project
 belongs to that property), set the company's labor rate, markup, tax and deposit, move the project
 to the `proposed` stage, make a branded PDF, email it to the client as a secure link, open that
 link as the homeowner (no sign-in) and read the "opened your link" notification. Then
@@ -66,7 +70,9 @@ print each message, with its link, in the worker log as `Email (not sent: ...)`.
 their properties and a project each. It prints the `X-Company-Id` to use with
 `dev:anas:anas@example.com`. The demo company buys from the demo supplier and has draft proposal
 1001 (good, better, best) on the Johnson project, ready to send, and a site survey on the same
-project whose "Back oaks" run fails the voltage-drop check until you apply the suggestion. Running
+project whose "Back oaks" run fails the voltage-drop check until you apply the suggestion. The
+same project has a lighting plan with both runs drawn; `POST .../plan/sync-survey` sends its
+lengths to the survey and `POST .../plan/pdf` prints it. Running
 `db:seed` on a database seeded before adds these to the existing demo company.
 
 ### If something fails
@@ -238,6 +244,32 @@ curl -s -X POST $S/electrical-check/apply "${H[@]}" -d '{}' | jq '{ok, runs: [.r
 # Cable and the transformer onto a BOM
 curl -s -X POST $API/v1/projects/$PROJECT/boms/$BOM/sync-survey "${H[@]}" \
   | jq '[.lines[] | select(.source=="survey") | {quantity, item: (.accessory.name // .description), explanation}]'
+```
+
+### A lighting plan, by hand
+
+Continues from the survey above (`$S`, `$TX`, `$SPOT`), on a blank grid in feet:
+
+```bash
+P=$API/v1/projects/$PROJECT/plan
+RUN=$(curl -s $S "${H[@]}" | jq -r '.wireRuns[0].id')
+curl -s -X POST $P "${H[@]}" -d '{"width":200,"height":150,"northDeg":0}' | jq .base
+curl -s -X POST $P/markers "${H[@]}" -d "{\"kind\":\"transformer\",\"transformerId\":\"$TX\",\"x\":10,\"y\":60}" > /dev/null
+
+# Draw the run: transformer → along y=110 → up the fence; then the oaks beside it
+PLAN_RUN=$(curl -s -X POST $P/runs "${H[@]}" \
+  -d "{\"wireRunId\":\"$RUN\",\"path\":[{\"x\":10,\"y\":110},{\"x\":140,\"y\":110},{\"x\":140,\"y\":30}]}" | jq -r '.runs[0].id')
+for Y in 95 80 65 50; do
+  curl -s -X POST $P/fixtures "${H[@]}" \
+    -d "{\"fixtureId\":\"$SPOT\",\"x\":143,\"y\":$Y,\"runId\":\"$PLAN_RUN\"}" > /dev/null
+done
+
+# Measured lengths and issues; then send them to the survey and see the volts
+curl -s $P "${H[@]}" | jq '{runs: [.runs[] | {label, cableFt, surveyCableFt, inSync}], issues: [.issues[].message]}'
+curl -s -X POST $P/sync-survey "${H[@]}" -d '{}' | jq '{synced, volts: [.plan.fixtures[].electrical.voltage]}'
+
+# The installer plan PDF (follow GET /v1/documents/{id} until ready)
+curl -s -X POST $P/pdf "${H[@]}" | jq '.document | {id, status}'
 ```
 
 ### On Windows (PowerShell)
