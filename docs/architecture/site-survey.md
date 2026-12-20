@@ -110,9 +110,9 @@ becomes `manual` and the next sync leaves it alone, like bundle lines.
 
 ## Not yet
 
-- Lengths are typed in. The top-down lighting plan (next) will draw runs and give their lengths.
-- Fixtures on a run are catalog fixtures, not linked to placements on photos; the plan will link
-  one physical fixture to its plan position and photo placements.
+- Lengths are typed in, or measured from the [lighting plan](lighting-plan.md) and sent here by
+  `POST .../plan/sync-survey` (entries then carry `planFixtureId`). The plan links one physical
+  fixture to its position and its placements on photos.
 - Halogen lamps (constant resistance) are modelled as constant power, which slightly overstates
   their drop: on the safe side.
 - The default ranges and limits are conservative placeholders until the install standard is

@@ -88,6 +88,7 @@ const CONTENT: LightingPlanContent = {
       run: 'Front walk',
       riseFt: 0,
       voltage: 11.6,
+      voltageStatus: 'ok',
     },
     {
       number: 3,
@@ -97,6 +98,7 @@ const CONTENT: LightingPlanContent = {
       run: 'Back oaks',
       riseFt: 12,
       voltage: null,
+      voltageStatus: null,
     },
   ],
   runRows: [

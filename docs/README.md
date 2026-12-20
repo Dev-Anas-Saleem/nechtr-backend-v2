@@ -14,6 +14,8 @@ implements it.
 - [Proposals and e-signature](architecture/proposals.md): good, better, best, sent and signed online
 - [Site survey and voltage drop](architecture/site-survey.md): measurements, wiring, the electrical
   check and BOM cable
+- [Top-down lighting plan](architecture/lighting-plan.md): zones, transformers, runs and fixtures
+  drawn from above, measured into the survey, and the installer plan PDF
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push

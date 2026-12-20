@@ -43,6 +43,8 @@ export interface LightingPlanContent {
     run: string | null;
     riseFt: number;
     voltage: number | null;
+    /** From the check: ok, low, high or unknown (no wattage). */
+    voltageStatus: string | null;
   }>;
   runRows: Array<{
     label: string;
@@ -136,9 +138,13 @@ export async function renderLightingPlan(
         row.zone ?? '',
         row.run ?? 'Not wired',
         row.riseFt > 0 ? `${row.riseFt} ft` : '',
-        row.voltage !== null ? row.voltage.toFixed(1) : '',
+        row.voltage === null
+          ? ''
+          : row.voltageStatus && row.voltageStatus !== 'ok'
+            ? `${row.voltage.toFixed(1)} ${row.voltageStatus.toUpperCase()}`
+            : row.voltage.toFixed(1),
       ]),
-      [0.06, 0.2, 0.3, 0.14, 0.14, 0.08, 0.08],
+      [0.05, 0.19, 0.3, 0.13, 0.13, 0.08, 0.12],
     );
   }
 
@@ -268,8 +274,17 @@ function drawPlan(
     const shade = parseHexColor(zone.color) ?? ZONE_DEFAULT;
     const outline = zone.points.map(at);
 
+    // The name sits in the bottom-left corner, away from runs drawn along the top of a bed.
+
     canvas.path(outline, { fill: shade, fillOpacity: 0.15, stroke: shade, strokeWidth: 0.75 });
-    canvas.text(centroid(outline), zone.name, { size: 7, bold: true, color: shade, center: true });
+    canvas.text(
+      {
+        x: Math.min(...outline.map((p) => p.x)) + 4,
+        y: Math.max(...outline.map((p) => p.y)) - 4,
+      },
+      zone.name,
+      { size: 7, bold: true, color: shade },
+    );
   }
 
   plan.runs.forEach((run, index) => {
@@ -319,7 +334,7 @@ function drawPlan(
       { fill: AMBER, stroke: INK, strokeWidth: 0.75 },
     );
     canvas.text({ x: p.x, y: p.y + 2.4 }, 'T', { size: 7, bold: true, center: true });
-    canvas.text({ x: p.x + 9, y: p.y + 2.4 }, transformer.label, { size: 6.5, bold: true });
+    canvas.text({ x: p.x - 6, y: p.y - 9 }, transformer.label, { size: 6.5, bold: true });
   }
 
   for (const fixture of plan.fixtures) {
@@ -396,7 +411,7 @@ function scaleBar(canvas: PdfCanvas, view: View, feetPerUnit: number): void {
 }
 
 function northArrow(canvas: PdfCanvas, northDeg: number): void {
-  const center = { x: canvas.width - 20, y: 24 };
+  const center = { x: canvas.width - 22, y: 34 };
   const radians = (northDeg * Math.PI) / 180;
   const tip = { x: center.x + Math.sin(radians) * 12, y: center.y - Math.cos(radians) * 12 };
   const tail = { x: center.x - Math.sin(radians) * 12, y: center.y + Math.cos(radians) * 12 };
@@ -457,11 +472,4 @@ function labelPoint(trunk: Pt[]): Pt {
   }
 
   return { x: best.mid.x, y: best.mid.y - 4 };
-}
-
-function centroid(points: Pt[]): Pt {
-  return {
-    x: points.reduce((sum, p) => sum + p.x, 0) / points.length,
-    y: points.reduce((sum, p) => sum + p.y, 0) / points.length,
-  };
 }

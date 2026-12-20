@@ -142,6 +142,7 @@ export class LightingPlanContentBuilder {
         run: fixture.runId ? (runs.get(fixture.runId)?.label ?? null) : null,
         riseFt: fixture.riseFt,
         voltage: fixture.electrical?.voltage ?? null,
+        voltageStatus: fixture.electrical?.status ?? null,
       })),
       runRows: view.runs.map((run) => {
         const result = check?.runs.find((r) => r.runId === run.wireRunId);
