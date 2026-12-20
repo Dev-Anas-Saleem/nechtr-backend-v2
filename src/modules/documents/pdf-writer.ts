@@ -20,6 +20,106 @@ export interface Rgb {
   b: number;
 }
 
+interface Pt {
+  x: number;
+  y: number;
+}
+
+interface ShapeStyle {
+  fill?: Rgb;
+  fillOpacity?: number;
+  stroke?: Rgb;
+  strokeWidth?: number;
+  dash?: number[];
+}
+
+/**
+ * Draws inside a box of the page. Coordinates are points from the box's top-left corner, y down,
+ * as on a screen, so plans and diagrams map straight onto it.
+ */
+export class PdfCanvas {
+  constructor(
+    private readonly page: PDFPage,
+    private readonly left: number,
+    private readonly top: number,
+    readonly width: number,
+    readonly height: number,
+    private readonly fonts: { regular: PDFFont; bold: PDFFont },
+    private readonly safe: (text: string, font: PDFFont) => string,
+  ) {}
+
+  /** A closed shape, or an open line with `closed` false. */
+  path(points: Pt[], style: ShapeStyle, closed = true): void {
+    if (points.length < 2) {
+      return;
+    }
+
+    const d =
+      points.map((p, i) => `${i === 0 ? 'M' : 'L'} ${round(p.x)} ${round(p.y)}`).join(' ') +
+      (closed ? ' Z' : '');
+
+    this.page.drawSvgPath(d, {
+      x: this.left,
+      y: this.top,
+      color: closed && style.fill ? color(style.fill) : undefined,
+      opacity: style.fillOpacity,
+      borderColor: style.stroke ? color(style.stroke) : undefined,
+      borderWidth: style.stroke ? (style.strokeWidth ?? 1) : 0,
+      borderDashArray: style.dash,
+    });
+  }
+
+  circle(center: Pt, radius: number, style: ShapeStyle): void {
+    this.page.drawCircle({
+      x: this.left + center.x,
+      y: this.top - center.y,
+      size: radius,
+      color: style.fill ? color(style.fill) : undefined,
+      opacity: style.fillOpacity,
+      borderColor: style.stroke ? color(style.stroke) : undefined,
+      borderWidth: style.stroke ? (style.strokeWidth ?? 1) : 0,
+    });
+  }
+
+  /** Text with its left edge (or centre) at `at.x` and its baseline at `at.y`. */
+  text(
+    at: Pt,
+    text: string,
+    options: { size?: number; bold?: boolean; color?: Rgb; center?: boolean } = {},
+  ): void {
+    const font = options.bold ? this.fonts.bold : this.fonts.regular;
+    const size = options.size ?? 7;
+    const safe = this.safe(text, font);
+    const width = font.widthOfTextAtSize(safe, size);
+
+    this.page.drawText(safe, {
+      x: this.left + at.x - (options.center ? width / 2 : 0),
+      y: this.top - at.y,
+      size,
+      font,
+      color: color(options.color ?? { r: 0.12, g: 0.12, b: 0.14 }),
+    });
+  }
+
+  image(image: PDFImage, at: Pt, width: number, height: number, opacity = 1): void {
+    this.page.drawImage(image, {
+      x: this.left + at.x,
+      y: this.top - at.y - height,
+      width,
+      height,
+      opacity,
+    });
+  }
+}
+
+function color(value: Rgb) {
+  return rgb(value.r, value.g, value.b);
+}
+
+function round(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
 /**
  * A small top-to-bottom layout helper over pdf-lib: headings, wrapped paragraphs, label and value
  * rows, simple tables and images, with page breaks and a footer on every page. Standard fonts
@@ -203,6 +303,31 @@ export class PdfWriter {
     }
 
     this.y -= 6;
+  }
+
+  /**
+   * A drawing area across the text width, `height` points tall, on a new page if it doesn't fit.
+   * `draw` gets a canvas with its origin at the area's top-left corner.
+   */
+  drawing(height: number, draw: (canvas: PdfCanvas) => void): void {
+    this.ensure(height + 6);
+    draw(
+      new PdfCanvas(
+        this.page,
+        MARGIN,
+        this.y,
+        PAGE.width - 2 * MARGIN,
+        height,
+        { regular: this.regular, bold: this.bold },
+        (text, font) => this.safe(text, font),
+      ),
+    );
+    this.y -= height + 6;
+  }
+
+  /** Room left on this page below the cursor, in points. */
+  get remaining(): number {
+    return this.y - (MARGIN + 18);
   }
 
   space(points: number): void {

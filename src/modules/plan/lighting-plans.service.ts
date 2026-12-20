@@ -12,6 +12,10 @@ import {
   type PlanBaseKind,
 } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
+import { CustomersService } from '../customers/customers.service.js';
+import type { DocumentRequestedDto } from '../documents/documents.dto.js';
+import { DocumentsService } from '../documents/documents.service.js';
+import { toJobDto } from '../jobs/jobs.controller.js';
 import { MediaService } from '../media/media.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { ElectricalCheckService } from '../site/electrical-check.service.js';
@@ -56,6 +60,8 @@ export class LightingPlansService {
     private readonly media: MediaService,
     private readonly surveys: SiteSurveysService,
     private readonly electrical: ElectricalCheckService,
+    private readonly documents: DocumentsService,
+    private readonly customers: CustomersService,
   ) {}
 
   async create(projectId: string, input: CreatePlanDto): Promise<LightingPlanDto> {
@@ -274,6 +280,29 @@ export class LightingPlansService {
       }
 
       return { synced, skipped, plan: await this.viewInTx(tx, plan) };
+    });
+  }
+
+  /**
+   * Requests the installer plan PDF: the drawing with numbered fixtures, the fixture schedule, the
+   * runs and the transformers, no prices. The worker makes it (`document.render`).
+   */
+  async requestPdf(projectId: string, idempotencyKey?: string): Promise<DocumentRequestedDto> {
+    return this.db.tenant(async (tx) => {
+      const plan = await this.requireInTx(tx, projectId);
+      const project = await this.projects.requireInTx(tx, plan.projectId);
+      const client = project.propertyId
+        ? (await this.customers.clientSummaries(tx, [project.propertyId])).get(project.propertyId)
+        : undefined;
+      const { document, job } = await this.documents.createInTx(tx, {
+        projectId,
+        customerId: client?.customerId ?? null,
+        kind: 'lighting_plan',
+        title: `Lighting plan: ${project.name}`,
+        idempotencyKey,
+      });
+
+      return { document: await this.documents.toDtoInTx(tx, document), job: toJobDto(job) };
     });
   }
 

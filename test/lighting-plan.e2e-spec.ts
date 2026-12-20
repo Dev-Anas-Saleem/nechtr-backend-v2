@@ -1,3 +1,5 @@
+import { PDFDocument } from 'pdf-lib';
+
 import { newId } from '../src/common/ids.js';
 import { accessories, fixtureBrands } from '../src/database/schema/index.js';
 import {
@@ -7,6 +9,7 @@ import {
   createSceneWithPhoto,
   createTestApp,
   newUser,
+  waitFor,
   type TestApp,
 } from './helpers.js';
 
@@ -390,5 +393,102 @@ describe('top-down lighting plan', () => {
         })
         .expect(403);
     }
+  });
+});
+
+describe('installer lighting plan PDF', () => {
+  let t: TestApp;
+  let headers: Record<string, string>;
+
+  beforeAll(async () => {
+    t = await createTestApp({ worker: true });
+    const owner = newUser();
+    const companyId = await createCompany(t, owner);
+
+    headers = { ...owner.auth, 'X-Company-Id': companyId };
+  });
+  afterAll(() => t.close());
+
+  it('renders the plan with its drawing and schedules in the worker', async () => {
+    const { projectId, photoId } = await createSceneWithPhoto(t, headers);
+    const spot = await createCatalogFixture(t, { wattage: 5 });
+    const survey = `/v1/projects/${projectId}/survey`;
+    const base = `/v1/projects/${projectId}/plan`;
+
+    await t.http
+      .post(`${base}/pdf`)
+      .set(headers)
+      .expect(404)
+      .expect((res) => expect(res.body.code).toBe('lighting_plan_not_found'));
+
+    await t.http.post(survey).set(headers).send({}).expect(201);
+
+    const transformer = await t.http
+      .post(`${survey}/transformers`)
+      .set(headers)
+      .send({ label: 'T1', capacityW: 150 })
+      .expect(201);
+    const wireRun = await t.http
+      .post(`${survey}/wire-runs`)
+      .set(headers)
+      .send({ label: 'Oaks', transformerId: transformer.body.id, tapV: 12 })
+      .expect(201);
+
+    await t.http
+      .post(base)
+      .set(headers)
+      .send({ baseKind: 'drawing', baseMediaId: photoId, feetPerUnit: 0.05, northDeg: 90 })
+      .expect(201);
+    await t.http
+      .post(`${base}/markers`)
+      .set(headers)
+      .send({ kind: 'transformer', transformerId: transformer.body.id, x: 100, y: 100 })
+      .expect(201);
+    await t.http
+      .post(`${base}/markers`)
+      .set(headers)
+      .send({ kind: 'note', x: 900, y: 400, label: 'Bore under the walk' })
+      .expect(201);
+
+    const drawn = await t.http
+      .post(`${base}/runs`)
+      .set(headers)
+      .send({ wireRunId: wireRun.body.id, path: [{ x: 1500, y: 100 }] })
+      .expect(201);
+
+    await t.http
+      .post(`${base}/fixtures`)
+      .set(headers)
+      .send({ fixtureId: spot, x: 1500, y: 300, label: 'Oak 1', runId: drawn.body.runs[0].id })
+      .expect(201);
+    await t.http.post(`${base}/sync-survey`).set(headers).send({}).expect(200);
+
+    const requested = await t.http
+      .post(`${base}/pdf`)
+      .set(headers)
+      .set('Idempotency-Key', 'plan-pdf-1')
+      .expect(202);
+
+    expect(requested.body.document).toMatchObject({
+      kind: 'lighting_plan',
+      title: 'Lighting plan: Job',
+      status: 'pending',
+    });
+
+    const ready = await waitFor(async () => {
+      const res = await t.http
+        .get(`/v1/documents/${requested.body.document.id}`)
+        .set(headers)
+        .expect(200);
+
+      return res.body.status === 'pending' ? undefined : (res.body as Json);
+    });
+
+    expect(ready).toMatchObject({ status: 'ready', error: null });
+
+    const stored = t.storage.objects.get(new URL(ready.downloadUrl as string).pathname.slice(1));
+    const pdf = await PDFDocument.load(stored!.body!);
+
+    expect(pdf.getTitle()).toBe('Lighting plan: Job');
   });
 });

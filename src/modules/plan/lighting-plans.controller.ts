@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Headers,
   HttpCode,
   HttpStatus,
   Param,
@@ -11,8 +12,10 @@ import {
   Post,
 } from '@nestjs/common';
 import {
+  ApiAcceptedResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiHeader,
   ApiNoContentResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -21,7 +24,9 @@ import {
   ApiUnprocessableEntityResponse,
 } from '@nestjs/swagger';
 
+import { AppError } from '../../common/errors/app-error.js';
 import { RequirePermissions } from '../authz/decorators.js';
+import { DocumentRequestedDto } from '../documents/documents.dto.js';
 import {
   CreatePlanDto,
   LightingPlanDto,
@@ -108,5 +113,31 @@ export class LightingPlansController {
     @Body() body: SyncPlanDto,
   ): Promise<PlanSyncResultDto> {
     return this.plans.sync(projectId, body);
+  }
+
+  @Post('pdf')
+  @HttpCode(HttpStatus.ACCEPTED)
+  @RequirePermissions('plan.read', 'document.create')
+  @ApiOperation({
+    summary: 'Make the printable installer plan PDF (audited)',
+    description:
+      'The drawing with numbered fixtures, a scale bar and north arrow, then the fixture ' +
+      'schedule, runs and transformers. No prices. Returns 202; follow GET /v1/documents/{id}.',
+  })
+  @ApiHeader({ name: 'Idempotency-Key', required: false, description: 'Retry-safe requests' })
+  @ApiAcceptedResponse({ type: DocumentRequestedDto })
+  @ApiNotFoundResponse({ description: 'project_not_found or lighting_plan_not_found' })
+  requestPdf(
+    @Param('projectId', new ParseUUIDPipe()) projectId: string,
+    @Headers('idempotency-key') idempotencyKey?: string,
+  ): Promise<DocumentRequestedDto> {
+    if (idempotencyKey !== undefined && !/^[\w.:-]{1,200}$/.test(idempotencyKey)) {
+      throw AppError.badRequest(
+        'invalid_idempotency_key',
+        'Idempotency-Key must be 1 to 200 letters, digits or . : _ -',
+      );
+    }
+
+    return this.plans.requestPdf(projectId, idempotencyKey);
   }
 }
