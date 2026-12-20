@@ -1,3 +1,5 @@
+import { setTimeout as sleep } from 'node:timers/promises';
+
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -11,6 +13,8 @@ interface NoopPayload {
   /** Test hooks: fail this many attempts first, or fail permanently. */
   failTimes?: number;
   failPermanently?: boolean;
+  /** Test hook: take this long, like a slow provider. */
+  delayMs?: number;
   echo?: unknown;
 }
 
@@ -18,17 +22,21 @@ interface NoopPayload {
 @Injectable()
 @JobHandlerFor('system.noop')
 export class SystemNoopHandler implements JobHandler<NoopPayload> {
-  handle(ctx: JobContext<NoopPayload>): Promise<Record<string, unknown>> {
+  async handle(ctx: JobContext<NoopPayload>): Promise<Record<string, unknown>> {
     const { payload, attempt } = ctx.job;
 
+    if (payload.delayMs) {
+      await sleep(Math.min(payload.delayMs, 10_000), undefined, { signal: ctx.signal });
+    }
+
     if (payload.failPermanently) {
-      return Promise.reject(new PermanentJobError('noop_refused', 'Asked to fail permanently'));
+      throw new PermanentJobError('noop_refused', 'Asked to fail permanently');
     }
 
     if (payload.failTimes && attempt <= payload.failTimes) {
-      return Promise.reject(new Error(`Planned failure on attempt ${attempt}`));
+      throw new Error(`Planned failure on attempt ${attempt}`);
     }
 
-    return Promise.resolve({ ok: true, attempt, echo: payload.echo ?? null });
+    return { ok: true, attempt, echo: payload.echo ?? null };
   }
 }

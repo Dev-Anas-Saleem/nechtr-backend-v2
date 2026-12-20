@@ -2,6 +2,8 @@ import { eq, sql } from 'drizzle-orm';
 import { ClsService } from 'nestjs-cls';
 
 import { RequestContext } from '../src/common/request-context.js';
+import { APP_ENV } from '../src/config/config.module.js';
+import type { Env } from '../src/config/env.js';
 import { jobs } from '../src/database/schema/index.js';
 import { JobsService, type EnqueueInput, type JobRow } from '../src/modules/jobs/jobs.service.js';
 import { JobSweeper } from '../src/modules/jobs/worker/job-sweeper.service.js';
@@ -134,5 +136,31 @@ describe('job framework (outbox -> BullMQ -> worker -> job row)', () => {
     const done = await finalJob(job.id);
 
     expect(done).toMatchObject({ status: 'succeeded', attempts: 2 });
+  });
+  it('keeps a long attempt from looking stalled (heartbeat)', async () => {
+    const env = t.app.get<Env>(APP_ENV);
+    const stalledAfter = env.JOB_STALLED_AFTER_SECONDS;
+
+    env.JOB_STALLED_AFTER_SECONDS = 1;
+
+    try {
+      const job = await enqueue({ type: 'system.noop', payload: { delayMs: 2500 } });
+
+      await waitFor(async () => {
+        const [row] = await t.db.system((tx) => tx.select().from(jobs).where(eq(jobs.id, job.id)));
+
+        return row?.status === 'running' ? row : undefined;
+      });
+      // Well past the 1 s stall limit, but the runner keeps touching the row.
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await t.app.get(JobSweeper).sweep();
+      // Jobs left running by earlier test files may be swept; this one must not be.
+      const [row] = await t.db.system((tx) => tx.select().from(jobs).where(eq(jobs.id, job.id)));
+
+      expect(row).toMatchObject({ status: 'running', attempts: 1 });
+      expect(await finalJob(job.id)).toMatchObject({ status: 'succeeded', attempts: 1 });
+    } finally {
+      env.JOB_STALLED_AFTER_SECONDS = stalledAfter;
+    }
   });
 });
