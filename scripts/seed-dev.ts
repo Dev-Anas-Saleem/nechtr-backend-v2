@@ -4,12 +4,15 @@
  * are not empty when trying the app locally. Also a demo company owned by the dev user
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
  * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send and a
- * site survey whose back wire run needs a fix, and a lighting plan of it ready to sync. The specs and prices are generic examples, not a
- * real product line.
+ * site survey whose back wire run needs a fix, a lighting plan of it ready to sync, and a lead
+ * pipeline (a website form, three leads, a booked night demo). The specs and prices are generic
+ * examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
  */
+import { randomBytes } from 'node:crypto';
+
 import { and, eq, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
@@ -18,6 +21,8 @@ import { newId } from '../src/common/ids.js';
 import { normalizePhrase } from '../src/common/phrase.js';
 import {
   accessories,
+  appointmentAssignees,
+  appointments,
   bundleRules,
   companies,
   companyMemberships,
@@ -26,6 +31,8 @@ import {
   customers,
   fixtureBrands,
   fixtures,
+  leads,
+  leadSources,
   lightingPlans,
   planFixtures,
   planMarkers,
@@ -687,6 +694,108 @@ async function seedDemoPlan(
   console.log(`  Lighting plan with 2 drawn runs, ready to sync to the survey: ${planId}`);
 }
 
+/**
+ * The demo company's lead pipeline: a website form source, three leads in different statuses, and
+ * a night demo booked for one of them. Left alone once the company has any lead source.
+ */
+async function seedDemoLeads(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: leadSources.id })
+    .from(leadSources)
+    .where(eq(leadSources.companyId, companyId));
+
+  if (existing) {
+    return;
+  }
+
+  const by = { createdBy: userId, updatedBy: userId };
+  const sourceId = newId();
+  const formKey = `demo-${randomBytes(12).toString('base64url')}`;
+
+  await tx.insert(leadSources).values({
+    id: sourceId,
+    companyId,
+    name: 'Website form',
+    kind: 'website_form',
+    formKey,
+    defaultOwnerId: userId,
+    ...by,
+  });
+
+  const [newLead, contacted, booked] = [newId(), newId(), newId()];
+
+  await tx.insert(leads).values([
+    {
+      id: newLead,
+      companyId,
+      sourceId,
+      ownerId: userId,
+      name: 'Morgan Diaz',
+      email: 'morgan@example.com',
+      phone: '+15125550161',
+      addressLine1: '88 Cedar Ct',
+      city: 'Austin',
+      region: 'TX',
+      message: 'Path lights and uplights on two big oaks',
+      ...by,
+    },
+    {
+      id: contacted,
+      companyId,
+      sourceId,
+      ownerId: userId,
+      status: 'contacted',
+      name: 'Riley Chen',
+      phone: '+15125550162',
+      addressLine1: '7 Pine Ct',
+      city: 'Round Rock',
+      region: 'TX',
+      message: 'Pool area and the back patio',
+      notes: 'Called back, prefers evenings',
+      ...by,
+    },
+    {
+      id: booked,
+      companyId,
+      ownerId: userId,
+      status: 'booked',
+      name: 'Taylor Brooks',
+      email: 'taylor@example.com',
+      phone: '+15125550163',
+      addressLine1: '1500 Hilltop Rd',
+      city: 'Austin',
+      region: 'TX',
+      notes: 'Referral from the Johnsons',
+      ...by,
+    },
+  ]);
+
+  // A night demo two days from now, 7 PM Central.
+  const startsAt = new Date(Date.now() + 2 * 24 * 3600 * 1000);
+
+  startsAt.setUTCHours(1, 0, 0, 0);
+
+  const appointmentId = newId();
+
+  await tx.insert(appointments).values({
+    id: appointmentId,
+    companyId,
+    type: 'night_demo',
+    title: 'Night demo: Taylor Brooks',
+    startsAt,
+    endsAt: new Date(startsAt.getTime() + 3600 * 1000),
+    leadId: booked,
+    notifyClient: false,
+    ...by,
+  });
+  await tx.insert(appointmentAssignees).values({ companyId, appointmentId, userId });
+
+  console.log(`3 demo leads and a night demo. Website form: POST /v1/public/lead-forms/${formKey}`);
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -809,6 +918,7 @@ async function main(): Promise<void> {
 
       await seedDemoProposal(tx, demo, supplier!.id);
       await seedDemoSurvey(tx, demo, brand!.id);
+      await seedDemoLeads(tx, demo);
     });
   } finally {
     await pool.end();

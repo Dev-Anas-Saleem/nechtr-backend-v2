@@ -55,7 +55,12 @@ link as the homeowner (no sign-in) and read the "opened your link" notification.
 proposals: write one with good, better and best options from the BOM, send it (prices freeze, the
 PDF is made, the project moves to `proposed`), open it as the homeowner, choose "Better" and sign,
 then check the signed copy (one extra page: the signature certificate), the project at `won`, and
-the "signed proposal" notification. It ends with `All steps passed.` and prints the client link,
+the "signed proposal" notification. Then leads and booking: add a lead source with a website
+form, post the form as a homeowner (no sign-in), read the "new lead" notification, book a night
+demo for the lead (it becomes `booked` and the homeowner's text shows in the worker log), see a
+second booking at the same time refused with `schedule_conflict`, move the demo an hour, convert
+the lead into a client, property and project (the demo moves onto the project), and read the team
+calendar feed. It ends with `All steps passed.` and prints the client link,
 which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
@@ -72,7 +77,9 @@ their properties and a project each. It prints the `X-Company-Id` to use with
 1001 (good, better, best) on the Johnson project, ready to send, and a site survey on the same
 project whose "Back oaks" run fails the voltage-drop check until you apply the suggestion. The
 same project has a lighting plan with both runs drawn; `POST .../plan/sync-survey` sends its
-lengths to the survey and `POST .../plan/pdf` prints it. Running
+lengths to the survey and `POST .../plan/pdf` prints it. It also has a lead pipeline: a
+"Website form" source (the seed prints its form address), three leads (new, contacted, booked)
+and a night demo booked two days ahead. Running
 `db:seed` on a database seeded before adds these to the existing demo company.
 
 ### If something fails
@@ -343,6 +350,26 @@ $check.runs | Select-Object label, lowestVoltage, @{ n = "fix"; e = { $_.suggest
 $fixed = Invoke-RestMethod -Method Post "$API/v1/projects/$($demo.id)/survey/electrical-check/apply" `
   -Headers $HD -ContentType "application/json" -Body '{}'
 $fixed.ok
+
+# Leads and booking: a website form post (no sign-in), then book, convert and get the feed
+$source = Invoke-RestMethod -Method Post "$API/v1/lead-sources" -Headers $H `
+  -ContentType "application/json" -Body '{"name":"Website form","kind":"website_form","publicForm":true}'
+Invoke-RestMethod -Method Post $source.formUrl -ContentType "application/json" -Body (@{
+    name = "Morgan Diaz"; phone = "(512) 555-0199"; addressLine1 = "88 Cedar Ct"; city = "Austin"
+    message = "Path lights and two oaks" } | ConvertTo-Json)
+$lead = (Invoke-RestMethod "$API/v1/leads?sourceId=$($source.id)" -Headers $H).items[0]
+$start = [DateTime]::UtcNow.Date.AddDays(2).AddHours(1)
+$demo = Invoke-RestMethod -Method Post "$API/v1/appointments" -Headers $H `
+  -ContentType "application/json" -Body (@{
+    type = "night_demo"; leadId = $lead.id
+    startsAt = $start.ToString("o"); endsAt = $start.AddHours(1).ToString("o") } | ConvertTo-Json)
+$demo | Select-Object title, where, startsAt, reminderDueAt   # the text is in the worker log
+$lead = Invoke-RestMethod "$API/v1/leads/$($lead.id)" -Headers $H   # status: booked
+$client = Invoke-RestMethod -Method Post "$API/v1/leads/$($lead.id)/convert" -Headers $H `
+  -ContentType "application/json" -Body (@{ version = $lead.version } | ConvertTo-Json)
+$client | Select-Object customerId, propertyId, projectId
+$feed = Invoke-RestMethod -Method Post "$API/v1/calendar-feed" -Headers $H
+Invoke-WebRequest $feed.url | Select-Object -ExpandProperty Content   # iCalendar text
 ```
 
 ### Using Claude to read transcripts (optional)

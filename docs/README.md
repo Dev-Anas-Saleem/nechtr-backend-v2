@@ -16,6 +16,8 @@ implements it.
   check and BOM cable
 - [Top-down lighting plan](architecture/lighting-plan.md): zones, transformers, runs and fixtures
   drawn from above, measured into the survey, and the installer plan PDF
+- [Leads and scheduling](architecture/leads-and-scheduling.md): website lead forms, the pipeline,
+  converting a lead, appointments with conflict checks, client reminders and calendar feeds
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders and push
