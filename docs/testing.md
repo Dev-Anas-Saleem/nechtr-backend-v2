@@ -3,8 +3,10 @@
 Three levels, each building on the one before:
 
 1. **No keys at all**: everything runs on your machine. Renders are "fake" (the photo is copied
-   as the result) and pushes are printed in the worker log. Proves the whole flow works.
-2. **Real renders**: add a Replicate key and a real S3 bucket.
+   as the result), videos are a tiny placeholder clip, and pushes are printed in the worker log.
+   Proves the whole flow works.
+2. **Real renders and videos**: add a Replicate key (and a HeyGen key for avatar videos) and a
+   real S3 bucket.
 3. **Real sign-in and push**: add Firebase.
 
 ## 1. Run it locally with no keys
@@ -24,7 +26,7 @@ Then, in two terminals:
 
 ```bash
 npm run start:dev                  # API on http://localhost:3000
-npm run start:worker:dev           # worker: renders, voice parsing, PDFs, email/SMS, notifications
+npm run start:worker:dev           # worker: renders, videos, voice parsing, PDFs, email/SMS, notifications
 ```
 
 `.env` is read automatically by the API, the worker, `db:migrate` and `db:seed`.
@@ -39,7 +41,10 @@ npm run smoke                      # or: npm run smoke -- ~/Pictures/yard.jpg
 
 It does what the app will do and prints each step: sign in, create a company, a project and a
 scene, upload a photo to storage, place two catalog fixtures, request a render, wait for it,
-read the "render ready" notification and the project's audit history. Then the Voice-to-BOM
+read the "render ready" notification and the project's audit history. Then design videos: a
+"lights on" clip from the render (daytime photo to night), the company's AI avatar added, its
+script previewed, and a presenter video made, each with its "video ready" notification. Then the
+Voice-to-BOM
 part: start a parts list (BOM) from the design, send a spoken list as text, confirm the matches
 (one by hand, which teaches the company a nickname), price it with the demo supplier and export
 the order CSV. Then the site survey: measured areas, the garage outlet, a catalog transformer and
@@ -370,6 +375,19 @@ $client = Invoke-RestMethod -Method Post "$API/v1/leads/$($lead.id)/convert" -He
 $client | Select-Object customerId, propertyId, projectId
 $feed = Invoke-RestMethod -Method Post "$API/v1/calendar-feed" -Headers $H
 Invoke-WebRequest $feed.url | Select-Object -ExpandProperty Content   # iCalendar text
+
+# Design videos from a finished render ($P = a project id, $R = one of its succeeded render ids)
+$clip = Invoke-RestMethod -Method Post "$API/v1/projects/$P/videos" -Headers $H `
+  -ContentType "application/json" -Body (@{ renderId = $R; kind = "motion"; style = "lights_on" } | ConvertTo-Json)
+Start-Sleep 3
+(Invoke-RestMethod "$API/v1/projects/$P/videos/$($clip.video.id)" -Headers $H) | Select-Object status, @{ n = "url"; e = { $_.output.url } }
+$me = Invoke-RestMethod "$API/v1/me" -Headers $H
+Invoke-RestMethod -Method Post "$API/v1/video-presenters" -Headers $H -ContentType "application/json" `
+  -Body (@{ name = "Anas"; avatarId = "<HeyGen avatar id>"; userId = $me.id } | ConvertTo-Json)
+$script = Invoke-RestMethod "$API/v1/projects/$P/videos/script?renderId=$R" -Headers $H
+$script.script                       # edit it if you like, then send it back
+$talk = Invoke-RestMethod -Method Post "$API/v1/projects/$P/videos" -Headers $H `
+  -ContentType "application/json" -Body (@{ renderId = $R; kind = "presenter"; script = $script.script } | ConvertTo-Json)
 ```
 
 ### Using Claude to read transcripts (optional)
@@ -405,6 +423,22 @@ The first real render is also the check that the model's input names are right
 (`black-forest-labs/flux-kontext-pro`, see `buildModelInput` in `replicate.client.ts`). If
 Replicate refuses the request, the render fails with `provider_rejected` and the message
 Replicate gave; the worker log has the full response. A render usually takes 10 to 60 seconds.
+
+### Real design videos
+
+With level 3 working (real S3 and a Replicate key), motion videos need only
+`VIDEO_PROVIDER=replicate` in `.env`. The default model is `kwaivgi/kling-v2.1`; a `lights_on`
+clip uses its `pro` mode (start and end frame) and takes a few minutes. Presenter videos need a
+HeyGen account with API access:
+
+1. Make your avatar in HeyGen (an avatar look, or a digital twin from a short clip of you) and,
+   if you like, clone your voice. Copy the avatar id (and voice id) from HeyGen.
+2. In `.env`: `AVATAR_PROVIDER=heygen` and `HEYGEN_API_KEY=...`. Restart the worker.
+3. `PATCH /v1/video-presenters/{id}` the seeded "Anas" avatar with your real `avatarId` (and
+   `voiceId`), or add one with `POST /v1/video-presenters`.
+
+As with renders, the first real video is also the check that the providers' input names are
+right; a refusal fails the video with `provider_rejected` and the provider's message.
 
 ## 4. Real sign-in and push (Firebase)
 

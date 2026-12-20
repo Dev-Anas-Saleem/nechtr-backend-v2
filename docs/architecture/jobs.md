@@ -13,7 +13,7 @@ API transaction ─┬─ INSERT jobs (status=queued)
 worker: OutboxRelay ──────┘ polls outbox (FOR UPDATE SKIP LOCKED) → BullMQ queue → marks published
 worker: JobRunner         ← BullMQ delivers {jobId}
           claim: UPDATE jobs SET status=running, attempts+1 WHERE id=? AND status=queued
-          run handler (with timeout and AbortSignal)
+          run handler (with timeout and AbortSignal; a heartbeat keeps updated_at fresh)
           succeeded → result | retryable error → queued + delayed outbox row | permanent → failed
 worker: JobSweeper (every 30 s)
           past deadline → failed (deadline_exceeded)
@@ -25,6 +25,8 @@ worker: JobSweeper (every 30 s)
 - **Retries belong to the job table**, not BullMQ (BullMQ `attempts: 1`). Backoff: 5 s, 10 s, 20 s …
   capped at 5 minutes. Each retry is a new outbox row with `available_at` in the future.
 - **Duplicate deliveries are harmless**: the claim is conditional on `status = 'queued'`.
+- **Long attempts are not stalls**: while a handler runs, the runner touches the job row every
+  third of `JOB_STALLED_AFTER_SECONDS`, so a ten-minute video is only requeued if its worker died.
 - **Queues per kind of work** (`render`, `video`, `voice`, `import`, `notify`, `system`) so a burst
   of videos cannot delay renders.
 - **Idempotency**: `JobsService.enqueue` takes the client's `Idempotency-Key`; a repeat returns the
@@ -55,7 +57,7 @@ worker: JobSweeper (every 30 s)
 
 ## Telling the user when a job ends
 
-A job type with `notifyOnFinish: true` (today: `render.generate`) gets one follow-up job,
+A job type with `notifyOnFinish: true` (today: `render.generate` and `video.generate`) gets one follow-up job,
 `notify.job_finished`, written in the **same transaction** that moves it to `succeeded` or `failed`,
 whether the runner or the sweeper ends it (`job-follow-ups.ts`). Its idempotency key is
 `job.finished:<jobId>`, so it is queued once. The notifications module's handler writes an in-app

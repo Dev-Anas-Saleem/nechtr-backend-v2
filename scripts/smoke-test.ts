@@ -1,7 +1,8 @@
 /**
  * Walks the whole flow against a running API and worker, the way the app will: sign in, create a
  * company, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
- * notification; then build a parts list (BOM) from the design, add to it by voice, teach a
+ * notification; then make design videos from the render (a lights-on motion clip and an AI avatar
+ * presenting it); then build a parts list (BOM) from the design, add to it by voice, teach a
  * nickname, and price it with a supplier; then set company pricing, move the project stage, make
  * a branded PDF, email it to the client through a secure link and open that link as the client;
  * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
@@ -15,8 +16,8 @@
  *   npm run smoke -- path/to/yard.jpg   # uses your own JPEG
  *
  * Needs AUTH_MODE=dev on the API (the default in .env.example) and the seeded demo catalog,
- * bundle rules and supplier (npm run db:seed). No paid keys: fake renders, the rule-based voice
- * parser. API_URL defaults to http://localhost:3000.
+ * bundle rules and supplier (npm run db:seed). No paid keys: fake renders and videos
+ * (RENDER_PROVIDER, VIDEO_PROVIDER and AVATAR_PROVIDER=fake), the rule-based voice parser. API_URL defaults to http://localhost:3000.
  */
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -178,6 +179,8 @@ async function main(): Promise<void> {
       .join(', '),
   );
 
+  await designVideos(project.id as string, render.id as string);
+
   const bom = await voiceToBom(project.id as string);
 
   await siteSurvey(project.id as string, bom.id);
@@ -186,6 +189,79 @@ async function main(): Promise<void> {
   await proposal(project.id as string, bom);
   await leadsAndBooking();
   console.log('\nAll steps passed.');
+}
+
+/**
+ * Design videos from the finished render: a motion clip where the lights come on, then the
+ * company's AI avatar presenting the design, with the script previewed first. Each ends with a
+ * notification, like renders.
+ */
+async function designVideos(projectId: string, renderId: string): Promise<void> {
+  const motion = await call(
+    'POST',
+    `/v1/projects/${projectId}/videos`,
+    { renderId, kind: 'motion', style: 'lights_on' },
+    { 'Idempotency-Key': randomUUID() },
+  );
+
+  step('Requested a lights-on design video', `video ${motion.video.id}, job ${motion.job.id}`);
+
+  const clip = await waitForVideo(projectId, motion.video.id as string);
+
+  step('Design video finished', `${clip.output.contentType}: ${clip.output.url}`);
+
+  const clipNotice = await waitForNotification(clip.id as string, 'videoId');
+
+  step('Notification arrived', `"${clipNotice.title}" (${clipNotice.type})`);
+
+  const presenter = await call('POST', '/v1/video-presenters', {
+    name: 'Smoke Rep',
+    avatarId: 'demo_avatar_replace_me',
+  });
+
+  step(
+    'Added an AI avatar for the company',
+    `${presenter.name} (HeyGen avatar ${presenter.avatarId})`,
+  );
+
+  const preview = await call('GET', `/v1/projects/${projectId}/videos/script?renderId=${renderId}`);
+
+  step('Previewed the presenter script', `"${preview.script}"`);
+
+  const presented = await call('POST', `/v1/projects/${projectId}/videos`, {
+    renderId,
+    kind: 'presenter',
+    script: preview.script,
+  });
+  const talk = await waitForVideo(projectId, presented.video.id as string);
+
+  step('Presenter video finished', `${talk.presenter.name}: ${talk.output.url}`);
+
+  const talkNotice = await waitForNotification(talk.id as string, 'videoId');
+
+  step('Notification arrived', `"${talkNotice.title}" (${talkNotice.type})`);
+}
+
+async function waitForVideo(projectId: string, videoId: string): Promise<Json> {
+  let video: Json = { status: 'queued' };
+  const deadline = Date.now() + 15 * 60_000;
+
+  while (!['succeeded', 'failed'].includes(video.status) && Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    video = await call('GET', `/v1/projects/${projectId}/videos/${videoId}`);
+    process.stdout.write(`  … ${video.status}\n`);
+  }
+
+  if (video.status !== 'succeeded') {
+    const hint =
+      video.error?.code === 'provider_not_configured'
+        ? '\nFor a local run without keys, set VIDEO_PROVIDER=fake and AVATAR_PROVIDER=fake in .env and restart the worker.'
+        : '';
+
+    throw new Error(`The video did not succeed:\n${JSON.stringify(video, null, 2)}${hint}`);
+  }
+
+  return video;
 }
 
 /**
@@ -954,10 +1030,10 @@ function money(cents: number): string {
   return (cents / 100).toFixed(2);
 }
 
-async function waitForNotification(renderId: string): Promise<Json> {
+async function waitForNotification(id: string, key = 'renderId'): Promise<Json> {
   for (let i = 0; i < 30; i++) {
     const page = await call('GET', '/v1/notifications');
-    const found = (page.items as Json[]).find((n) => n.data.renderId === renderId);
+    const found = (page.items as Json[]).find((n) => n.data[key] === id);
 
     if (found) {
       return found;

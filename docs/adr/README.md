@@ -15,3 +15,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0007](0007-voltage-drop-model.md)                   | Voltage drop computed live from a constant-power model              | Accepted |
 | [0008](0008-lighting-plan-geometry.md)               | Plan stores geometry; the survey stays the electrical input         | Accepted |
 | [0009](0009-scheduling-conflicts-reminders-feeds.md) | Scheduling: locked conflict checks, scanned reminders, hashed feeds | Accepted |
+| [0010](0010-design-videos.md)                        | Design videos: one job type, runner heartbeat, frozen inputs        | Accepted |
