@@ -23,6 +23,9 @@ export const companies = pgTable('companies', {
   branding: jsonb('branding').$type<Record<string, unknown>>().notNull().default({}),
   ...businessColumns(),
   deletedAt: timestamptz('deleted_at'),
+  /** Set by Nechtr staff: members can't use the company until it is reactivated. */
+  suspendedAt: timestamptz('suspended_at'),
+  suspendedReason: text('suspended_reason'),
 });
 
 export const companyMemberships = pgTable(

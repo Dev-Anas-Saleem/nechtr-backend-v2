@@ -72,13 +72,20 @@ export class IdentityService {
     };
   }
 
-  /** The caller's active role in a company, or null if they are not an active member. */
-  async findActiveRole(userId: string, companyId: string): Promise<CompanyRole | null> {
+  /**
+   * The caller's active role in a company, or null if they are not an active member. `suspended`
+   * is true when Nechtr staff have suspended the company.
+   */
+  async findActiveRole(
+    userId: string,
+    companyId: string,
+  ): Promise<{ role: CompanyRole; suspended: boolean } | null> {
     const [membership] = await this.db.tenant(
       (tx) =>
         tx
-          .select({ role: companyMemberships.role })
+          .select({ role: companyMemberships.role, suspendedAt: companies.suspendedAt })
           .from(companyMemberships)
+          .innerJoin(companies, eq(companies.id, companyMemberships.companyId))
           .where(
             and(
               eq(companyMemberships.userId, userId),
@@ -89,7 +96,9 @@ export class IdentityService {
       { userId, companyId: null },
     );
 
-    return membership && isCompanyRole(membership.role) ? membership.role : null;
+    return membership && isCompanyRole(membership.role)
+      ? { role: membership.role, suspended: membership.suspendedAt !== null }
+      : null;
   }
 
   async listMemberships(userId: string): Promise<MembershipSummary[]> {

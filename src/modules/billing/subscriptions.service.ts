@@ -131,10 +131,12 @@ export class SubscriptionsService {
 
   /**
    * The company's subscription row, starting the free trial the first time it is needed. Runs
-   * in the caller's transaction (the current company).
+   * in the caller's transaction, for the current company unless staff name another.
    */
-  async ensureInTx(tx: Tx): Promise<SubscriptionRow> {
-    const { companyId } = this.context.requireTenant();
+  async ensureInTx(
+    tx: Tx,
+    companyId = this.context.requireTenant().companyId,
+  ): Promise<SubscriptionRow> {
     const [existing] = await tx
       .select()
       .from(companySubscriptions)
@@ -226,6 +228,60 @@ export class SubscriptionsService {
     });
 
     return { applied: true };
+  }
+
+  /**
+   * Staff only (admin app, system transaction): put a company on a plan by hand, free until a
+   * date (comped) or as a longer trial. Refused while a Stripe subscription is live, which must
+   * be changed in Stripe so the two never disagree.
+   */
+  async setManuallyInTx(
+    tx: Tx,
+    companyId: string,
+    input: { planCode: string; status: 'comped' | 'trialing'; until: Date | null },
+  ): Promise<SubscriptionRow> {
+    const before = await this.ensureInTx(tx, companyId);
+    const plan = await this.plans.requireByCodeInTx(tx, input.planCode);
+
+    if (before.stripeSubscriptionId && ['active', 'past_due', 'trialing'].includes(before.status)) {
+      throw AppError.conflict(
+        'has_stripe_subscription',
+        'This company pays through Stripe. Change or cancel the subscription in Stripe first.',
+      );
+    }
+
+    if (input.status === 'trialing' && !input.until) {
+      throw new AppError(
+        HttpStatus.UNPROCESSABLE_ENTITY,
+        'trial_end_required',
+        'Give the date the trial ends',
+      );
+    }
+
+    const [after] = await tx
+      .update(companySubscriptions)
+      .set({
+        planId: plan.id,
+        status: input.status,
+        trialEndsAt: input.status === 'trialing' ? input.until : null,
+        compedUntil: input.status === 'comped' ? input.until : null,
+        updatedAt: new Date(),
+        updatedBy: this.context.actor?.userId ?? null,
+        version: sql`${companySubscriptions.version} + 1`,
+      })
+      .where(eq(companySubscriptions.companyId, companyId))
+      .returning();
+
+    await this.audit.record(tx, {
+      companyId,
+      action: 'subscription.set_by_staff',
+      targetType: 'company_subscription',
+      targetId: companyId,
+      before: snapshot(before),
+      after: snapshot(after!),
+    });
+
+    return after!;
   }
 
   /** For Stripe webhooks: whose Stripe customer this is (a deliberate cross-company lookup). */

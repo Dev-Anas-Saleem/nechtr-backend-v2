@@ -379,6 +379,13 @@
       "when": 1797821248158,
       "tag": "0053_payments_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797821764183,
+      "tag": "0054_company_suspension",
+      "breakpoints": true
     }
   ]
 }

@@ -99,8 +99,10 @@ export class PaymentAccountsService {
     return { url };
   }
 
-  async findInTx(tx: Tx): Promise<PaymentAccountRow | null> {
-    const { companyId } = this.context.requireTenant();
+  async findInTx(
+    tx: Tx,
+    companyId = this.context.requireTenant().companyId,
+  ): Promise<PaymentAccountRow | null> {
     const [row] = await tx
       .select()
       .from(paymentAccounts)
