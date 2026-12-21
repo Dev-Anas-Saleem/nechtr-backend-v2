@@ -40,9 +40,23 @@ describe('RBAC', () => {
     expect(roleHasPermissions('installer', ['proposal.read'])).toBe(false);
     expect(roleHasPermissions('installer', ['project.edit'])).toBe(false);
 
+    expect(roleHasPermissions('installer', ['order.read'])).toBe(false);
+
+    // Everything they read a viewer reads too; working install jobs is their own.
     for (const permission of ROLE_PERMISSIONS.installer) {
-      expect(ROLE_PERMISSIONS.viewer.has(permission)).toBe(true);
+      expect(ROLE_PERMISSIONS.viewer.has(permission) || permission === 'install.work').toBe(true);
     }
+  });
+
+  it('lets installers work install jobs but not plan them or place orders', () => {
+    expect(roleHasPermissions('installer', ['install.read', 'install.work'])).toBe(true);
+    expect(roleHasPermissions('installer', ['install.manage'])).toBe(false);
+    expect(roleHasPermissions('viewer', ['install.read'])).toBe(true);
+    expect(roleHasPermissions('viewer', ['install.work'])).toBe(false);
+    expect(roleHasPermissions('designer', ['install.manage'])).toBe(true);
+    expect(roleHasPermissions('sales', ['order.edit'])).toBe(true);
+    expect(roleHasPermissions('designer', ['order.place'])).toBe(false);
+    expect(roleHasPermissions('admin', ['order.place'])).toBe(true);
   });
 
   it('lets sales request renders but not edit company settings', () => {

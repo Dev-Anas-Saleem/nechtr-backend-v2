@@ -121,6 +121,39 @@ export interface DomainEventMap {
     customerName: string | null;
     issuedBy: string | null;
   };
+  /** A supplier order was placed (emailed, or marked sent). Moves the project to ordered. */
+  'order.placed': {
+    orderId: string;
+    number: number;
+    supplierId: string;
+    supplierName: string;
+    subtotalCents: number;
+    currency: string;
+  };
+  /** Everything on a supplier order has arrived. */
+  'order.delivered': {
+    orderId: string;
+    number: number;
+    supplierName: string;
+    /** Who placed it, to tell them. */
+    sentBy: string | null;
+  };
+  /** The crew finished installing. Moves the project to installed. */
+  'install.completed': {
+    installJobId: string;
+    title: string;
+    asBuiltChanges: number;
+    completedBy: string | null;
+  };
+  /** The client signed off the walkthrough; the handover pack is on its way. */
+  'handover.completed': {
+    handoverId: string;
+    installJobId: string;
+    signerName: string;
+    openPunchItems: number;
+    documentId: string;
+    completedBy: string;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

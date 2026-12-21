@@ -619,6 +619,22 @@ export class BomsService {
     return { bom: await this.toDto(tx, row), quote };
   }
 
+  /**
+   * For supplier orders: the BOM with its lines and its price at each supplier the company buys
+   * from (best first, as in `pricing`), or at one supplier.
+   */
+  async forOrderInTx(
+    tx: Tx,
+    projectId: string,
+    bomId: string,
+    supplierId?: string,
+  ): Promise<{ bom: BomDto; quotes: SupplierQuoteDto[] }> {
+    const row = await this.requireInTx(tx, projectId, bomId);
+    const quotes = await this.pricingInTx(tx, bomId, supplierId);
+
+    return { bom: await this.toDto(tx, row), quotes };
+  }
+
   // ---- Internals ----
 
   private async pricingInTx(

@@ -5,11 +5,13 @@ import {
   accessories,
   appointmentAssignees,
   appointments,
+  asBuiltChanges,
   auditEvents,
   bomLines,
   boms,
   bundleRules,
   calendarFeeds,
+  checklistTemplates,
   clientLinks,
   companies,
   companyNicknames,
@@ -19,9 +21,17 @@ import {
   customers,
   designVideos,
   documents,
+  fixtureAiming,
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  handovers,
+  handoverSignoffs,
+  installChecklistItems,
+  installCrew,
+  installJobs,
+  installMaterials,
+  installPhotos,
   invoices,
   leads,
   leadSources,
@@ -41,6 +51,9 @@ import {
   proposalOptions,
   proposals,
   proposalSignatures,
+  punchItems,
+  purchaseOrderLines,
+  purchaseOrders,
   renders,
   scenes,
   sitePowerSources,
@@ -1314,6 +1327,232 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /payments_invoice_fk/,
+    );
+  });
+
+  it("hides another company's supplier orders and refuses a line on one", async () => {
+    const projectB = newId();
+    const orderB = newId();
+    const supplierId = newId();
+
+    await t.db.system((tx) =>
+      tx.insert(suppliers).values({ id: supplierId, name: `Order supplier ${supplierId}` }),
+    );
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(purchaseOrders).values({
+          id: orderB,
+          companyId: companyB,
+          projectId: projectB,
+          supplierId,
+          number: 1001,
+          currency: 'USD',
+        });
+        await tx.insert(purchaseOrderLines).values({
+          id: newId(),
+          companyId: companyB,
+          orderId: orderB,
+          itemType: 'custom',
+          description: 'Stakes',
+          quantity: 4,
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        orders: await tx.select().from(purchaseOrders),
+        lines: await tx.select().from(purchaseOrderLines),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.orders.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.lines.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A line of company A can't hang off B's order.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(purchaseOrderLines).values({
+            id: newId(),
+            companyId: companyA,
+            orderId: orderB,
+            itemType: 'custom',
+            description: 'Sneaky',
+            quantity: 1,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /purchase_order_lines_order_fk/,
+    );
+  });
+
+  it("hides another company's install jobs and refuses a checklist item on one", async () => {
+    const projectB = newId();
+    const jobB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B install' });
+        await tx.insert(checklistTemplates).values({
+          id: newId(),
+          companyId: companyB,
+          name: 'B steps',
+          items: [{ title: 'Dig', section: null, required: true }],
+        });
+        await tx.insert(installJobs).values({
+          id: jobB,
+          companyId: companyB,
+          projectId: projectB,
+          title: 'Install: B',
+        });
+        await tx.insert(installChecklistItems).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          title: 'Dig',
+        });
+        await tx.insert(installMaterials).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          itemType: 'custom',
+          description: 'Cable',
+          quantity: 50,
+        });
+        await tx.insert(asBuiltChanges).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          kind: 'removed',
+          planFixtureId: newId(),
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: checklistTemplates.companyId }).from(checklistTemplates)),
+        ...(await tx.select({ companyId: installJobs.companyId }).from(installJobs)),
+        ...(await tx.select({ companyId: installCrew.companyId }).from(installCrew)),
+        ...(await tx
+          .select({ companyId: installChecklistItems.companyId })
+          .from(installChecklistItems)),
+        ...(await tx.select({ companyId: installPhotos.companyId }).from(installPhotos)),
+        ...(await tx.select({ companyId: installMaterials.companyId }).from(installMaterials)),
+        ...(await tx.select({ companyId: asBuiltChanges.companyId }).from(asBuiltChanges)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A checklist item of company A can't hang off B's job.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(installChecklistItems).values({
+            id: newId(),
+            companyId: companyA,
+            installJobId: jobB,
+            title: 'Sneaky',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /install_checklist_items_job_fk/,
+    );
+  });
+
+  it("hides another company's handovers and keeps sign-offs unchangeable", async () => {
+    const projectB = newId();
+    const jobB = newId();
+    const handoverB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B handover' });
+        await tx.insert(installJobs).values({
+          id: jobB,
+          companyId: companyB,
+          projectId: projectB,
+          title: 'Install: B',
+        });
+        await tx.insert(handovers).values({
+          id: handoverB,
+          companyId: companyB,
+          projectId: projectB,
+          installJobId: jobB,
+        });
+        await tx.insert(fixtureAiming).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          planFixtureId: newId(),
+          aimDeg: 90,
+        });
+        await tx.insert(punchItems).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          title: 'Re-aim',
+        });
+        await tx.insert(handoverSignoffs).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          signerName: 'B client',
+          method: 'typed',
+          consentText: 'I agree',
+          summarySha256: '0'.repeat(64),
+          signedBy: newId(),
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: handovers.companyId }).from(handovers)),
+        ...(await tx.select({ companyId: fixtureAiming.companyId }).from(fixtureAiming)),
+        ...(await tx.select({ companyId: punchItems.companyId }).from(punchItems)),
+        ...(await tx.select({ companyId: handoverSignoffs.companyId }).from(handoverSignoffs)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A punch item of company A can't hang off B's handover.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(punchItems).values({
+            id: newId(),
+            companyId: companyA,
+            handoverId: handoverB,
+            title: 'Sneaky',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /punch_items_handover_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.execute(sql`UPDATE handover_signoffs SET signer_name = 'Someone else'`),
+        { companyId: companyB, userId: null },
+      ),
+      /permission denied/,
+    );
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`DELETE FROM handover_signoffs`), {
+        companyId: companyB,
+        userId: null,
+      }),
+      /permission denied/,
     );
   });
 

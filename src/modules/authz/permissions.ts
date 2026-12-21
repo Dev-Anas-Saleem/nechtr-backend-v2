@@ -38,7 +38,6 @@ export const PERMISSIONS = [
   'video.request',
   'bom.read',
   'bom.edit',
-  'bom.order',
   'document.read',
   'document.create',
   'document.send',
@@ -53,6 +52,12 @@ export const PERMISSIONS = [
   'invoice.edit',
   'invoice.send',
   'payment.record',
+  'order.read',
+  'order.edit',
+  'order.place',
+  'install.read',
+  'install.work',
+  'install.manage',
   'job.read',
   'audit.read',
 ] as const;
@@ -60,8 +65,10 @@ export type Permission = (typeof PERMISSIONS)[number];
 
 /**
  * Install crews: the job, the property, the site survey and lighting plan (where the wire goes),
- * the team calendar and how to reach the client, but no prices or sales leads. Not part of the viewer-to-owner chain below,
- * because viewers can read BOMs (which carry prices).
+ * the team calendar and how to reach the client, but no prices or sales leads. They work their
+ * install jobs (checklists, photos, materials, as-built changes, aiming, punch list and the
+ * client's sign-off). Not part of the viewer-to-owner chain below, because viewers can read BOMs
+ * (which carry prices).
  */
 const INSTALLER: Permission[] = [
   'company.read',
@@ -70,6 +77,8 @@ const INSTALLER: Permission[] = [
   'survey.read',
   'plan.read',
   'schedule.read',
+  'install.read',
+  'install.work',
   'job.read',
 ];
 const VIEWER: Permission[] = [
@@ -84,6 +93,8 @@ const VIEWER: Permission[] = [
   'survey.read',
   'plan.read',
   'invoice.read',
+  'order.read',
+  'install.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -102,8 +113,10 @@ const SALES: Permission[] = [
   'plan.edit',
   'invoice.edit',
   'invoice.send',
+  'order.edit',
+  'install.work',
 ];
-const DESIGNER: Permission[] = [...SALES, 'project.edit'];
+const DESIGNER: Permission[] = [...SALES, 'project.edit', 'install.manage'];
 const ADMIN: Permission[] = [
   ...DESIGNER,
   'company.settings.edit',
@@ -112,7 +125,7 @@ const ADMIN: Permission[] = [
   'customer.delete',
   'lead.delete',
   'project.delete',
-  'bom.order',
+  'order.place',
   'payment.record',
   'audit.read',
 ];

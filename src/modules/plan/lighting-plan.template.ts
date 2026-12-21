@@ -36,6 +36,8 @@ export interface LightingPlanContent {
     runs: Array<{ label: string; cableFt: number; trunk: Pt[]; legs: Array<[Pt, Pt]> }>;
   };
   fixtureRows: Array<{
+    /** For the handover pack, which numbers its fixtures the same way. */
+    planFixtureId?: string;
     number: number;
     label: string | null;
     fixture: string;

@@ -7,8 +7,9 @@
  * site survey whose back wire run needs a fix, a lighting plan of it ready to sync, and a lead
  * pipeline (a website form, three leads, a booked night demo), an AI avatar for presenter
  * videos (placeholder HeyGen ids), and a made-up Stripe account so invoices can be paid online
- * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app. The specs and prices are generic examples, not a real product
- * line.
+ * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app,
+ * and the company has its own install checklist; the demo supplier takes orders by email. The
+ * specs and prices are generic examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
  *   npm run db:seed
@@ -26,6 +27,7 @@ import {
   appointmentAssignees,
   appointments,
   bundleRules,
+  checklistTemplates,
   companies,
   companyMemberships,
   companySettings,
@@ -57,6 +59,7 @@ import {
   users,
   videoPresenters,
 } from '../src/database/schema/index.js';
+import { BUILT_IN_CHECKLIST } from '../src/modules/installs/built-in-checklist.js';
 
 const BRAND = 'Nechtr Demo';
 
@@ -223,6 +226,7 @@ const RULES: Array<
 ];
 
 const SUPPLIER = 'Demo Lighting Supply';
+const SUPPLIER_EMAIL = 'orders@demo-supply.example';
 
 /** List prices in cents, by model. Wire is per foot. */
 const PRICES: Record<string, number> = {
@@ -866,6 +870,36 @@ async function seedDemoPayments(
   console.log('Payments ready (made-up Stripe account) and admin access for dev:anas.');
 }
 
+/**
+ * Delivery: the company's own install checklist (a copy of the built-in one to edit), so new
+ * install jobs start from it. Left alone once there.
+ */
+async function seedDemoDelivery(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: checklistTemplates.id })
+    .from(checklistTemplates)
+    .where(eq(checklistTemplates.companyId, companyId));
+
+  if (!existing) {
+    await tx.insert(checklistTemplates).values({
+      id: newId(),
+      companyId,
+      name: BUILT_IN_CHECKLIST.name,
+      items: BUILT_IN_CHECKLIST.items,
+      isDefault: true,
+      createdBy: userId,
+      updatedBy: userId,
+    });
+  }
+
+  console.log(
+    `Install checklist "${BUILT_IN_CHECKLIST.name}" (${BUILT_IN_CHECKLIST.items.length} steps); supplier orders email ${SUPPLIER_EMAIL} (worker log).`,
+  );
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -934,7 +968,15 @@ async function main(): Promise<void> {
         }
       }
 
-      await tx.insert(suppliers).values({ id: newId(), name: SUPPLIER }).onConflictDoNothing();
+      await tx
+        .insert(suppliers)
+        .values({ id: newId(), name: SUPPLIER, orderEmail: SUPPLIER_EMAIL })
+        .onConflictDoNothing();
+      // Seeded before supplier orders existed: give it an address to email orders to.
+      await tx
+        .update(suppliers)
+        .set({ orderEmail: SUPPLIER_EMAIL })
+        .where(and(eq(suppliers.name, SUPPLIER), isNull(suppliers.orderEmail)));
 
       const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.name, SUPPLIER));
       const priced = await tx
@@ -991,6 +1033,7 @@ async function main(): Promise<void> {
       await seedDemoLeads(tx, demo);
       await seedDemoPresenter(tx, demo);
       await seedDemoPayments(tx, demo);
+      await seedDemoDelivery(tx, demo);
     });
   } finally {
     await pool.end();

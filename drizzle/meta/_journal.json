@@ -386,6 +386,48 @@
       "when": 1797821764183,
       "tag": "0054_company_suspension",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797833416289,
+      "tag": "0055_purchase_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797833422245,
+      "tag": "0056_purchase_orders_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797834098453,
+      "tag": "0057_install_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797834185090,
+      "tag": "0058_install_jobs_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797835031136,
+      "tag": "0059_handovers",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797835031941,
+      "tag": "0060_handovers_rls",
+      "breakpoints": true
     }
   ]
 }

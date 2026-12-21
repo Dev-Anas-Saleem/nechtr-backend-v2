@@ -100,8 +100,12 @@ export const companySettings = pgTable(
       .notNull()
       .default(15),
     transformerMaxLoadPercent: integer('transformer_max_load_percent').notNull().default(80),
+    /** Supplier orders can only be sent once the signed proposal's deposit is paid. */
+    ordersRequireDeposit: boolean('orders_require_deposit').notNull().default(true),
     proposalTerms: text('proposal_terms'),
     warrantyTerms: text('warranty_terms'),
+    /** How to look after the lights, printed in the handover pack. */
+    careGuide: text('care_guide'),
     businessHours: jsonb('business_hours').$type<BusinessHours[]>().notNull().default([]),
     contactEmail: text('contact_email'),
     contactPhone: text('contact_phone'),

@@ -75,6 +75,14 @@ export class AppointmentsService {
   ) {}
 
   async create(input: CreateAppointmentDto): Promise<AppointmentDto> {
+    return this.db.tenant(async (tx) => this.toDto(tx, await this.createInTx(tx, input)));
+  }
+
+  /**
+   * For install jobs and handovers: books an appointment in the caller's transaction, with the
+   * same checks, audit, event and client message as `create`.
+   */
+  async createInTx(tx: Tx, input: CreateAppointmentDto): Promise<AppointmentRow> {
     const { companyId } = this.context.requireTenant();
     const actor = this.context.requireActor();
     const id = input.id ?? newId();
@@ -82,91 +90,97 @@ export class AppointmentsService {
 
     assertTimes(input.startsAt, input.endsAt);
 
-    return this.db.tenant(async (tx) => {
-      const [existing] = await tx.select().from(appointments).where(eq(appointments.id, id));
+    const [existing] = await tx.select().from(appointments).where(eq(appointments.id, id));
 
-      if (existing) {
-        // A retried offline booking: return what the first request made.
-        return this.toDto(tx, existing);
-      }
+    if (existing) {
+      // A retried offline booking: return what the first request made.
+      return existing;
+    }
 
-      const links = await this.resolveLinks(tx, input);
+    const links = await this.resolveLinks(tx, input);
 
-      await this.companies.requireActiveMembersInTx(tx, assigneeIds);
-      await this.assertFree(
-        tx,
-        assigneeIds,
-        input.startsAt,
-        input.endsAt,
-        null,
-        input.allowOverlap,
-      );
+    await this.companies.requireActiveMembersInTx(tx, assigneeIds);
+    await this.assertFree(tx, assigneeIds, input.startsAt, input.endsAt, null, input.allowOverlap);
 
-      const notifyClient = input.notifyClient ?? true;
-      const reminderMinutes =
-        input.reminderMinutes === undefined ? DEFAULT_REMINDER_MINUTES : input.reminderMinutes;
-      const draft = {
-        id,
-        companyId,
-        type: input.type,
-        title: input.title ?? '',
-        startsAt: input.startsAt,
-        endsAt: input.endsAt,
-        ...links,
-        location: input.location ?? null,
-        notes: input.notes ?? null,
-        notifyClient,
-        reminderMinutes,
-        reminderDueAt: reminderDue(notifyClient, reminderMinutes, input.startsAt),
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
-      };
+    const notifyClient = input.notifyClient ?? true;
+    const reminderMinutes =
+      input.reminderMinutes === undefined ? DEFAULT_REMINDER_MINUTES : input.reminderMinutes;
+    const draft = {
+      id,
+      companyId,
+      type: input.type,
+      title: input.title ?? '',
+      startsAt: input.startsAt,
+      endsAt: input.endsAt,
+      ...links,
+      location: input.location ?? null,
+      notes: input.notes ?? null,
+      notifyClient,
+      reminderMinutes,
+      reminderDueAt: reminderDue(notifyClient, reminderMinutes, input.startsAt),
+      createdBy: actor.userId,
+      updatedBy: actor.userId,
+    };
 
-      if (!input.title) {
-        draft.title = await this.defaultTitle(tx, draft as AppointmentRow);
-      }
+    if (!input.title) {
+      draft.title = await this.defaultTitle(tx, draft as AppointmentRow);
+    }
 
-      const [created] = await tx
-        .insert(appointments)
-        .values(draft)
-        .onConflictDoNothing({ target: appointments.id })
-        .returning();
+    const [created] = await tx
+      .insert(appointments)
+      .values(draft)
+      .onConflictDoNothing({ target: appointments.id })
+      .returning();
 
-      if (!created) {
-        throw AppError.conflict('id_conflict', 'This id is already used. Generate a new one.');
-      }
+    if (!created) {
+      throw AppError.conflict('id_conflict', 'This id is already used. Generate a new one.');
+    }
 
-      await this.setAssignees(tx, id, assigneeIds);
-      await this.audit.record(tx, {
-        action: 'appointment.created',
-        targetType: 'appointment',
-        targetId: id,
-        projectId: created.projectId,
-        after: { ...pickAudited(created), assigneeIds },
-      });
-      await this.events.publish(tx, {
-        type: 'appointment.scheduled',
-        projectId: created.projectId,
-        data: {
-          appointmentId: id,
-          type: created.type,
-          startsAt: created.startsAt.toISOString(),
-          endsAt: created.endsAt.toISOString(),
-          assigneeIds,
-          leadId: created.leadId,
-        },
-      });
-
-      if (created.leadId) {
-        await this.leads.markBookedInTx(tx, created.leadId);
-      }
-
-      if (created.notifyClient && isAhead(created.startsAt)) {
-        await this.clients.notifyInTx(tx, created, 'booked');
-      }
-
-      return this.toDto(tx, created);
+    await this.setAssignees(tx, id, assigneeIds);
+    await this.audit.record(tx, {
+      action: 'appointment.created',
+      targetType: 'appointment',
+      targetId: id,
+      projectId: created.projectId,
+      after: { ...pickAudited(created), assigneeIds },
     });
+    await this.events.publish(tx, {
+      type: 'appointment.scheduled',
+      projectId: created.projectId,
+      data: {
+        appointmentId: id,
+        type: created.type,
+        startsAt: created.startsAt.toISOString(),
+        endsAt: created.endsAt.toISOString(),
+        assigneeIds,
+        leadId: created.leadId,
+      },
+    });
+
+    if (created.leadId) {
+      await this.leads.markBookedInTx(tx, created.leadId);
+    }
+
+    if (created.notifyClient && isAhead(created.startsAt)) {
+      await this.clients.notifyInTx(tx, created, 'booked');
+    }
+
+    return created;
+  }
+
+  /** For install jobs and handovers: a project's appointments of one type, soonest first. */
+  async forProjectInTx(
+    tx: Tx,
+    projectId: string,
+    type: AppointmentRow['type'],
+  ): Promise<AppointmentDto[]> {
+    const rows = await tx
+      .select()
+      .from(appointments)
+      .where(and(eq(appointments.projectId, projectId), eq(appointments.type, type)))
+      .orderBy(asc(appointments.startsAt), asc(appointments.id));
+
+    return this.toDtos(tx, rows);
   }
 
   async list(query: AppointmentQueryDto): Promise<AppointmentListDto> {

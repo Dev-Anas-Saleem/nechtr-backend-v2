@@ -135,6 +135,7 @@ export class LightingPlanContentBuilder {
         }),
       },
       fixtureRows: numbered.map(({ fixture, number }) => ({
+        planFixtureId: fixture.id,
         number,
         label: fixture.label,
         fixture: fixture.fixtureName,

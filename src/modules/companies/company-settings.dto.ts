@@ -126,6 +126,13 @@ export class UpdateCompanySettingsDto {
   @Max(100)
   transformerMaxLoadPercent?: number;
 
+  @ApiPropertyOptional({
+    description: "Only send supplier orders once the signed proposal's deposit is paid",
+  })
+  @IsOptional()
+  @IsBoolean()
+  ordersRequireDeposit?: boolean;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 20000 })
   @IsOptional()
   @IsString()
@@ -137,6 +144,16 @@ export class UpdateCompanySettingsDto {
   @IsString()
   @MaxLength(20000)
   warrantyTerms?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 20000,
+    description: 'Care guide for the handover pack. Empty uses a built-in one.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  careGuide?: string | null;
 
   @ApiPropertyOptional({ type: [BusinessHoursDto], description: 'A missing day is closed' })
   @IsOptional()
@@ -206,11 +223,17 @@ export class CompanySettingsDto {
   @ApiProperty()
   transformerMaxLoadPercent: number;
 
+  @ApiProperty()
+  ordersRequireDeposit: boolean;
+
   @ApiPropertyOptional({ nullable: true })
   proposalTerms: string | null;
 
   @ApiPropertyOptional({ nullable: true })
   warrantyTerms: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  careGuide: string | null;
 
   @ApiProperty({ type: [BusinessHoursDto] })
   businessHours: BusinessHoursDto[];

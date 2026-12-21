@@ -11,12 +11,15 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DesignModule } from './modules/design/design.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
+import { HandoversModule } from './modules/handovers/handovers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { InstallsModule } from './modules/installs/installs.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { OrdersModule } from './modules/orders/orders.module.js';
 import { PaymentsModule } from './modules/payments/payments.module.js';
 import { PlanModule } from './modules/plan/plan.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
@@ -60,6 +63,9 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     VideosModule,
     BillingModule,
     PaymentsModule,
+    OrdersModule,
+    InstallsModule,
+    HandoversModule,
     WebhooksModule,
   ],
 })

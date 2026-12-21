@@ -445,6 +445,26 @@ export class SuppliersService {
     });
   }
 
+  /** For orders: suppliers by id (active or not), as shown to companies. */
+  async findInTx(tx: Tx, ids: string[]): Promise<Map<string, SupplierDto>> {
+    const rows = await this.findSuppliers(tx, [...new Set(ids)]);
+
+    return new Map([...rows].map(([id, row]) => [id, toSupplierDto(row)]));
+  }
+
+  /** For orders: the current company's account and discount with a supplier, if it buys there. */
+  async linkInTx(
+    tx: Tx,
+    supplierId: string,
+  ): Promise<{ accountNumber: string | null; discountPct: number } | null> {
+    const [link] = await tx
+      .select()
+      .from(companySuppliers)
+      .where(eq(companySuppliers.supplierId, supplierId));
+
+    return link ? { accountNumber: link.accountNumber, discountPct: link.discountPct } : null;
+  }
+
   private async requireSupplier(tx: Tx, id: string): Promise<SupplierRow> {
     const [row] = await tx.select().from(suppliers).where(eq(suppliers.id, id));
 

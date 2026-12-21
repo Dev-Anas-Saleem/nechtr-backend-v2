@@ -17,12 +17,14 @@ import {
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
 import { DocumentsWorkerModule } from '../src/modules/documents/documents.module.js';
+import { HandoversWorkerModule } from '../src/modules/handovers/handovers.module.js';
 import { JobsWorkerModule } from '../src/modules/jobs/jobs-worker.module.js';
 import { ObjectStorage } from '../src/modules/media/object-storage.js';
 import { EmailSender } from '../src/modules/notifications/channels/email-sender.js';
 import { SmsSender } from '../src/modules/notifications/channels/sms-sender.js';
 import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
 import { PushSender } from '../src/modules/notifications/push-sender.js';
+import { OrdersWorkerModule } from '../src/modules/orders/orders.module.js';
 import { PaymentsWorkerModule } from '../src/modules/payments/payments.module.js';
 import { PlanWorkerModule } from '../src/modules/plan/plan.module.js';
 import { ProposalsWorkerModule } from '../src/modules/proposals/proposals.module.js';
@@ -87,6 +89,8 @@ export async function createTestApp(
           SchedulingWorkerModule,
           VideosWorkerModule,
           PaymentsWorkerModule,
+          OrdersWorkerModule,
+          HandoversWorkerModule,
           WebhooksWorkerModule,
         ]
       : [AppModule],

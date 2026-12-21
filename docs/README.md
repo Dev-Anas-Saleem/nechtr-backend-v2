@@ -22,6 +22,8 @@ implements it.
   converting a lead, appointments with conflict checks, client reminders and calendar feeds
 - [Billing, payments and admin controls](architecture/billing-and-payments.md): plans and trials,
   monthly limits, invoices paid online through Stripe Connect, webhooks, and staff controls
+- [Delivery](architecture/delivery.md): supplier orders from the signed BOM, install jobs with
+  crew, checklists, photos and as-built changes, the night walkthrough, sign-off and handover pack
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders, videos and push

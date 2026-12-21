@@ -4,16 +4,17 @@ Repository-level decisions. Product-level decisions (modular monolith, PostgreSQ
 auth, S3 media, job table + BullMQ, provider adapters, one Flutter codebase for mobile and web) are
 recorded as ADR-1 to ADR-8 in the system design document; the ones below implement or refine them.
 
-| #                                                    | Decision                                                             | Status   |
-| ---------------------------------------------------- | -------------------------------------------------------------------- | -------- |
-| [0001](0001-nestjs-12-esm.md)                        | NestJS 12 on Node 22, ESM, Vitest, oxlint                            | Accepted |
-| [0002](0002-drizzle-and-sql-migrations.md)           | Drizzle ORM with SQL migrations in the repo                          | Accepted |
-| [0003](0003-rls-with-two-database-roles.md)          | RLS with an app role and a system role                               | Accepted |
-| [0004](0004-job-table-outbox-bullmq.md)              | Job table + transactional outbox + BullMQ, retries in the table      | Accepted |
-| [0005](0005-dev-auth-mode.md)                        | Dev auth mode for local work and tests                               | Accepted |
-| [0006](0006-own-e-signature.md)                      | Our own e-signature instead of DocuSign                              | Accepted |
-| [0007](0007-voltage-drop-model.md)                   | Voltage drop computed live from a constant-power model               | Accepted |
-| [0008](0008-lighting-plan-geometry.md)               | Plan stores geometry; the survey stays the electrical input          | Accepted |
-| [0009](0009-scheduling-conflicts-reminders-feeds.md) | Scheduling: locked conflict checks, scanned reminders, hashed feeds  | Accepted |
-| [0010](0010-design-videos.md)                        | Design videos: one job type, runner heartbeat, frozen inputs         | Accepted |
-| [0011](0011-stripe-billing-and-connect.md)           | Stripe Billing for plans, Connect direct charges for client payments | Accepted |
+| #                                                    | Decision                                                                  | Status   |
+| ---------------------------------------------------- | ------------------------------------------------------------------------- | -------- |
+| [0001](0001-nestjs-12-esm.md)                        | NestJS 12 on Node 22, ESM, Vitest, oxlint                                 | Accepted |
+| [0002](0002-drizzle-and-sql-migrations.md)           | Drizzle ORM with SQL migrations in the repo                               | Accepted |
+| [0003](0003-rls-with-two-database-roles.md)          | RLS with an app role and a system role                                    | Accepted |
+| [0004](0004-job-table-outbox-bullmq.md)              | Job table + transactional outbox + BullMQ, retries in the table           | Accepted |
+| [0005](0005-dev-auth-mode.md)                        | Dev auth mode for local work and tests                                    | Accepted |
+| [0006](0006-own-e-signature.md)                      | Our own e-signature instead of DocuSign                                   | Accepted |
+| [0007](0007-voltage-drop-model.md)                   | Voltage drop computed live from a constant-power model                    | Accepted |
+| [0008](0008-lighting-plan-geometry.md)               | Plan stores geometry; the survey stays the electrical input               | Accepted |
+| [0009](0009-scheduling-conflicts-reminders-feeds.md) | Scheduling: locked conflict checks, scanned reminders, hashed feeds       | Accepted |
+| [0010](0010-design-videos.md)                        | Design videos: one job type, runner heartbeat, frozen inputs              | Accepted |
+| [0011](0011-stripe-billing-and-connect.md)           | Stripe Billing for plans, Connect direct charges for client payments      | Accepted |
+| [0012](0012-delivery-workflow.md)                    | Orders split from the signed BOM, offline-safe installs, on-site sign-off | Accepted |
