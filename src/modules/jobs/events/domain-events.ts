@@ -154,6 +154,68 @@ export interface DomainEventMap {
     documentId: string;
     completedBy: string;
   };
+  /** A client signed up to a service plan for a property. Moves the project to in_service. */
+  'service_agreement.started': {
+    agreementId: string;
+    planName: string;
+    propertyId: string;
+    priceCents: number;
+    currency: string;
+    invoiceId: string | null;
+  };
+  /** A term ended and the next began (the invoice for it is drafted). */
+  'service_agreement.renewed': {
+    agreementId: string;
+    planName: string;
+    term: number;
+    termEndsOn: string;
+    invoiceId: string | null;
+    clientName: string | null;
+    /** Who sold the plan, to tell them. */
+    soldBy: string | null;
+  };
+  /** Cancelled, or expired at the end of a term that does not renew. */
+  'service_agreement.ended': {
+    agreementId: string;
+    planName: string;
+    status: 'cancelled' | 'expired';
+    reason: string | null;
+    clientName: string | null;
+    soldBy: string | null;
+  };
+  /** A term ends soon: renew it, or talk to the client. */
+  'service_agreement.renewal_due': {
+    agreementId: string;
+    planName: string;
+    termEndsOn: string;
+    autoRenew: boolean;
+    clientName: string | null;
+    soldBy: string | null;
+  };
+  /** An agreement's maintenance visit comes due; the visit is open and waits to be booked. */
+  'service_visit.due': {
+    visitId: string;
+    agreementId: string;
+    dueOn: string;
+    clientName: string | null;
+    soldBy: string | null;
+  };
+  /** A service visit is done; its report is on its way. */
+  'service_visit.completed': {
+    visitId: string;
+    kind: string;
+    agreementId: string | null;
+    documentId: string;
+    nextVisitDueOn: string | null;
+    completedBy: string;
+  };
+  /** Warranties at a property without a service plan end soon: a reason to call the client. */
+  'warranty.ending': {
+    propertyId: string;
+    endsOn: string;
+    assets: number;
+    clientName: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

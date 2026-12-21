@@ -46,6 +46,7 @@ other's tables. That keeps a later split into services possible.
 | orders        | built  | purchase orders to suppliers, split from the signed BOM       |
 | installs      | built  | install jobs, crew, checklists, photos, materials, as-built   |
 | handovers     | built  | night walkthrough, aiming, punch list, sign-off, pack PDF     |
+| care          | built  | asset register, warranties, service plans, visits, reminders  |
 
 ## Request flow
 

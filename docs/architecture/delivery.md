@@ -106,7 +106,8 @@ Signing makes the `handover_pack` PDF, marks the handover completed, moves the p
 Fixtures with their aiming (numbered as on the plan), timer and zone settings, the company's
 warranty terms, the care guide (company setting `careGuide`, else a built-in one), follow-ups
 still open, after and night photos (up to 8), the sign-off, then the as-built lighting plan
-pages. Warranty clocks per fixture come with phase 8 (installed asset register).
+pages. Each light and transformer gets warranty clocks in the installed asset register when the client
+signs off (see [Client care](care.md)).
 
 ## Permissions
 

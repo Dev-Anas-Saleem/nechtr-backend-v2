@@ -4,6 +4,7 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
+import { CareReminderNotifier } from './care-reminder.subscriber.js';
 import { EmailSender, LogEmailSender, SesEmailSender } from './channels/email-sender.js';
 import { LogSmsSender, SmsSender, TwilioSmsSender } from './channels/sms-sender.js';
 import { ClientViewedNotifier } from './client-viewed.subscriber.js';
@@ -34,7 +35,7 @@ export class NotificationsModule {}
 
 /**
  * Worker side: notifications and pushes for finished jobs, client views, proposal outcomes,
- * website leads, online payments and delivered supplier orders; sends messages.
+ * website leads, online payments, delivered supplier orders and client care; sends messages.
  */
 @Module({
   providers: [
@@ -44,6 +45,7 @@ export class NotificationsModule {}
     LeadArrivedNotifier,
     PaymentReceivedNotifier,
     OrderDeliveredNotifier,
+    CareReminderNotifier,
     MessageSendHandler,
     UserNotifier,
     {

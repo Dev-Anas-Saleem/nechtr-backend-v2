@@ -260,6 +260,37 @@ export class InvoicesService {
     });
   }
 
+  /**
+   * For service plans: drafts an `other` invoice with the given lines on a project, for the
+   * office to review and send. Works in the worker too (renewals).
+   */
+  async draftInTx(
+    tx: Tx,
+    projectId: string,
+    input: {
+      title: string;
+      lines: Array<{ description: string; quantity: number; unitPriceCents: number }>;
+      taxRatePercent: number;
+      notes?: string | null;
+      dueOn?: string | null;
+    },
+  ): Promise<InvoiceRow> {
+    const project = await this.projects.requireInTx(tx, projectId);
+
+    return this.insertInTx(tx, {
+      projectId,
+      propertyId: project.propertyId,
+      proposalId: null,
+      kind: 'other',
+      title: input.title,
+      taxRatePercent: input.taxRatePercent,
+      ...totalsOf(input.lines, input.taxRatePercent),
+      notes: input.notes ?? null,
+      dueOn: input.dueOn ?? null,
+      allowOnlinePayment: true,
+    });
+  }
+
   async update(id: string, input: UpdateInvoiceDto): Promise<InvoiceDto> {
     const actor = this.context.requireActor();
 

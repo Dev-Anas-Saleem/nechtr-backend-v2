@@ -58,6 +58,14 @@ export const PERMISSIONS = [
   'install.read',
   'install.work',
   'install.manage',
+  'asset.read',
+  'asset.edit',
+  'warranty.manage',
+  'agreement.read',
+  'agreement.edit',
+  'service.read',
+  'service.work',
+  'service.manage',
   'job.read',
   'audit.read',
 ] as const;
@@ -67,7 +75,8 @@ export type Permission = (typeof PERMISSIONS)[number];
  * Install crews: the job, the property, the site survey and lighting plan (where the wire goes),
  * the team calendar and how to reach the client, but no prices or sales leads. They work their
  * install jobs (checklists, photos, materials, as-built changes, aiming, punch list and the
- * client's sign-off). Not part of the viewer-to-owner chain below, because viewers can read BOMs
+ * client's sign-off) and the service visits they are booked on, and keep the asset register up
+ * to date. Service agreements carry prices, so they don't see those. Not part of the viewer-to-owner chain below, because viewers can read BOMs
  * (which carry prices).
  */
 const INSTALLER: Permission[] = [
@@ -79,6 +88,10 @@ const INSTALLER: Permission[] = [
   'schedule.read',
   'install.read',
   'install.work',
+  'asset.read',
+  'asset.edit',
+  'service.read',
+  'service.work',
   'job.read',
 ];
 const VIEWER: Permission[] = [
@@ -95,6 +108,9 @@ const VIEWER: Permission[] = [
   'invoice.read',
   'order.read',
   'install.read',
+  'asset.read',
+  'agreement.read',
+  'service.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -115,8 +131,12 @@ const SALES: Permission[] = [
   'invoice.send',
   'order.edit',
   'install.work',
+  'asset.edit',
+  'agreement.edit',
+  'service.work',
+  'service.manage',
 ];
-const DESIGNER: Permission[] = [...SALES, 'project.edit', 'install.manage'];
+const DESIGNER: Permission[] = [...SALES, 'project.edit', 'install.manage', 'warranty.manage'];
 const ADMIN: Permission[] = [
   ...DESIGNER,
   'company.settings.edit',

@@ -5,7 +5,12 @@ import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { sitePowerSources, siteSurveyAreas, siteSurveys } from '../../database/schema/index.js';
+import {
+  sitePowerSources,
+  siteSurveyAreas,
+  siteSurveys,
+  siteTransformers,
+} from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { DomainEventsService } from '../jobs/events/domain-events.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
@@ -27,6 +32,7 @@ export interface SiteMaterials {
 }
 export type SurveyAreaRow = typeof siteSurveyAreas.$inferSelect;
 export type PowerSourceRow = typeof sitePowerSources.$inferSelect;
+export type SiteTransformerRow = typeof siteTransformers.$inferSelect;
 
 const EDITABLE = [
   'visitDate',
@@ -193,6 +199,21 @@ export class SiteSurveysService {
     const [row] = await tx.select().from(siteSurveys).where(eq(siteSurveys.projectId, projectId));
 
     return row ?? null;
+  }
+
+  /** For the asset register: the transformers on the project's survey, oldest first. */
+  async transformersInTx(tx: Tx, projectId: string): Promise<SiteTransformerRow[]> {
+    const survey = await this.findInTx(tx, projectId);
+
+    if (!survey) {
+      return [];
+    }
+
+    return tx
+      .select()
+      .from(siteTransformers)
+      .where(eq(siteTransformers.surveyId, survey.id))
+      .orderBy(asc(siteTransformers.createdAt), asc(siteTransformers.id));
   }
 
   /** For BOMs: what the project's survey wiring needs ordered. Null when there is no survey. */

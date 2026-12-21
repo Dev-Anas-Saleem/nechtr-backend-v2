@@ -138,6 +138,8 @@ export const envSchema = z
     LEAD_FORM_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(20),
     /** How often the worker looks for appointment reminders that are due. */
     APPOINTMENT_REMINDER_INTERVAL_MS: z.coerce.number().int().positive().default(60_000),
+    /** How often the worker looks for due service visits, renewals and ending warranties. */
+    CARE_REMINDER_INTERVAL_MS: z.coerce.number().int().positive().default(3_600_000),
     /** Requests per minute per IP address on public (no sign-in) routes. */
     PUBLIC_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
     /** Proxies in front of the API (1 behind an AWS load balancer), so req.ip is the client's. */

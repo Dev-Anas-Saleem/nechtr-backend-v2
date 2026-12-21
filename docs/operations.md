@@ -68,6 +68,7 @@ wrong.
 | `OUTBOX_POLL_INTERVAL_MS`                                | `1000`                                  |                                                                                                                     |
 | `SWEEPER_INTERVAL_MS`                                    | `30000`                                 |                                                                                                                     |
 | `APPOINTMENT_REMINDER_INTERVAL_MS`                       | `60000`                                 | worker; how often it looks for client reminders that are due                                                        |
+| `CARE_REMINDER_INTERVAL_MS`                              | `3600000`                               | worker; how often it looks for care reminders (visits due, renewals, warranties ending)                             |
 | `WORKER_CONCURRENCY`                                     | `5`                                     | per queue, per worker process                                                                                       |
 
 AWS credentials come from the default chain: the ECS task role in AWS (it needs `s3:PutObject`,

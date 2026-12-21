@@ -133,6 +133,30 @@ export class UpdateCompanySettingsDto {
   @IsBoolean()
   ordersRequireDeposit?: boolean;
 
+  @ApiPropertyOptional({
+    example: 24,
+    minimum: 0,
+    maximum: 600,
+    description: 'Months of your own workmanship warranty on installed lighting',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(600)
+  laborWarrantyMonths?: number;
+
+  @ApiPropertyOptional({
+    example: 21,
+    minimum: 1,
+    maximum: 120,
+    description: 'Days ahead to hear about due service visits, renewals and ending warranties',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(120)
+  careReminderDays?: number;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 20000 })
   @IsOptional()
   @IsString()
@@ -234,6 +258,12 @@ export class CompanySettingsDto {
 
   @ApiPropertyOptional({ nullable: true })
   careGuide: string | null;
+
+  @ApiProperty()
+  laborWarrantyMonths: number;
+
+  @ApiProperty()
+  careReminderDays: number;
 
   @ApiProperty({ type: [BusinessHoursDto] })
   businessHours: BusinessHoursDto[];

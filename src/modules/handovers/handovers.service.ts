@@ -516,6 +516,13 @@ export class HandoversService {
     });
   }
 
+  /** For the asset register: the project's handover, if it has one. */
+  async findForProjectInTx(tx: Tx, projectId: string): Promise<HandoverRow | null> {
+    const [row] = await tx.select().from(handovers).where(eq(handovers.projectId, projectId));
+
+    return row ?? null;
+  }
+
   async requireInTx(tx: Tx, id: string, forUpdate = false): Promise<HandoverRow> {
     const query = tx.select().from(handovers).where(eq(handovers.id, id));
     const [row] = forUpdate ? await query.for('update') : await query;
