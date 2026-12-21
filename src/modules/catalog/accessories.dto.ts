@@ -94,6 +94,20 @@ export class CreateAccessoryDto {
   @Min(1)
   packSize?: number | null;
 
+  @ApiPropertyOptional({
+    example: 120,
+    nullable: true,
+    minimum: 0,
+    maximum: 1200,
+    description: "The manufacturer's warranty in months (lifetime: 1200)",
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(1200)
+  warrantyMonths?: number | null;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
   @IsOptional()
   @IsString()
@@ -182,6 +196,9 @@ export class AccessoryDto {
 
   @ApiPropertyOptional({ nullable: true })
   packSize: number | null;
+
+  @ApiPropertyOptional({ nullable: true, description: "Manufacturer's warranty, months" })
+  warrantyMonths: number | null;
 
   @ApiPropertyOptional({ nullable: true })
   description: string | null;

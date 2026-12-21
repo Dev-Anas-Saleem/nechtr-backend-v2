@@ -425,6 +425,105 @@ export class AppointmentsService {
     });
   }
 
+  /** For service visits: appointments by id, as DTOs, in the order asked. */
+  async dtosInTx(tx: Tx, ids: string[]): Promise<Map<string, AppointmentDto>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+
+    const rows = await tx.select().from(appointments).where(inArray(appointments.id, ids));
+
+    return new Map((await this.toDtos(tx, rows)).map((dto) => [dto.id, dto]));
+  }
+
+  /** For service visits: who is booked on an appointment. */
+  async assigneeIdsInTx(tx: Tx, id: string): Promise<string[]> {
+    return (await this.assigneesOf(tx, [id])).get(id) ?? [];
+  }
+
+  /**
+   * For service visits: marks a scheduled appointment done when the work it was for is done.
+   * Does nothing to one that is not scheduled.
+   */
+  async markCompletedInTx(tx: Tx, id: string): Promise<boolean> {
+    const before = await this.requireRow(tx, id, true);
+
+    if (before.status !== 'scheduled') {
+      return false;
+    }
+
+    const [after] = await tx
+      .update(appointments)
+      .set({
+        status: 'completed',
+        updatedAt: new Date(),
+        updatedBy: this.context.actor?.userId ?? null,
+        version: sql`${appointments.version} + 1`,
+      })
+      .where(eq(appointments.id, id))
+      .returning();
+
+    await this.audit.record(tx, {
+      action: 'appointment.updated',
+      targetType: 'appointment',
+      targetId: id,
+      projectId: after!.projectId,
+      before: pickAudited(before),
+      after: pickAudited(after!),
+    });
+    await this.events.publish(tx, {
+      type: 'appointment.completed',
+      projectId: after!.projectId,
+      data: { appointmentId: id, type: after!.type, outcome: 'completed', leadId: after!.leadId },
+    });
+
+    return true;
+  }
+
+  /**
+   * For service visits: cancels the booking of work that was called off, telling the client if
+   * they were told of it. Does nothing to one that is not scheduled.
+   */
+  async cancelForWorkInTx(tx: Tx, id: string, reason: string): Promise<boolean> {
+    const before = await this.requireRow(tx, id, true);
+
+    if (before.status !== 'scheduled') {
+      return false;
+    }
+
+    const [after] = await tx
+      .update(appointments)
+      .set({
+        status: 'cancelled',
+        cancelReason: reason,
+        updatedAt: new Date(),
+        updatedBy: this.context.actor?.userId ?? null,
+        version: sql`${appointments.version} + 1`,
+      })
+      .where(eq(appointments.id, id))
+      .returning();
+
+    await this.audit.record(tx, {
+      action: 'appointment.cancelled',
+      targetType: 'appointment',
+      targetId: id,
+      projectId: after!.projectId,
+      before: pickAudited(before),
+      after: pickAudited(after!),
+    });
+    await this.events.publish(tx, {
+      type: 'appointment.cancelled',
+      projectId: after!.projectId,
+      data: { appointmentId: id, type: after!.type, reason },
+    });
+
+    if (before.notifyClient && isAhead(before.startsAt)) {
+      await this.clients.notifyInTx(tx, after!, 'cancelled');
+    }
+
+    return true;
+  }
+
   /** When each member is already booked, to find a free slot. */
   async busy(query: BusyQueryDto): Promise<MemberBusyDto[]> {
     const { companyId } = this.context.requireTenant();

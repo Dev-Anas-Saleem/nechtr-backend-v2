@@ -178,6 +178,19 @@ export class CreateFixtureDto {
   @MaxLength(10)
   ipRating?: string | null;
 
+  @ApiPropertyOptional({
+    example: 180,
+    nullable: true,
+    minimum: 0,
+    maximum: 1200,
+    description: "The manufacturer's warranty in months (lifetime: 1200)",
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(1200)
+  warrantyMonths?: number | null;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 2000 })
   @IsOptional()
   @IsString()
@@ -306,6 +319,9 @@ export class FixtureDto {
 
   @ApiPropertyOptional({ nullable: true })
   ipRating: string | null;
+
+  @ApiPropertyOptional({ nullable: true, description: "Manufacturer's warranty, months" })
+  warrantyMonths: number | null;
 
   @ApiPropertyOptional({ nullable: true })
   description: string | null;

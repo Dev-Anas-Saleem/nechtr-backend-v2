@@ -76,6 +76,16 @@ export const JOB_DEFINITIONS = {
     attemptTimeoutSeconds: 30,
     deadlineSeconds: 3600,
   },
+  /**
+   * One client-care reminder: opens a due maintenance visit, renews or expires an ended term, or
+   * tells the office a renewal or warranty end is coming (through domain events).
+   */
+  'care.remind': {
+    queue: 'notify',
+    maxAttempts: 5,
+    attemptTimeoutSeconds: 60,
+    deadlineSeconds: 86_400,
+  },
   /** Applies one Stripe webhook event (subscription changed, client paid, account verified). */
   'stripe.event': {
     queue: 'events',

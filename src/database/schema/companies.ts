@@ -106,6 +106,10 @@ export const companySettings = pgTable(
     warrantyTerms: text('warranty_terms'),
     /** How to look after the lights, printed in the handover pack. */
     careGuide: text('care_guide'),
+    /** The company's own workmanship warranty on installed lighting, in months. */
+    laborWarrantyMonths: integer('labor_warranty_months').notNull().default(12),
+    /** How many days ahead the office hears about due visits, renewals and ending warranties. */
+    careReminderDays: integer('care_reminder_days').notNull().default(21),
     businessHours: jsonb('business_hours').$type<BusinessHours[]>().notNull().default([]),
     contactEmail: text('contact_email'),
     contactPhone: text('contact_phone'),

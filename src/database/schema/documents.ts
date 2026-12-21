@@ -20,7 +20,8 @@ import { projects } from './projects.js';
  * Templates the worker can render: project_summary (the design, no prices), proposal (the
  * options and prices a client is asked to sign) and signed_proposal (that PDF with its signature
  * certificate), lighting_plan (the installer plan), invoice and purchase_order (an order to a
- * supplier) and handover_pack (what the client keeps after the walkthrough).
+ * supplier), handover_pack (what the client keeps after the walkthrough) and service_report (what
+ * a service visit found and did).
  */
 export const DOCUMENT_KINDS = [
   'project_summary',
@@ -30,6 +31,7 @@ export const DOCUMENT_KINDS = [
   'invoice',
   'purchase_order',
   'handover_pack',
+  'service_report',
 ] as const;
 export type DocumentKind = (typeof DOCUMENT_KINDS)[number];
 
@@ -82,7 +84,7 @@ export const documents = pgTable(
       .where(sql`${t.deletedAt} IS NULL`),
     check(
       'documents_kind_check',
-      sql`${t.kind} IN ('project_summary', 'proposal', 'signed_proposal', 'lighting_plan', 'invoice', 'purchase_order', 'handover_pack')`,
+      sql`${t.kind} IN ('project_summary', 'proposal', 'signed_proposal', 'lighting_plan', 'invoice', 'purchase_order', 'handover_pack', 'service_report')`,
     ),
     check('documents_status_check', sql`${t.status} IN ('pending', 'ready', 'failed')`),
   ],

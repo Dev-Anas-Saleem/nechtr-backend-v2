@@ -42,9 +42,12 @@ describe('RBAC', () => {
 
     expect(roleHasPermissions('installer', ['order.read'])).toBe(false);
 
-    // Everything they read a viewer reads too; working install jobs is their own.
+    // Everything they read a viewer reads too; working install jobs and service visits, and
+    // keeping the asset register, are their own.
+    const crewWork = new Set(['install.work', 'service.work', 'asset.edit']);
+
     for (const permission of ROLE_PERMISSIONS.installer) {
-      expect(ROLE_PERMISSIONS.viewer.has(permission) || permission === 'install.work').toBe(true);
+      expect(ROLE_PERMISSIONS.viewer.has(permission) || crewWork.has(permission)).toBe(true);
     }
   });
 
@@ -57,6 +60,18 @@ describe('RBAC', () => {
     expect(roleHasPermissions('sales', ['order.edit'])).toBe(true);
     expect(roleHasPermissions('designer', ['order.place'])).toBe(false);
     expect(roleHasPermissions('admin', ['order.place'])).toBe(true);
+  });
+
+  it('lets installers work service visits but not see what service plans cost', () => {
+    expect(roleHasPermissions('installer', ['service.read', 'service.work', 'asset.edit'])).toBe(
+      true,
+    );
+    expect(roleHasPermissions('installer', ['agreement.read'])).toBe(false);
+    expect(roleHasPermissions('installer', ['service.manage'])).toBe(false);
+    expect(roleHasPermissions('viewer', ['agreement.read', 'asset.read'])).toBe(true);
+    expect(roleHasPermissions('sales', ['agreement.edit', 'service.manage'])).toBe(true);
+    expect(roleHasPermissions('sales', ['warranty.manage'])).toBe(false);
+    expect(roleHasPermissions('designer', ['warranty.manage'])).toBe(true);
   });
 
   it('lets sales request renders but not edit company settings', () => {

@@ -94,6 +94,8 @@ export const fixtures = pgTable(
     maxVoltage: doublePrecision('max_voltage'),
     finish: text('finish'),
     ipRating: text('ip_rating'),
+    /** The manufacturer's warranty in months (lifetime: 1200). Null when unknown. */
+    warrantyMonths: integer('warranty_months'),
     description: text('description'),
     imageUrl: text('image_url'),
     renderHints: jsonb('render_hints').$type<RenderHints>().notNull().default({}),
@@ -124,7 +126,8 @@ export const fixtures = pgTable(
       sql`(${t.beamAngleDeg} IS NULL OR ${t.beamAngleDeg} BETWEEN 1 AND 360)
         AND (${t.lumens} IS NULL OR ${t.lumens} >= 0)
         AND (${t.wattage} IS NULL OR ${t.wattage} >= 0)
-        AND (${t.colorTempK} IS NULL OR ${t.colorTempK} BETWEEN 1000 AND 10000)`,
+        AND (${t.colorTempK} IS NULL OR ${t.colorTempK} BETWEEN 1000 AND 10000)
+        AND (${t.warrantyMonths} IS NULL OR ${t.warrantyMonths} BETWEEN 0 AND 1200)`,
     ),
     check(
       'fixtures_voltage_range_check',
@@ -178,6 +181,8 @@ export const accessories = pgTable(
     gaugeAwg: integer('gauge_awg'),
     /** Sold in packs of this many units (a 250 ft spool). Null when sold one at a time. */
     packSize: integer('pack_size'),
+    /** The manufacturer's warranty in months (lifetime: 1200). Null when unknown. */
+    warrantyMonths: integer('warranty_months'),
     description: text('description'),
     aliases: text('aliases')
       .array()
@@ -196,7 +201,8 @@ export const accessories = pgTable(
     check('accessories_unit_check', sql`${t.unit} IN ('each', 'ft')`),
     check(
       'accessories_numbers_check',
-      sql`(${t.capacityW} IS NULL OR ${t.capacityW} > 0) AND (${t.packSize} IS NULL OR ${t.packSize} > 0)`,
+      sql`(${t.capacityW} IS NULL OR ${t.capacityW} > 0) AND (${t.packSize} IS NULL OR ${t.packSize} > 0)
+        AND (${t.warrantyMonths} IS NULL OR ${t.warrantyMonths} BETWEEN 0 AND 1200)`,
     ),
     check(
       'accessories_electrical_check',
