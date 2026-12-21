@@ -49,6 +49,10 @@ export const PERMISSIONS = [
   'survey.edit',
   'plan.read',
   'plan.edit',
+  'invoice.read',
+  'invoice.edit',
+  'invoice.send',
+  'payment.record',
   'job.read',
   'audit.read',
 ] as const;
@@ -79,6 +83,7 @@ const VIEWER: Permission[] = [
   'proposal.read',
   'survey.read',
   'plan.read',
+  'invoice.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -95,6 +100,8 @@ const SALES: Permission[] = [
   'proposal.send',
   'survey.edit',
   'plan.edit',
+  'invoice.edit',
+  'invoice.send',
 ];
 const DESIGNER: Permission[] = [...SALES, 'project.edit'];
 const ADMIN: Permission[] = [
@@ -106,6 +113,7 @@ const ADMIN: Permission[] = [
   'lead.delete',
   'project.delete',
   'bom.order',
+  'payment.record',
   'audit.read',
 ];
 const OWNER: Permission[] = [...ADMIN, 'company.billing.manage'];

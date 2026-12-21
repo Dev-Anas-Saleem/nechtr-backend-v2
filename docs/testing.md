@@ -65,14 +65,22 @@ form, post the form as a homeowner (no sign-in), read the "new lead" notificatio
 demo for the lead (it becomes `booked` and the homeowner's text shows in the worker log), see a
 second booking at the same time refused with `schedule_conflict`, move the demo an hour, convert
 the lead into a client, property and project (the demo moves onto the project), and read the team
-calendar feed. It ends with `All steps passed.` and prints the client link,
+calendar feed. Then getting paid: the company's free trial and render count, Stripe onboarding
+(fake), a signed `account.updated` webhook that turns online payments on, a deposit invoice from the
+signed proposal emailed as a link, the homeowner opening it and paying (a signed
+`checkout.session.completed` webhook), the invoice marked paid with a "paid" notification, and the
+balance invoice issued and paid by check. It ends with `All steps passed.` and prints the client link,
 which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
 rules. `db:seed` is safe to run again; it updates the demo data in place.
 
 Email and SMS need no keys either: `EMAIL_PROVIDER=log` and `SMS_PROVIDER=log` (the defaults)
-print each message, with its link, in the worker log as `Email (not sent: ...)`. Set
+print each message, with its link, in the worker log as `Email (not sent: ...)`.
+
+Stripe needs no keys: `STRIPE_PROVIDER=fake` returns fake links, and the smoke test signs its own
+webhooks with `STRIPE_WEBHOOK_SECRET`. For Stripe test mode see
+[billing and payments](architecture/billing-and-payments.md#setting-it-up-for-real). Set
 `EMAIL_PROVIDER=ses` or `SMS_PROVIDER=twilio` to send for real (see
 [operations](operations.md#environment-variables)).
 
@@ -84,7 +92,8 @@ project whose "Back oaks" run fails the voltage-drop check until you apply the s
 same project has a lighting plan with both runs drawn; `POST .../plan/sync-survey` sends its
 lengths to the survey and `POST .../plan/pdf` prints it. It also has a lead pipeline: a
 "Website form" source (the seed prints its form address), three leads (new, contacted, booked)
-and a night demo booked two days ahead. Running
+and a night demo booked two days ahead. Its Stripe account is a connected fake that can take
+payments, and `anas` is made a `super_admin`, so `/v1/admin` routes work with the same token. Running
 `db:seed` on a database seeded before adds these to the existing demo company.
 
 ### If something fails

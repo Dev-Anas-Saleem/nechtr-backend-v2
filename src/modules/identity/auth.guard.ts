@@ -59,13 +59,20 @@ export class AuthGuard implements CanActivate {
         throw AppError.badRequest('invalid_company_id', 'X-Company-Id must be a UUID');
       }
 
-      const role = await this.identity.findActiveRole(user.id, companyId);
+      const membership = await this.identity.findActiveRole(user.id, companyId);
 
-      if (!role) {
+      if (!membership) {
         throw AppError.forbidden('not_a_member', 'You are not an active member of this company');
       }
 
-      this.context.setTenant({ companyId, role });
+      if (membership.suspended) {
+        throw AppError.forbidden(
+          'company_suspended',
+          'This company is suspended. Contact Nechtr support.',
+        );
+      }
+
+      this.context.setTenant({ companyId, role: membership.role });
       req.auth.companyId = companyId;
     }
 

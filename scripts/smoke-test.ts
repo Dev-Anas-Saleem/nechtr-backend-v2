@@ -8,7 +8,8 @@
  * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
  * transformer on the BOM; then draw the top-down lighting plan, send its lengths to the survey and
  * print the installer plan; then write a proposal with good, better and best options, send it, and
- * sign it as the client; then take a lead from a website form, book a night demo, convert the lead
+ * sign it as the client; then get paid: invoice the deposit, pay it online as the client (Stripe
+ * test webhooks) and record the balance paid by check; then take a lead from a website form, book a night demo, convert the lead
  * into a client and project, and read the team calendar feed.
  * Prints each step.
  *
@@ -17,10 +18,15 @@
  *
  * Needs AUTH_MODE=dev on the API (the default in .env.example) and the seeded demo catalog,
  * bundle rules and supplier (npm run db:seed). No paid keys: fake renders and videos
- * (RENDER_PROVIDER, VIDEO_PROVIDER and AVATAR_PROVIDER=fake), the rule-based voice parser. API_URL defaults to http://localhost:3000.
+ * (RENDER_PROVIDER, VIDEO_PROVIDER, AVATAR_PROVIDER and STRIPE_PROVIDER=fake), the rule-based voice parser. API_URL defaults to http://localhost:3000.
  */
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
+
+import { loadDotEnv } from '../src/config/dotenv.js';
+
+// The webhook secret the API checks; .env is shared with the API locally.
+loadDotEnv();
 
 const API = process.env.API_URL ?? 'http://localhost:3000';
 const uid = `smoke-${randomUUID().slice(0, 8)}`;
@@ -186,7 +192,9 @@ async function main(): Promise<void> {
   await siteSurvey(project.id as string, bom.id);
   await lightingPlan(project.id as string, scene.id as string);
   await foundation(project.id as string, customer.name as string);
-  await proposal(project.id as string, bom);
+  const proposalId = await proposal(project.id as string, bom);
+
+  await gettingPaid(project.id as string, proposalId);
   await leadsAndBooking();
   console.log('\nAll steps passed.');
 }
@@ -721,7 +729,7 @@ async function foundation(projectId: string, clientName: string): Promise<void> 
  * chooses an option and signs without signing in; then the signed copy, the project won and the
  * sender told.
  */
-async function proposal(projectId: string, bom: { id: string; quote: Json }): Promise<void> {
+async function proposal(projectId: string, bom: { id: string; quote: Json }): Promise<string> {
   // Parts no supplier prices would be left out of the price, so sending refuses them; price the
   // BOM by hand in that case.
   const parts =
@@ -843,13 +851,177 @@ async function proposal(projectId: string, bom: { id: string; quote: Json }): Pr
         `\n  The client's link now opens their signed copy (it lasts a year):\n  ${sent.link.url}`,
       );
 
-      return;
+      return draft.id as string;
     }
 
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
 
   throw new Error('No "signed proposal" notification within 30 s. Is the worker running?');
+}
+
+/**
+ * Getting paid: the company's free trial and usage, setting up its Stripe account, the deposit
+ * invoice of the signed proposal emailed to the client, the client paying it online, and the
+ * balance paid by check. With STRIPE_PROVIDER=fake nothing is charged: Stripe's side (account
+ * verified, payment made) is sent as signed test webhooks.
+ */
+async function gettingPaid(projectId: string, proposalId: string): Promise<void> {
+  const subscription = await call('GET', '/v1/billing/subscription');
+
+  step(
+    `On the free trial of the ${subscription.plan.name} plan`,
+    `until ${subscription.trialEndsAt}; this month: ${(subscription.usage as Json[])
+      .map((u) => `${u.used}/${u.limit ?? '∞'} ${u.metric}s`)
+      .join(', ')}`,
+  );
+
+  const secret = process.env.STRIPE_CONNECT_WEBHOOK_SECRET ?? process.env.STRIPE_WEBHOOK_SECRET;
+  let onboarding: Json;
+
+  try {
+    onboarding = await call('POST', '/v1/payments/account/onboarding');
+  } catch (error) {
+    step('Skipped online payments', `${String(error).split('\n')[0]} (set STRIPE_PROVIDER=fake)`);
+
+    return;
+  }
+
+  const account = await call('GET', '/v1/payments/account');
+
+  step('Started Stripe setup for the company', `${account.stripeAccountId}: ${onboarding.url}`);
+
+  if (!secret) {
+    throw new Error('Set STRIPE_WEBHOOK_SECRET in .env (the API and this script share it)');
+  }
+
+  await stripeWebhook(
+    'account.updated',
+    {
+      id: account.stripeAccountId,
+      object: 'account',
+      charges_enabled: true,
+      payouts_enabled: true,
+      details_submitted: true,
+      country: 'US',
+      requirements: { currently_due: [] },
+    },
+    account.stripeAccountId as string,
+    secret,
+  );
+  await until(async () => (await call('GET', '/v1/payments/account')).chargesEnabled === true);
+  step('Stripe verified the account (webhook)', 'clients can now pay online');
+
+  const deposit = await call('POST', `/v1/projects/${projectId}/invoices/from-proposal`, {
+    proposalId,
+    kind: 'deposit',
+  });
+  const sent = await call('POST', `/v1/invoices/${deposit.id}/send`, { channel: 'email' });
+
+  step(
+    `Invoiced the deposit: invoice ${sent.invoice.number}, ${money(deposit.totalCents)}`,
+    `emailed to ${sent.message.recipient}: ${sent.link.url}`,
+  );
+
+  const token = String(sent.link.url).split('/').pop()!;
+  const view = await publicCall('GET', `/v1/public/links/${token}/invoice`);
+  const checkout = await publicCall('POST', `/v1/public/links/${token}/invoice/checkout`);
+
+  step(
+    'Opened it as the homeowner and pressed Pay',
+    `${view.company.name}, ${money(view.balanceCents)} due; Stripe Checkout: ${checkout.url}`,
+  );
+
+  await stripeWebhook(
+    'checkout.session.completed',
+    {
+      id: checkout.sessionId,
+      object: 'checkout.session',
+      mode: 'payment',
+      amount_total: view.balanceCents,
+      currency: String(view.currency).toLowerCase(),
+      payment_status: 'paid',
+      payment_intent: `pi_smoke_${Date.now()}`,
+      metadata: { companyId, invoiceId: deposit.id },
+    },
+    account.stripeAccountId as string,
+    secret,
+  );
+
+  const paid = await until(async () => {
+    const invoice = await call('GET', `/v1/invoices/${deposit.id}`);
+
+    return invoice.status === 'paid' ? invoice : undefined;
+  });
+  const notice = await waitForNotification(deposit.id as string, 'invoiceId');
+
+  step(
+    'The card payment came in (webhook): the deposit is paid',
+    `${paid.payments.length} payment, ${money(paid.amountPaidCents)}; "${notice.title}"`,
+  );
+
+  const final = await call('POST', `/v1/projects/${projectId}/invoices/from-proposal`, {
+    proposalId,
+    kind: 'final',
+  });
+
+  await call('POST', `/v1/invoices/${final.id}/issue`);
+  const settled = await call('POST', `/v1/invoices/${final.id}/payments`, {
+    amountCents: final.totalCents,
+    method: 'check',
+    reference: 'Check 1042',
+  });
+
+  step(
+    `Invoiced the balance (${money(final.totalCents)}) and recorded the client's check`,
+    `invoice ${settled.number}: ${settled.status}`,
+  );
+}
+
+/** Sends a webhook the way Stripe signs it (t=<time>,v1=<HMAC-SHA256 of "time.body">). */
+async function stripeWebhook(
+  type: string,
+  object: Json,
+  account: string,
+  secret: string,
+): Promise<void> {
+  const body = JSON.stringify({
+    id: `evt_smoke_${randomUUID()}`,
+    object: 'event',
+    type,
+    account,
+    livemode: false,
+    created: Math.floor(Date.now() / 1000),
+    data: { object },
+  });
+  const time = Math.floor(Date.now() / 1000);
+  const signature = createHmac('sha256', secret).update(`${time}.${body}`).digest('hex');
+  const res = await fetch(`${API}/v1/webhooks/stripe`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Stripe-Signature': `t=${time},v1=${signature}`,
+    },
+    body,
+  });
+
+  if (!res.ok) {
+    throw new Error(`Stripe webhook ${type} -> ${res.status}\n${await res.text()}`);
+  }
+}
+
+async function until<T>(probe: () => Promise<T | undefined | false>): Promise<T> {
+  for (let i = 0; i < 30; i++) {
+    const value = await probe();
+
+    if (value) {
+      return value;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+
+  throw new Error('Nothing changed within 30 s. Is the worker running?');
 }
 
 /**

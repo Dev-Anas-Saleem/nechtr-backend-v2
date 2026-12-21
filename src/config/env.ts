@@ -155,6 +155,34 @@ export const envSchema = z
     TWILIO_FROM: z.string().min(1).optional(),
     TWILIO_API_URL: z.url().default('https://api.twilio.com'),
 
+    /**
+     * Stripe: Nechtr's own subscriptions (Stripe Billing) and contractors' client payments
+     * (Stripe Connect). `fake` (development only) makes made-up checkout links, so the flow can be
+     * tried without a Stripe account; payments then arrive as signed test webhooks.
+     */
+    STRIPE_PROVIDER: z.enum(['stripe', 'fake']).default('stripe'),
+    /** Secret key (sk_live_... or sk_test_...). Without it, billing and payment routes answer 503. */
+    STRIPE_SECRET_KEY: z.string().min(1).optional(),
+    /** Signing secret of the platform webhook endpoint (whsec_...). */
+    STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+    /** Signing secret of the Connect webhook endpoint (events on contractors' accounts). */
+    STRIPE_CONNECT_WEBHOOK_SECRET: z.string().min(1).optional(),
+    /** Two-letter country new contractor payment accounts are opened in. */
+    STRIPE_CONNECT_COUNTRY: z
+      .string()
+      .regex(/^[A-Z]{2}$/)
+      .default('US'),
+    /**
+     * Nechtr's cut of each client payment, in basis points (100 = 1%). 0 until the pricing is
+     * decided; the contractor always pays Stripe's own processing fee.
+     */
+    PAYMENTS_PLATFORM_FEE_BPS: z.coerce.number().int().min(0).max(1000).default(0),
+    /** Length of the free trial every new company starts with, and the plan it trials. */
+    BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(14),
+    BILLING_TRIAL_PLAN: z.string().min(1).default('pro'),
+    /** The contractor web app; Stripe sends people back here after checkout and onboarding. */
+    WEB_APP_URL: z.url().default('http://localhost:5173'),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
@@ -195,6 +223,14 @@ export const envSchema = z
           message: `${key}=fake is not allowed in production`,
         });
       }
+    }
+
+    if (env.NODE_ENV === 'production' && env.STRIPE_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['STRIPE_PROVIDER'],
+        message: 'STRIPE_PROVIDER=fake is not allowed in production',
+      });
     }
 
     if (env.NODE_ENV === 'production' && env.CLIENT_LINK_SECRET === DEV_CLIENT_LINK_SECRET) {

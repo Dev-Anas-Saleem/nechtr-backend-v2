@@ -7,11 +7,14 @@ export interface DocumentMessageInput {
   note: string | null;
   expiresAt: Date;
   timezone: string;
-  /** view (default): a document to read; sign: a proposal to sign; signed: their signed copy. */
+  /**
+   * view (default): a document to read; sign: a proposal to sign; signed: their signed copy;
+   * pay: an invoice to pay.
+   */
   intent?: MessageIntent;
 }
 
-export type MessageIntent = 'view' | 'sign' | 'signed';
+export type MessageIntent = 'view' | 'sign' | 'signed' | 'pay';
 
 const WORDS: Record<
   MessageIntent,
@@ -39,6 +42,12 @@ const WORDS: Record<
     sentence: 'thanks you for signing. Your signed copy of',
     button: 'Get your signed copy',
     subject: (title) => `Signed: ${title}`,
+  },
+  pay: {
+    sms: 'is ready. View and pay online',
+    sentence: 'sent you',
+    button: 'View and pay',
+    subject: (title, company) => `${title} from ${company}`,
   },
 };
 

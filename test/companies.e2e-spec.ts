@@ -186,6 +186,6 @@ describe('identity, companies, RBAC and audit', () => {
     await setPlatformRole(t, staff, 'support');
     const res = await t.http.get('/v1/admin/companies?limit=100').set(staff.auth).expect(200);
 
-    expect(res.body.length).toBeGreaterThan(0);
+    expect(res.body.items.length).toBeGreaterThan(0);
   });
 });

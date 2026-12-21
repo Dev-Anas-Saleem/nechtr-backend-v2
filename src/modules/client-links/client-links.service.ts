@@ -35,6 +35,7 @@ export interface DeliverInput {
   purpose: ClientLinkPurpose;
   documentId: string | null;
   proposalId?: string | null;
+  invoiceId?: string | null;
   projectId: string | null;
   customerId: string | null;
   /** What the message calls it. */
@@ -167,6 +168,7 @@ export class ClientLinksService {
             purpose: input.purpose,
             documentId: input.documentId,
             proposalId: input.proposalId ?? null,
+            invoiceId: input.invoiceId ?? null,
             customerId: customer?.id ?? null,
             projectId: input.projectId,
             expiresAt: input.expiresAt,
@@ -221,6 +223,32 @@ export class ClientLinksService {
       .returning({ id: clientLinks.id });
 
     return rows.length;
+  }
+
+  /** For invoices: turns off every link to an invoice (voided). */
+  async revokeForInvoiceInTx(tx: Tx, invoiceId: string): Promise<number> {
+    const rows = await tx
+      .update(clientLinks)
+      .set({
+        revokedAt: new Date(),
+        updatedAt: new Date(),
+        version: sql`${clientLinks.version} + 1`,
+      })
+      .where(and(eq(clientLinks.invoiceId, invoiceId), isNull(clientLinks.revokedAt)))
+      .returning({ id: clientLinks.id });
+
+    return rows.length;
+  }
+
+  /** For invoices: the links to an invoice, newest first. */
+  async listForInvoiceInTx(tx: Tx, invoiceId: string): Promise<ClientLinkDto[]> {
+    const rows = await tx
+      .select()
+      .from(clientLinks)
+      .where(eq(clientLinks.invoiceId, invoiceId))
+      .orderBy(desc(clientLinks.createdAt), desc(clientLinks.id));
+
+    return rows.map((row) => this.toDto(row));
   }
 
   /** For proposals: the links to a proposal, newest first. */
@@ -434,6 +462,7 @@ export class ClientLinksService {
       url: this.urlOf(row.id),
       documentId: row.documentId,
       proposalId: row.proposalId,
+      invoiceId: row.invoiceId,
       customerId: row.customerId,
       expiresAt: row.expiresAt,
       revokedAt: row.revokedAt,

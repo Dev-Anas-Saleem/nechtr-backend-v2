@@ -9,6 +9,7 @@ import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { companies, designVideos, renders, videoPresenters } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
+import { EntitlementsService } from '../billing/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
 import { toJobDto } from '../jobs/jobs.controller.js';
 import { JobsService, type JobRow } from '../jobs/jobs.service.js';
@@ -45,6 +46,7 @@ export class VideosService {
     private readonly customers: CustomersService,
     private readonly media: MediaService,
     private readonly presenters: VideoPresentersService,
+    private readonly entitlements: EntitlementsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -78,6 +80,9 @@ export class VideosService {
 
         return { video: existing!, job, presenter: await this.presenterOf(tx, existing!) };
       }
+
+      // Counts against the plan's monthly videos (402 when used up or the plan has ended).
+      await this.entitlements.consumeInTx(tx, 'video');
 
       const [created] = await tx
         .insert(designVideos)

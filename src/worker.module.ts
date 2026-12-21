@@ -5,11 +5,13 @@ import { BomWorkerModule } from './modules/bom/bom.module.js';
 import { DocumentsWorkerModule } from './modules/documents/documents.module.js';
 import { JobsWorkerModule } from './modules/jobs/jobs-worker.module.js';
 import { NotificationsWorkerModule } from './modules/notifications/notifications.module.js';
+import { PaymentsWorkerModule } from './modules/payments/payments.module.js';
 import { PlanWorkerModule } from './modules/plan/plan.module.js';
 import { ProposalsWorkerModule } from './modules/proposals/proposals.module.js';
 import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
 import { SchedulingWorkerModule } from './modules/scheduling/scheduling.module.js';
 import { VideosWorkerModule } from './modules/videos/videos.module.js';
+import { WebhooksWorkerModule } from './modules/webhooks/webhooks.module.js';
 
 /**
  * The worker process: no HTTP server, runs queued jobs, the outbox relay, the sweeper and the
@@ -27,6 +29,8 @@ import { VideosWorkerModule } from './modules/videos/videos.module.js';
     PlanWorkerModule,
     SchedulingWorkerModule,
     VideosWorkerModule,
+    PaymentsWorkerModule,
+    WebhooksWorkerModule,
   ],
 })
 export class WorkerModule {}
