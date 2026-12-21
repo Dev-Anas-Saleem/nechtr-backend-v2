@@ -9,7 +9,8 @@
  * videos (placeholder HeyGen ids), and a made-up Stripe account so invoices can be paid online
  * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app,
  * and the company has its own install checklist and two service plans to sell; the demo supplier
- * takes orders by email. The
+ * takes orders by email. The first client has a demo smart controller (fake provider) with four
+ * named zones, in the asset register. The
  * specs and prices are generic examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
@@ -33,11 +34,14 @@ import {
   companyMemberships,
   companySettings,
   companySuppliers,
+  controllerZones,
   customers,
   fixtureBrands,
   fixtures,
+  installedAssets,
   leads,
   leadSources,
+  lightingControllers,
   lightingPlans,
   paymentAccounts,
   planFixtures,
@@ -962,6 +966,83 @@ async function seedDemoCare(
   );
 }
 
+/**
+ * A demo smart controller at the first client's property (the fake provider, so it answers in
+ * development), with named zones and its place in the asset register. Left alone once the
+ * company has any controller.
+ */
+async function seedDemoControls(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  const [existing] = await tx
+    .select({ id: lightingControllers.id })
+    .from(lightingControllers)
+    .where(eq(lightingControllers.companyId, companyId));
+
+  if (existing) {
+    return;
+  }
+
+  const [property] = await tx
+    .select({ id: properties.id, customerName: customers.name })
+    .from(properties)
+    .innerJoin(customers, eq(customers.id, properties.customerId))
+    .where(and(eq(properties.companyId, companyId), eq(customers.name, DEMO_CLIENTS[0]!.name)));
+
+  if (!property) {
+    return;
+  }
+
+  const by = { createdBy: userId, updatedBy: userId };
+  // Devices link to one company at a time, so the serial is this company's own.
+  const serialNumber = `FAKE-4CH-${companyId.slice(-6).toUpperCase()}`;
+  const assetId = newId();
+  const controllerId = newId();
+  const today = new Date().toISOString().slice(0, 10);
+
+  await tx.insert(installedAssets).values({
+    id: assetId,
+    companyId,
+    propertyId: property.id,
+    kind: 'controller',
+    name: 'Demo Hub',
+    label: 'Garage wall',
+    serialNumber,
+    installedOn: today,
+    ...by,
+  });
+  await tx.insert(lightingControllers).values({
+    id: controllerId,
+    companyId,
+    propertyId: property.id,
+    assetId,
+    provider: 'fake',
+    externalId: `fake-${serialNumber.toLowerCase()}`,
+    serialNumber,
+    name: 'Demo Hub',
+    model: 'Demo Hub',
+    firmware: '1.0.0',
+    timezone: 'America/Chicago',
+    ...by,
+  });
+  await tx.insert(controllerZones).values(
+    ['Front walk', 'Oak trees', 'Steps', 'Back patio'].map((name, i) => ({
+      id: newId(),
+      companyId,
+      controllerId,
+      channel: i + 1,
+      name,
+      dimmable: true,
+      ...by,
+    })),
+  );
+
+  console.log(
+    `Smart controller "Demo Hub" (${serialNumber}, 4 zones) at ${property.customerName}'s: controller ${controllerId}.`,
+  );
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -1108,6 +1189,7 @@ async function main(): Promise<void> {
       await seedDemoPayments(tx, demo);
       await seedDemoDelivery(tx, demo);
       await seedDemoCare(tx, demo);
+      await seedDemoControls(tx, demo);
     });
   } finally {
     await pool.end();

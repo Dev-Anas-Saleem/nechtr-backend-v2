@@ -27,6 +27,9 @@ implements it.
 - [Client care](architecture/care.md): the installed asset register built at sign-off, warranty
   clocks and claims, service plans and agreements, maintenance visits with a service report, and
   care reminders
+- [Smart controls](architecture/smart-controls.md): the client's lighting controller linked
+  through its maker's cloud (provider adapters, a fake one for now), zones, remote control,
+  sunset schedules pushed to the device, and offline notices
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders, videos and push

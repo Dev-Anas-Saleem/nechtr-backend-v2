@@ -19,3 +19,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0011](0011-stripe-billing-and-connect.md)           | Stripe Billing for plans, Connect direct charges for client payments       | Accepted |
 | [0012](0012-delivery-workflow.md)                    | Orders split from the signed BOM, offline-safe installs, on-site sign-off  | Accepted |
 | [0013](0013-client-care.md)                          | Client care: property asset register, frozen agreements, scanned reminders | Accepted |
+| [0014](0014-smart-controls-provider-adapter.md)      | Smart controls: provider adapters, commands as jobs, programs pushed whole | Accepted |
