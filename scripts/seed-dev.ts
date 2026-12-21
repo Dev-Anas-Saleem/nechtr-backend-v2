@@ -8,7 +8,8 @@
  * pipeline (a website form, three leads, a booked night demo), an AI avatar for presenter
  * videos (placeholder HeyGen ids), and a made-up Stripe account so invoices can be paid online
  * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app,
- * and the company has its own install checklist; the demo supplier takes orders by email. The
+ * and the company has its own install checklist and two service plans to sell; the demo supplier
+ * takes orders by email. The
  * specs and prices are generic examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
@@ -48,6 +49,7 @@ import {
   properties,
   proposalOptions,
   proposals,
+  servicePlans,
   sitePowerSources,
   siteSurveyAreas,
   siteSurveys,
@@ -153,6 +155,13 @@ const FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
     maxVoltage: 15,
   },
 ];
+
+/** As the demo company's warranty terms say: fixtures lifetime, transformers 10 years. */
+const FIXTURE_WARRANTY_MONTHS = 1200;
+
+function accessoryWarranty(kind: (typeof accessories.$inferInsert)['kind']): number | null {
+  return kind === 'transformer' ? 120 : null;
+}
 
 const ACCESSORIES: Omit<typeof accessories.$inferInsert, 'id' | 'brandId'>[] = [
   {
@@ -900,6 +909,59 @@ async function seedDemoDelivery(
   );
 }
 
+/** Two service plans to sell, and two years of workmanship warranty, as the terms say. */
+async function seedDemoCare(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  await tx
+    .update(companySettings)
+    .set({ laborWarrantyMonths: 24 })
+    .where(eq(companySettings.companyId, companyId));
+
+  const [existing] = await tx
+    .select({ id: servicePlans.id })
+    .from(servicePlans)
+    .where(eq(servicePlans.companyId, companyId));
+
+  if (!existing) {
+    await tx.insert(servicePlans).values([
+      {
+        id: newId(),
+        companyId,
+        name: 'Care Basic',
+        description: 'One visit a year: clean, trim, re-aim and check every light.',
+        visitsPerYear: 1,
+        priceCents: 14900,
+        createdBy: userId,
+        updatedBy: userId,
+      },
+      {
+        id: newId(),
+        companyId,
+        name: 'Care Plus',
+        description: 'Spring and fall visits, lamps included, and a night check of the system.',
+        visitsPerYear: 2,
+        priceCents: 29900,
+        checklist: [
+          'Walk the system at night',
+          'Clean lenses and clear plants and mulch',
+          'Re-aim fixtures and straighten path lights',
+          'Replace failed lamps (included)',
+          'Check voltage at the farthest fixture on each run',
+          'Check the timer and photocell; set the clock',
+        ],
+        createdBy: userId,
+        updatedBy: userId,
+      },
+    ]);
+  }
+
+  console.log(
+    'Service plans "Care Basic" ($149, 1 visit a year) and "Care Plus" ($299, 2 visits); 24 months workmanship warranty.',
+  );
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -923,13 +985,19 @@ async function main(): Promise<void> {
       for (const fixture of FIXTURES) {
         await tx
           .insert(fixtures)
-          .values({ ...fixture, id: newId(), brandId: brand!.id })
+          .values({
+            ...fixture,
+            id: newId(),
+            brandId: brand!.id,
+            warrantyMonths: FIXTURE_WARRANTY_MONTHS,
+          })
           .onConflictDoUpdate({
             target: [fixtures.brandId, fixtures.model],
             set: {
               aliases: (fixture.aliases ?? []).map(normalizePhrase),
               minVoltage: fixture.minVoltage ?? null,
               maxVoltage: fixture.maxVoltage ?? null,
+              warrantyMonths: FIXTURE_WARRANTY_MONTHS,
             },
           });
       }
@@ -942,10 +1010,15 @@ async function main(): Promise<void> {
             aliases: (accessory.aliases ?? []).map(normalizePhrase),
             id: newId(),
             brandId: brand!.id,
+            warrantyMonths: accessoryWarranty(accessory.kind),
           })
           .onConflictDoUpdate({
             target: [accessories.brandId, accessories.model],
-            set: { tapsV: accessory.tapsV ?? null, gaugeAwg: accessory.gaugeAwg ?? null },
+            set: {
+              tapsV: accessory.tapsV ?? null,
+              gaugeAwg: accessory.gaugeAwg ?? null,
+              warrantyMonths: accessoryWarranty(accessory.kind),
+            },
           });
       }
 
@@ -1034,6 +1107,7 @@ async function main(): Promise<void> {
       await seedDemoPresenter(tx, demo);
       await seedDemoPayments(tx, demo);
       await seedDemoDelivery(tx, demo);
+      await seedDemoCare(tx, demo);
     });
   } finally {
     await pool.end();

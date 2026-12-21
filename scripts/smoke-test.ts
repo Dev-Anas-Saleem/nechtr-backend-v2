@@ -11,7 +11,9 @@
  * sign it as the client; then get paid: invoice the deposit and pay it online as the client
  * (Stripe test webhooks); then deliver: order the parts from the suppliers, run the install job,
  * do the night walkthrough and the client's sign-off, make the handover pack, and record the
- * final invoice it drafts paid by check; then take a lead from a website form, book a night demo, convert the lead
+ * final invoice it drafts paid by check; then keep the client: read the asset register made at
+ * sign-off, sell a service plan, run a maintenance visit (checklist, work log, a warranty claim)
+ * and make its report; then take a lead from a website form, book a night demo, convert the lead
  * into a client and project, and read the team calendar feed.
  * Prints each step.
  *
@@ -199,6 +201,7 @@ async function main(): Promise<void> {
   const depositPaid = await gettingPaid(project.id as string, proposalId);
 
   await delivery(project.id as string, proposalId, depositPaid);
+  await clientCare(project.id as string);
   await leadsAndBooking();
   console.log('\nAll steps passed.');
 }
@@ -1161,6 +1164,100 @@ async function delivery(
   step(
     `The sign-off drafted the final invoice (${money(final.totalCents)}); recorded the client's check`,
     `invoice ${settled.number}: ${settled.status}`,
+  );
+}
+
+/**
+ * Keeping the client: the asset register the sign-off made (with warranties), a service plan
+ * sold to the client (its invoice drafted, project to in_service), a maintenance visit opened,
+ * booked, worked (checklist, work log, a warranty claim) and completed, and its report.
+ */
+async function clientCare(projectId: string): Promise<void> {
+  const assets = await until(async () => {
+    const list = (await call('GET', `/v1/projects/${projectId}/assets`)) as unknown as Json[];
+
+    return list.length > 0 ? list : undefined;
+  });
+  const first = assets[0]!;
+
+  step(
+    'The sign-off filled the asset register',
+    assets
+      .map(
+        (asset) =>
+          `${asset.name}${asset.label ? ` (${asset.label})` : ''}: workmanship warranty to ${asset.laborWarranty.endsOn ?? 'none'}`,
+      )
+      .join('\n  '),
+  );
+
+  const plans = (await call('GET', '/v1/service-plans')) as unknown as Json[];
+  const plan =
+    plans[0] ??
+    (await call('POST', '/v1/service-plans', {
+      name: 'Care Plus',
+      visitsPerYear: 2,
+      priceCents: 29900,
+    }));
+  const agreement = await call('POST', `/v1/projects/${projectId}/service-agreements`, {
+    planId: plan.id,
+  });
+  const project = await call('GET', `/v1/projects/${projectId}`);
+
+  step(
+    `Sold the client the ${agreement.planName} plan (${money(agreement.priceCents)} a year)`,
+    `first visit due ${agreement.nextVisitDueOn}; invoice ${agreement.invoiceId} drafted; project is now ${project.stage}`,
+  );
+
+  // The worker opens it a few weeks before it is due; open it now instead.
+  const opened = await call('POST', `/v1/service-agreements/${agreement.id}/visits`, {});
+  // Two weeks out, clear of the install day.
+  const start = new Date(Date.now() + 14 * 24 * 3600 * 1000);
+
+  start.setUTCHours(15, 0, 0, 0);
+
+  const visit = await call('POST', `/v1/service-visits/${opened.id}/schedule`, {
+    startsAt: start.toISOString(),
+    endsAt: new Date(start.getTime() + 2 * 3600 * 1000).toISOString(),
+  });
+
+  step('Opened and booked the maintenance visit', `${visit.title}, ${visit.appointment.startsAt}`);
+
+  for (const item of visit.checklist as Json[]) {
+    await call('PATCH', `/v1/service-visits/${visit.id}/checklist/${item.id}`, { done: true });
+  }
+
+  await call('POST', `/v1/service-visits/${visit.id}/items`, {
+    assetId: first.id,
+    action: 'cleaned',
+    notes: 'Lens cleaned, plants trimmed back',
+  });
+
+  const claim = await call('POST', `/v1/assets/${first.id}/warranty-claims`, {
+    cover: 'labor',
+    issue: 'Loose connection at the fixture',
+    visitId: visit.id,
+  });
+
+  step(
+    'Worked the visit: checklist ticked, work logged, a warranty claim opened',
+    `${visit.checklist.length} step(s); claim ${claim.status}, ${claim.inWarranty ? 'under warranty' : 'out of warranty'}`,
+  );
+
+  const current = await call('GET', `/v1/service-visits/${visit.id}`);
+  const done = await call('POST', `/v1/service-visits/${visit.id}/complete`, {
+    version: current.version,
+    summary: 'Cleaned and checked every light; tightened one connection under warranty.',
+  });
+  const report = await until(async () => {
+    const document = await call('GET', `/v1/documents/${done.documentId}`);
+
+    return document.status === 'ready' ? document : undefined;
+  });
+  const after = await call('GET', `/v1/service-agreements/${agreement.id}`);
+
+  step(
+    'Completed the visit and made the report (the client gets a link)',
+    `${report.pageCount} page(s): ${report.downloadUrl}; next visit due ${after.nextVisitDueOn}`,
   );
 }
 
