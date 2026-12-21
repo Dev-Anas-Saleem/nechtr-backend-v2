@@ -39,6 +39,7 @@ const DEFAULTS: Omit<EffectiveSettings, 'companyId'> = {
   minFixtureVoltage: 10,
   maxFixtureVoltage: 15,
   transformerMaxLoadPercent: 80,
+  ordersRequireDeposit: true,
   proposalTerms: null,
   warrantyTerms: null,
   businessHours: [],
@@ -62,6 +63,7 @@ const EDITABLE = [
   'minFixtureVoltage',
   'maxFixtureVoltage',
   'transformerMaxLoadPercent',
+  'ordersRequireDeposit',
   'proposalTerms',
   'warrantyTerms',
   'businessHours',
@@ -84,6 +86,7 @@ const REQUIRED = new Set<string>([
   'minFixtureVoltage',
   'maxFixtureVoltage',
   'transformerMaxLoadPercent',
+  'ordersRequireDeposit',
   'businessHours',
 ]);
 
@@ -258,6 +261,7 @@ export class CompanySettingsService {
       minFixtureVoltage: row.minFixtureVoltage,
       maxFixtureVoltage: row.maxFixtureVoltage,
       transformerMaxLoadPercent: row.transformerMaxLoadPercent,
+      ordersRequireDeposit: row.ordersRequireDeposit,
       proposalTerms: row.proposalTerms,
       warrantyTerms: row.warrantyTerms,
       businessHours: row.businessHours,

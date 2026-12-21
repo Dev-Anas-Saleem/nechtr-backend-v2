@@ -100,6 +100,8 @@ export const companySettings = pgTable(
       .notNull()
       .default(15),
     transformerMaxLoadPercent: integer('transformer_max_load_percent').notNull().default(80),
+    /** Supplier orders can only be sent once the signed proposal's deposit is paid. */
+    ordersRequireDeposit: boolean('orders_require_deposit').notNull().default(true),
     proposalTerms: text('proposal_terms'),
     warrantyTerms: text('warranty_terms'),
     businessHours: jsonb('business_hours').$type<BusinessHours[]>().notNull().default([]),

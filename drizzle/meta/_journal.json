@@ -386,6 +386,20 @@
       "when": 1797821764183,
       "tag": "0054_company_suspension",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797833416289,
+      "tag": "0055_purchase_orders",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797833422245,
+      "tag": "0056_purchase_orders_rls",
+      "breakpoints": true
     }
   ]
 }

@@ -41,6 +41,8 @@ import {
   proposalOptions,
   proposals,
   proposalSignatures,
+  purchaseOrderLines,
+  purchaseOrders,
   renders,
   scenes,
   sitePowerSources,
@@ -1314,6 +1316,66 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /payments_invoice_fk/,
+    );
+  });
+
+  it("hides another company's supplier orders and refuses a line on one", async () => {
+    const projectB = newId();
+    const orderB = newId();
+    const supplierId = newId();
+
+    await t.db.system((tx) =>
+      tx.insert(suppliers).values({ id: supplierId, name: `Order supplier ${supplierId}` }),
+    );
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(purchaseOrders).values({
+          id: orderB,
+          companyId: companyB,
+          projectId: projectB,
+          supplierId,
+          number: 1001,
+          currency: 'USD',
+        });
+        await tx.insert(purchaseOrderLines).values({
+          id: newId(),
+          companyId: companyB,
+          orderId: orderB,
+          itemType: 'custom',
+          description: 'Stakes',
+          quantity: 4,
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        orders: await tx.select().from(purchaseOrders),
+        lines: await tx.select().from(purchaseOrderLines),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.orders.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.lines.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A line of company A can't hang off B's order.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(purchaseOrderLines).values({
+            id: newId(),
+            companyId: companyA,
+            orderId: orderB,
+            itemType: 'custom',
+            description: 'Sneaky',
+            quantity: 1,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /purchase_order_lines_order_fk/,
     );
   });
 

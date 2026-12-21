@@ -126,6 +126,13 @@ export class UpdateCompanySettingsDto {
   @Max(100)
   transformerMaxLoadPercent?: number;
 
+  @ApiPropertyOptional({
+    description: "Only send supplier orders once the signed proposal's deposit is paid",
+  })
+  @IsOptional()
+  @IsBoolean()
+  ordersRequireDeposit?: boolean;
+
   @ApiPropertyOptional({ nullable: true, maxLength: 20000 })
   @IsOptional()
   @IsString()
@@ -205,6 +212,9 @@ export class CompanySettingsDto {
 
   @ApiProperty()
   transformerMaxLoadPercent: number;
+
+  @ApiProperty()
+  ordersRequireDeposit: boolean;
 
   @ApiPropertyOptional({ nullable: true })
   proposalTerms: string | null;

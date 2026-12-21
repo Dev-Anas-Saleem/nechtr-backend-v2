@@ -122,77 +122,141 @@ export class InvoicesService {
    * signed for. Proposal prices already include tax, so these invoices carry none of their own.
    */
   async createFromProposal(projectId: string, input: InvoiceFromProposalDto): Promise<InvoiceDto> {
-    return this.db.tenant(async (tx) => {
-      const project = await this.projects.requireInTx(tx, projectId);
-      const proposal = await this.proposals.requireInTx(tx, input.proposalId, true);
+    return this.db.tenant(async (tx) =>
+      this.toDtoInTx(tx, await this.createFromProposalInTx(tx, projectId, input)),
+    );
+  }
 
-      if (proposal.projectId !== projectId) {
-        throw AppError.notFound('proposal');
-      }
+  /** `createFromProposal` inside the caller's transaction (the worker drafts final invoices). */
+  async createFromProposalInTx(
+    tx: Tx,
+    projectId: string,
+    input: InvoiceFromProposalDto,
+  ): Promise<InvoiceRow> {
+    const project = await this.projects.requireInTx(tx, projectId);
+    const proposal = await this.proposals.requireInTx(tx, input.proposalId, true);
 
-      if (viewStatus(proposal) !== 'signed') {
-        throw AppError.conflict(
-          'proposal_not_signed',
-          'Only a signed proposal can be invoiced from. Write an invoice by hand instead.',
-        );
-      }
+    if (proposal.projectId !== projectId) {
+      throw AppError.notFound('proposal');
+    }
 
-      const option = (await this.proposals.optionsOf(tx, proposal.id)).find(
-        (candidate) => candidate.id === proposal.acceptedOptionId,
+    if (viewStatus(proposal) !== 'signed') {
+      throw AppError.conflict(
+        'proposal_not_signed',
+        'Only a signed proposal can be invoiced from. Write an invoice by hand instead.',
       );
+    }
 
-      if (!option?.price) {
-        throw AppError.notFound('option');
-      }
+    const option = (await this.proposals.optionsOf(tx, proposal.id)).find(
+      (candidate) => candidate.id === proposal.acceptedOptionId,
+    );
 
-      const invoiced = await tx
-        .select({ kind: invoices.kind, totalCents: invoices.totalCents })
-        .from(invoices)
-        .where(and(eq(invoices.proposalId, proposal.id), ne(invoices.status, 'void')));
-      const amount = proposalInvoiceAmount(
-        {
-          totalCents: option.price.totalCents,
-          depositCents: option.price.depositCents,
-          invoiced,
-        },
-        input.kind,
-        input.amountCents,
-      );
+    if (!option?.price) {
+      throw AppError.notFound('option');
+    }
 
-      if ('code' in amount) {
-        throw AppError.conflict(amount.code, amount.reason);
-      }
+    const invoiced = await tx
+      .select({ kind: invoices.kind, totalCents: invoices.totalCents })
+      .from(invoices)
+      .where(and(eq(invoices.proposalId, proposal.id), ne(invoices.status, 'void')));
+    const amount = proposalInvoiceAmount(
+      {
+        totalCents: option.price.totalCents,
+        depositCents: option.price.depositCents,
+        invoiced,
+      },
+      input.kind,
+      input.amountCents,
+    );
 
-      const money = (cents: number) => formatMoney(cents, proposal.currency);
-      const invoicedCents = invoiced.reduce((sum, row) => sum + row.totalCents, 0);
-      const what = `proposal ${proposal.number}, ${option.name}`;
-      const description =
-        input.kind === 'deposit'
-          ? `Deposit to start the work (${what})`
-          : input.kind === 'progress'
-            ? `Progress payment (${what})`
-            : invoicedCents > 0
-              ? `Balance of ${money(option.price.totalCents)} (${what}), less ${money(invoicedCents)} invoiced before`
-              : `Lighting installation (${what})`;
-      const titles: Record<typeof input.kind, string> = {
-        deposit: 'Deposit',
-        progress: 'Progress payment',
-        final: invoicedCents > 0 ? 'Final payment' : 'Invoice',
-      };
-      const created = await this.insertInTx(tx, {
-        projectId,
-        propertyId: project.propertyId,
-        proposalId: proposal.id,
-        kind: input.kind,
-        title: `${titles[input.kind]}: ${proposal.title}`,
-        taxRatePercent: 0,
-        ...totalsOf([{ description, quantity: 1, unitPriceCents: amount.amountCents }], 0),
-        notes: input.notes ?? 'Prices include tax as quoted in the signed proposal.',
-        dueOn: input.dueOn ?? null,
-        allowOnlinePayment: true,
-      });
+    if ('code' in amount) {
+      throw AppError.conflict(amount.code, amount.reason);
+    }
 
-      return this.toDtoInTx(tx, created);
+    const money = (cents: number) => formatMoney(cents, proposal.currency);
+    const invoicedCents = invoiced.reduce((sum, row) => sum + row.totalCents, 0);
+    const what = `proposal ${proposal.number}, ${option.name}`;
+    const description =
+      input.kind === 'deposit'
+        ? `Deposit to start the work (${what})`
+        : input.kind === 'progress'
+          ? `Progress payment (${what})`
+          : invoicedCents > 0
+            ? `Balance of ${money(option.price.totalCents)} (${what}), less ${money(invoicedCents)} invoiced before`
+            : `Lighting installation (${what})`;
+    const titles: Record<typeof input.kind, string> = {
+      deposit: 'Deposit',
+      progress: 'Progress payment',
+      final: invoicedCents > 0 ? 'Final payment' : 'Invoice',
+    };
+    const created = await this.insertInTx(tx, {
+      projectId,
+      propertyId: project.propertyId,
+      proposalId: proposal.id,
+      kind: input.kind,
+      title: `${titles[input.kind]}: ${proposal.title}`,
+      taxRatePercent: 0,
+      ...totalsOf([{ description, quantity: 1, unitPriceCents: amount.amountCents }], 0),
+      notes: input.notes ?? 'Prices include tax as quoted in the signed proposal.',
+      dueOn: input.dueOn ?? null,
+      allowOnlinePayment: true,
+    });
+
+    return created;
+  }
+
+  /**
+   * For supplier orders: whether the deposit of the project's signed proposal is paid. Counts
+   * every payment on the proposal's invoices, so a deposit paid on a larger invoice counts too.
+   * Nothing is due when no proposal is signed or the signed option asks for no deposit.
+   */
+  async depositStatusInTx(
+    tx: Tx,
+    projectId: string,
+  ): Promise<{ due: boolean; paid: boolean; depositCents: number; paidCents: number }> {
+    const signed = await this.proposals.signedForProjectInTx(tx, projectId);
+    const depositCents = signed?.option.price?.depositCents ?? 0;
+
+    if (!signed || depositCents <= 0) {
+      return { due: false, paid: true, depositCents: 0, paidCents: 0 };
+    }
+
+    const [row] = await tx
+      .select({ paid: sql<number>`coalesce(sum(${invoices.amountPaidCents}), 0)::int` })
+      .from(invoices)
+      .where(and(eq(invoices.proposalId, signed.proposal.id), ne(invoices.status, 'void')));
+    const paidCents = row?.paid ?? 0;
+
+    return { due: true, paid: paidCents >= depositCents, depositCents, paidCents };
+  }
+
+  /**
+   * For handovers: drafts the final invoice for what is left of the signed proposal, once. Does
+   * nothing when no proposal is signed, nothing is left to bill, or a final invoice exists.
+   */
+  async draftFinalInTx(tx: Tx, projectId: string): Promise<InvoiceRow | null> {
+    const signed = await this.proposals.signedForProjectInTx(tx, projectId);
+
+    if (!signed?.option.price) {
+      return null;
+    }
+
+    const existing = await tx
+      .select({ kind: invoices.kind, totalCents: invoices.totalCents })
+      .from(invoices)
+      .where(and(eq(invoices.proposalId, signed.proposal.id), ne(invoices.status, 'void')));
+    const invoicedCents = existing.reduce((sum, row) => sum + row.totalCents, 0);
+
+    if (
+      existing.some((row) => row.kind === 'final') ||
+      invoicedCents >= signed.option.price.totalCents
+    ) {
+      return null;
+    }
+
+    return this.createFromProposalInTx(tx, projectId, {
+      proposalId: signed.proposal.id,
+      kind: 'final',
     });
   }
 
@@ -798,7 +862,8 @@ export class InvoicesService {
     },
   ): Promise<InvoiceRow> {
     const { companyId } = this.context.requireTenant();
-    const actor = this.context.requireActor();
+    // Null in the worker, which drafts final invoices after a handover.
+    const userId = this.context.actor?.userId ?? null;
     const settings = await this.settings.getInTx(tx);
     const client = input.propertyId
       ? (await this.customers.clientSummaries(tx, [input.propertyId])).get(input.propertyId)
@@ -812,8 +877,8 @@ export class InvoicesService {
         companyId,
         customerId: client?.customerId ?? null,
         currency: settings.currency,
-        createdBy: actor.userId,
-        updatedBy: actor.userId,
+        createdBy: userId,
+        updatedBy: userId,
       })
       .returning();
 

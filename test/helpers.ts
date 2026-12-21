@@ -23,6 +23,7 @@ import { EmailSender } from '../src/modules/notifications/channels/email-sender.
 import { SmsSender } from '../src/modules/notifications/channels/sms-sender.js';
 import { NotificationsWorkerModule } from '../src/modules/notifications/notifications.module.js';
 import { PushSender } from '../src/modules/notifications/push-sender.js';
+import { OrdersWorkerModule } from '../src/modules/orders/orders.module.js';
 import { PaymentsWorkerModule } from '../src/modules/payments/payments.module.js';
 import { PlanWorkerModule } from '../src/modules/plan/plan.module.js';
 import { ProposalsWorkerModule } from '../src/modules/proposals/proposals.module.js';
@@ -87,6 +88,7 @@ export async function createTestApp(
           SchedulingWorkerModule,
           VideosWorkerModule,
           PaymentsWorkerModule,
+          OrdersWorkerModule,
           WebhooksWorkerModule,
         ]
       : [AppModule],

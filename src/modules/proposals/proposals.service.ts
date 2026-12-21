@@ -450,6 +450,32 @@ export class ProposalsService {
     return row;
   }
 
+  /**
+   * For delivery (orders, invoices): the project's signed proposal with the option the client
+   * chose. The latest signed one, when a revision was signed too. Null when none is signed.
+   */
+  async signedForProjectInTx(
+    tx: Tx,
+    projectId: string,
+  ): Promise<{ proposal: ProposalRow; option: ProposalOptionRow } | null> {
+    const [proposal] = await tx
+      .select()
+      .from(proposals)
+      .where(and(eq(proposals.projectId, projectId), eq(proposals.status, 'signed')))
+      .orderBy(desc(proposals.signedAt), desc(proposals.id))
+      .limit(1);
+
+    if (!proposal) {
+      return null;
+    }
+
+    const option = (await this.optionsOf(tx, proposal.id)).find(
+      (candidate) => candidate.id === proposal.acceptedOptionId,
+    );
+
+    return option ? { proposal, option } : null;
+  }
+
   async optionsOf(tx: Tx, proposalId: string): Promise<ProposalOptionRow[]> {
     return tx
       .select()

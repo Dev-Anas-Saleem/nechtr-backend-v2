@@ -121,6 +121,23 @@ export interface DomainEventMap {
     customerName: string | null;
     issuedBy: string | null;
   };
+  /** A supplier order was placed (emailed, or marked sent). Moves the project to ordered. */
+  'order.placed': {
+    orderId: string;
+    number: number;
+    supplierId: string;
+    supplierName: string;
+    subtotalCents: number;
+    currency: string;
+  };
+  /** Everything on a supplier order has arrived. */
+  'order.delivered': {
+    orderId: string;
+    number: number;
+    supplierName: string;
+    /** Who placed it, to tell them. */
+    sentBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;
