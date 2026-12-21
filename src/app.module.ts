@@ -17,6 +17,7 @@ import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
+import { PaymentsModule } from './modules/payments/payments.module.js';
 import { PlanModule } from './modules/plan/plan.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { ProposalsModule } from './modules/proposals/proposals.module.js';
@@ -58,6 +59,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     SchedulingModule,
     VideosModule,
     BillingModule,
+    PaymentsModule,
     WebhooksModule,
   ],
 })

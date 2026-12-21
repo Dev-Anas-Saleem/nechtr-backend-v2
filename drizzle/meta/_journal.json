@@ -365,6 +365,20 @@
       "when": 1797820698589,
       "tag": "0051_billing_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797821235079,
+      "tag": "0052_payments",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797821248158,
+      "tag": "0053_payments_rls",
+      "breakpoints": true
     }
   ]
 }

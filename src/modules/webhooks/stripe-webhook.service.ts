@@ -9,6 +9,7 @@ import { DatabaseService } from '../../database/database.service.js';
 import { stripeEvents } from '../../database/schema/index.js';
 import { SubscriptionsService } from '../billing/subscriptions.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
+import { PaymentAccountsService } from '../payments/payment-accounts.service.js';
 import { verifyStripeWebhook, type StripeEventEnvelope } from '../stripe/stripe-webhook.js';
 import { customerIdOf, HANDLED_STRIPE_EVENTS, metadataCompanyId } from './stripe-events.js';
 
@@ -35,6 +36,7 @@ export class StripeWebhookService {
     private readonly context: RequestContext,
     private readonly jobs: JobsService,
     private readonly subscriptions: SubscriptionsService,
+    private readonly accounts: PaymentAccountsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -118,6 +120,10 @@ export class StripeWebhookService {
    * Nechtr put in the object's metadata, else the owner of its Stripe customer.
    */
   private async companyOf(event: StripeEventEnvelope): Promise<string | null> {
+    if (event.account) {
+      return this.accounts.findCompanyByAccount(event.account);
+    }
+
     const fromMetadata = metadataCompanyId(event.object);
 
     if (fromMetadata) {

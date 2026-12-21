@@ -7,6 +7,11 @@ export const HANDLED_STRIPE_EVENTS = new Set([
   'customer.subscription.created',
   'customer.subscription.updated',
   'customer.subscription.deleted',
+  'account.updated',
+  'checkout.session.completed',
+  'checkout.session.async_payment_succeeded',
+  'checkout.session.async_payment_failed',
+  'charge.refunded',
 ]);
 
 export interface StripeEventPayload extends Record<string, unknown> {

@@ -59,6 +59,9 @@ export class ClientLinkDto {
   proposalId: string | null;
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
+  invoiceId: string | null;
+
+  @ApiPropertyOptional({ format: 'uuid', nullable: true })
   customerId: string | null;
 
   @ApiProperty()

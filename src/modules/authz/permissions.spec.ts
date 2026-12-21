@@ -56,6 +56,14 @@ describe('RBAC', () => {
     expect(roleHasPermissions('sales', ['proposal.edit', 'proposal.send'])).toBe(true);
   });
 
+  it('lets sales bill clients, and only admins record payments by hand', () => {
+    expect(roleHasPermissions('viewer', ['invoice.read'])).toBe(true);
+    expect(roleHasPermissions('installer', ['invoice.read'])).toBe(false);
+    expect(roleHasPermissions('sales', ['invoice.edit', 'invoice.send'])).toBe(true);
+    expect(roleHasPermissions('designer', ['payment.record'])).toBe(false);
+    expect(roleHasPermissions('admin', ['payment.record'])).toBe(true);
+  });
+
   it('lets installers read the lighting plan, and sales draw it', () => {
     expect(roleHasPermissions('installer', ['plan.read'])).toBe(true);
     expect(roleHasPermissions('installer', ['plan.edit'])).toBe(false);

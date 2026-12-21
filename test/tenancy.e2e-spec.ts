@@ -22,12 +22,15 @@ import {
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  invoices,
   leads,
   leadSources,
   lightingPlans,
   mediaAssets,
   messages,
   notifications,
+  paymentAccounts,
+  payments,
   planFixtures,
   planRunFixtures,
   plans,
@@ -1244,6 +1247,73 @@ describe('tenant isolation (row-level security)', () => {
         userId: null,
       }),
       /permission denied/,
+    );
+  });
+
+  it("hides another company's invoices, payments and payment account, and refuses paying B's invoice", async () => {
+    const projectB = newId();
+    const invoiceB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(invoices).values({
+          id: invoiceB,
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'other',
+          title: 'B invoice',
+          currency: 'USD',
+          totalCents: 1000,
+        });
+        await tx.insert(payments).values({
+          id: newId(),
+          companyId: companyB,
+          invoiceId: invoiceB,
+          amountCents: 1000,
+          currency: 'USD',
+          method: 'cash',
+          status: 'succeeded',
+          receivedAt: new Date(),
+        });
+        await tx
+          .insert(paymentAccounts)
+          .values({ companyId: companyB, stripeAccountId: `acct_${newId()}`, country: 'US' })
+          .onConflictDoNothing();
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        invoices: await tx.select().from(invoices),
+        payments: await tx.select().from(payments),
+        accounts: await tx.select().from(paymentAccounts),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.invoices.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.payments.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.accounts.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A payment of company A can't point at B's invoice.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(payments).values({
+            id: newId(),
+            companyId: companyA,
+            invoiceId: invoiceB,
+            amountCents: 1000,
+            currency: 'USD',
+            method: 'cash',
+            status: 'succeeded',
+            receivedAt: new Date(),
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /payments_invoice_fk/,
     );
   });
 

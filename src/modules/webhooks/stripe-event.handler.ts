@@ -13,6 +13,15 @@ import {
   type JobContext,
   type JobHandler,
 } from '../jobs/job-handler.js';
+import {
+  InvoicesService,
+  type StripeChargeObject,
+  type StripeCheckoutSessionObject,
+} from '../payments/invoices.service.js';
+import {
+  PaymentAccountsService,
+  type StripeAccountObject,
+} from '../payments/payment-accounts.service.js';
 import type { StripeEventPayload } from './stripe-events.js';
 
 type StoredEvent = typeof stripeEvents.$inferSelect;
@@ -24,7 +33,11 @@ type StoredEvent = typeof stripeEvents.$inferSelect;
 @Injectable()
 @JobHandlerFor('stripe.event')
 export class StripeEventHandler implements JobHandler<StripeEventPayload> {
-  constructor(private readonly subscriptions: SubscriptionsService) {}
+  constructor(
+    private readonly subscriptions: SubscriptionsService,
+    private readonly accounts: PaymentAccountsService,
+    private readonly invoices: InvoicesService,
+  ) {}
 
   async handle(ctx: JobContext<StripeEventPayload>): Promise<Record<string, unknown>> {
     const { eventId } = ctx.job.payload;
@@ -63,8 +76,26 @@ export class StripeEventHandler implements JobHandler<StripeEventPayload> {
           object as unknown as StripeSubscriptionObject,
           event.stripeCreatedAt,
         );
+      case 'account.updated':
+        return this.accounts.applyStripeAccountInTx(
+          tx,
+          object as unknown as StripeAccountObject,
+          event.stripeCreatedAt,
+        );
+      case 'checkout.session.completed':
+        return this.invoices.applyCheckoutInTx(tx, session(object), 'completed');
+      case 'checkout.session.async_payment_succeeded':
+        return this.invoices.applyCheckoutInTx(tx, session(object), 'async_succeeded');
+      case 'checkout.session.async_payment_failed':
+        return this.invoices.applyCheckoutInTx(tx, session(object), 'async_failed');
+      case 'charge.refunded':
+        return this.invoices.applyRefundInTx(tx, object as unknown as StripeChargeObject);
       default:
         return { ignored: true };
     }
   }
+}
+
+function session(object: Record<string, unknown>): StripeCheckoutSessionObject {
+  return object as unknown as StripeCheckoutSessionObject;
 }

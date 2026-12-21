@@ -89,6 +89,38 @@ export interface DomainEventMap {
     outcome: 'completed' | 'no_show';
     leadId: string | null;
   };
+  /** An invoice was numbered and frozen; the client can pay it. */
+  'invoice.issued': {
+    invoiceId: string;
+    number: number;
+    kind: string;
+    totalCents: number;
+    currency: string;
+    customerId: string | null;
+  };
+  /** Money came in on an invoice: online (Stripe) or recorded by the office. */
+  'payment.received': {
+    paymentId: string;
+    invoiceId: string;
+    number: number;
+    amountCents: number;
+    currency: string;
+    method: string;
+    online: boolean;
+    customerName: string | null;
+    /** Who issued the invoice, to tell them. */
+    issuedBy: string | null;
+  };
+  /** An invoice is paid in full. */
+  'invoice.paid': {
+    invoiceId: string;
+    number: number;
+    kind: string;
+    totalCents: number;
+    currency: string;
+    customerName: string | null;
+    issuedBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;
