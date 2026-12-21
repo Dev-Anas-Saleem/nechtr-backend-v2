@@ -8,6 +8,7 @@ import { CareReminderNotifier } from './care-reminder.subscriber.js';
 import { EmailSender, LogEmailSender, SesEmailSender } from './channels/email-sender.js';
 import { LogSmsSender, SmsSender, TwilioSmsSender } from './channels/sms-sender.js';
 import { ClientViewedNotifier } from './client-viewed.subscriber.js';
+import { ControllerStatusNotifier } from './controller-status.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
 import { LeadArrivedNotifier } from './lead-arrived.subscriber.js';
 import { MessageSendHandler } from './message-send.handler.js';
@@ -46,6 +47,7 @@ export class NotificationsModule {}
     PaymentReceivedNotifier,
     OrderDeliveredNotifier,
     CareReminderNotifier,
+    ControllerStatusNotifier,
     MessageSendHandler,
     UserNotifier,
     {

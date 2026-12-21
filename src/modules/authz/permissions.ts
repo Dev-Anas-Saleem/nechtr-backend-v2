@@ -66,6 +66,9 @@ export const PERMISSIONS = [
   'service.read',
   'service.work',
   'service.manage',
+  'control.read',
+  'control.operate',
+  'control.manage',
   'job.read',
   'audit.read',
 ] as const;
@@ -76,7 +79,7 @@ export type Permission = (typeof PERMISSIONS)[number];
  * the team calendar and how to reach the client, but no prices or sales leads. They work their
  * install jobs (checklists, photos, materials, as-built changes, aiming, punch list and the
  * client's sign-off) and the service visits they are booked on, and keep the asset register up
- * to date. Service agreements carry prices, so they don't see those. Not part of the viewer-to-owner chain below, because viewers can read BOMs
+ * to date. They link the client's smart controller at the install, set its schedules and test it. Service agreements carry prices, so they don't see those. Not part of the viewer-to-owner chain below, because viewers can read BOMs
  * (which carry prices).
  */
 const INSTALLER: Permission[] = [
@@ -92,6 +95,9 @@ const INSTALLER: Permission[] = [
   'asset.edit',
   'service.read',
   'service.work',
+  'control.read',
+  'control.operate',
+  'control.manage',
   'job.read',
 ];
 const VIEWER: Permission[] = [
@@ -111,6 +117,7 @@ const VIEWER: Permission[] = [
   'asset.read',
   'agreement.read',
   'service.read',
+  'control.read',
   'job.read',
 ];
 const SALES: Permission[] = [
@@ -135,8 +142,15 @@ const SALES: Permission[] = [
   'agreement.edit',
   'service.work',
   'service.manage',
+  'control.operate',
 ];
-const DESIGNER: Permission[] = [...SALES, 'project.edit', 'install.manage', 'warranty.manage'];
+const DESIGNER: Permission[] = [
+  ...SALES,
+  'project.edit',
+  'install.manage',
+  'warranty.manage',
+  'control.manage',
+];
 const ADMIN: Permission[] = [
   ...DESIGNER,
   'company.settings.edit',

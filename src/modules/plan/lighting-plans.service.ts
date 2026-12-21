@@ -1,5 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -7,6 +7,7 @@ import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import {
   lightingPlans,
+  planZones,
   siteWireRunFixtures,
   siteWireRuns,
   type PlanBaseKind,
@@ -321,6 +322,24 @@ export class LightingPlansService {
     }
 
     return row;
+  }
+
+  /**
+   * For other modules: the zone of a project's lighting plan with this id, or null (no plan, or
+   * the zone is on another project's plan). Smart controls match controller zones to it.
+   */
+  async zoneInTx(
+    tx: Tx,
+    projectId: string,
+    zoneId: string,
+  ): Promise<{ id: string; name: string } | null> {
+    const [zone] = await tx
+      .select({ id: planZones.id, name: planZones.name })
+      .from(planZones)
+      .innerJoin(lightingPlans, eq(lightingPlans.id, planZones.planId))
+      .where(and(eq(planZones.id, zoneId), eq(lightingPlans.projectId, projectId)));
+
+    return zone ?? null;
   }
 
   /** Marks the plan changed when something drawn on it changes. */
