@@ -19,3 +19,4 @@ export * from './plan.js';
 export * from './leads.js';
 export * from './scheduling.js';
 export * from './videos.js';
+export * from './billing.js';

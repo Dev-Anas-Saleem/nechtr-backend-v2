@@ -14,6 +14,7 @@ import {
   companies,
   companyNicknames,
   companySettings,
+  companySubscriptions,
   companySuppliers,
   customers,
   designVideos,
@@ -29,6 +30,7 @@ import {
   notifications,
   planFixtures,
   planRunFixtures,
+  plans,
   planWireRuns,
   planZones,
   projects,
@@ -44,7 +46,9 @@ import {
   siteTransformers,
   siteWireRunFixtures,
   siteWireRuns,
+  stripeEvents,
   suppliers,
+  usageCounters,
   videoPresenters,
   voiceCaptures,
 } from '../src/database/schema/index.js';
@@ -1183,6 +1187,64 @@ describe('tenant isolation (row-level security)', () => {
         userId: null,
       }),
     ).resolves.toBeDefined();
+  });
+
+  it("hides another company's subscription, usage and Stripe events, and keeps plans staff-only", async () => {
+    const [plan] = await t.db.system((tx) => tx.select().from(plans).limit(1));
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx
+          .insert(companySubscriptions)
+          .values({ companyId: companyB, planId: plan!.id, status: 'active' })
+          .onConflictDoNothing();
+        await tx
+          .insert(usageCounters)
+          .values({ companyId: companyB, metric: 'render', period: '2026-12', count: 3 })
+          .onConflictDoNothing();
+        await tx.insert(stripeEvents).values({
+          id: `evt_${newId()}`,
+          companyId: companyB,
+          type: 'customer.subscription.updated',
+          livemode: false,
+          stripeCreatedAt: new Date(),
+          payload: {},
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => ({
+        subscriptions: await tx.select().from(companySubscriptions),
+        usage: await tx.select().from(usageCounters),
+        events: await tx.select().from(stripeEvents),
+      }),
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.subscriptions.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.usage.every((row) => row.companyId === companyA)).toBe(true);
+    expect(visible.events.every((row) => row.companyId === companyA)).toBe(true);
+
+    // Company A can't give itself B's usage or a free plan change through the app role.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx
+            .insert(usageCounters)
+            .values({ companyId: companyB, metric: 'video', period: '2026-12', count: 0 }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
+    );
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`UPDATE plans SET monthly_price_cents = 0`), {
+        companyId: companyA,
+        userId: null,
+      }),
+      /permission denied/,
+    );
   });
 
   it('keeps the audit log append-only for the app role', async () => {

@@ -12,7 +12,7 @@ import { setupApp } from './setup-app.js';
 async function bootstrap(): Promise<void> {
   loadDotEnv();
 
-  const app = await NestFactory.create(AppModule, { bufferLogs: true });
+  const app = await NestFactory.create(AppModule, { bufferLogs: true, rawBody: true });
 
   setupApp(app);
   const env = app.get<Env>(APP_ENV);

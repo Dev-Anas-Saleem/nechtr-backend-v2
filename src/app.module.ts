@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { CoreModule } from './core.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
+import { BillingModule } from './modules/billing/billing.module.js';
 import { BomModule } from './modules/bom/bom.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ClientLinksModule } from './modules/client-links/client-links.module.js';
@@ -24,6 +25,7 @@ import { SchedulingModule } from './modules/scheduling/scheduling.module.js';
 import { SiteModule } from './modules/site/site.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
 import { VideosModule } from './modules/videos/videos.module.js';
+import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 
 /**
  * The API process. Feature modules (projects, media, catalog, design, rendering, video, BOM,
@@ -55,6 +57,8 @@ import { VideosModule } from './modules/videos/videos.module.js';
     LeadsModule,
     SchedulingModule,
     VideosModule,
+    BillingModule,
+    WebhooksModule,
   ],
 })
 export class AppModule {}

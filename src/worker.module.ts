@@ -10,6 +10,7 @@ import { ProposalsWorkerModule } from './modules/proposals/proposals.module.js';
 import { RenderingWorkerModule } from './modules/rendering/rendering.module.js';
 import { SchedulingWorkerModule } from './modules/scheduling/scheduling.module.js';
 import { VideosWorkerModule } from './modules/videos/videos.module.js';
+import { WebhooksWorkerModule } from './modules/webhooks/webhooks.module.js';
 
 /**
  * The worker process: no HTTP server, runs queued jobs, the outbox relay, the sweeper and the
@@ -27,6 +28,7 @@ import { VideosWorkerModule } from './modules/videos/videos.module.js';
     PlanWorkerModule,
     SchedulingWorkerModule,
     VideosWorkerModule,
+    WebhooksWorkerModule,
   ],
 })
 export class WorkerModule {}

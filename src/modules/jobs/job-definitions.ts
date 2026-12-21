@@ -76,6 +76,13 @@ export const JOB_DEFINITIONS = {
     attemptTimeoutSeconds: 30,
     deadlineSeconds: 3600,
   },
+  /** Applies one Stripe webhook event (subscription changed, client paid, account verified). */
+  'stripe.event': {
+    queue: 'events',
+    maxAttempts: 8,
+    attemptTimeoutSeconds: 60,
+    deadlineSeconds: 86_400,
+  },
   /** Hands one domain event to one subscriber (see events/domain-events.ts). */
   'event.deliver': {
     queue: 'events',

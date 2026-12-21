@@ -13,6 +13,8 @@ export const TEST_ENV_DEFAULTS: Record<string, string> = {
   WORKER_CONCURRENCY: '2',
   REPLICATE_POLL_INTERVAL_MS: '20',
   VIDEO_POLL_INTERVAL_MS: '20',
+  STRIPE_WEBHOOK_SECRET: 'whsec_test_platform',
+  STRIPE_CONNECT_WEBHOOK_SECRET: 'whsec_test_connect',
 };
 
 export function applyTestEnv(): void {

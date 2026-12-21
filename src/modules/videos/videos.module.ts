@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuditModule } from '../audit/audit.module.js';
+import { BillingModule } from '../billing/billing.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
 import { CustomersModule } from '../customers/customers.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
@@ -23,6 +24,7 @@ import { VideosService } from './videos.service.js';
     CompaniesModule,
     MediaModule,
     RenderingModule,
+    BillingModule,
   ],
   controllers: [VideosController, VideoPresentersController],
   providers: [VideosService, VideoPresentersService, HeyGenClient],

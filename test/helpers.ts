@@ -28,13 +28,17 @@ import { ProposalsWorkerModule } from '../src/modules/proposals/proposals.module
 import { RenderingWorkerModule } from '../src/modules/rendering/rendering.module.js';
 import { ReplicateClient } from '../src/modules/rendering/replicate.client.js';
 import { SchedulingWorkerModule } from '../src/modules/scheduling/scheduling.module.js';
+import { signStripeWebhook } from '../src/modules/stripe/stripe-webhook.js';
+import { StripeGateway } from '../src/modules/stripe/stripe.gateway.js';
 import { HeyGenClient } from '../src/modules/videos/heygen.client.js';
 import { VideosWorkerModule } from '../src/modules/videos/videos.module.js';
+import { WebhooksWorkerModule } from '../src/modules/webhooks/webhooks.module.js';
 import { setupApp } from '../src/setup-app.js';
 import { FakeHeyGenClient } from './fakes/fake-heygen.js';
 import { FakeEmailSender, FakeSmsSender } from './fakes/fake-message-senders.js';
 import { FakePushSender } from './fakes/fake-push-sender.js';
 import { FakeReplicateClient } from './fakes/fake-replicate.js';
+import { FakeStripe } from './fakes/fake-stripe.js';
 import { MemoryObjectStorage } from './fakes/memory-object-storage.js';
 
 export interface TestApp {
@@ -52,6 +56,8 @@ export interface TestApp {
   /** Records emails and texts the worker sends. */
   email: FakeEmailSender;
   sms: FakeSmsSender;
+  /** Stands in for Stripe; webhooks are sent with `sendStripeEvent`. */
+  stripe: FakeStripe;
   close: () => Promise<void>;
 }
 
@@ -65,6 +71,7 @@ export async function createTestApp(
   const push = new FakePushSender();
   const email = new FakeEmailSender();
   const sms = new FakeSmsSender();
+  const stripe = new FakeStripe();
   const moduleRef = await Test.createTestingModule({
     imports: options.worker
       ? [
@@ -78,6 +85,7 @@ export async function createTestApp(
           PlanWorkerModule,
           SchedulingWorkerModule,
           VideosWorkerModule,
+          WebhooksWorkerModule,
         ]
       : [AppModule],
     providers: options.providers ?? [],
@@ -94,8 +102,10 @@ export async function createTestApp(
     .useValue(email)
     .overrideProvider(SmsSender)
     .useValue(sms)
+    .overrideProvider(StripeGateway)
+    .useValue(stripe)
     .compile();
-  const app = moduleRef.createNestApplication({ logger: false });
+  const app = moduleRef.createNestApplication({ logger: false, rawBody: true });
 
   setupApp(app);
   await app.init();
@@ -110,6 +120,7 @@ export async function createTestApp(
     push,
     email,
     sms,
+    stripe,
     close: () => app.close(),
   };
 }
@@ -243,4 +254,39 @@ export async function createSceneWithPhoto(
     .expect(200);
 
   return { projectId, sceneId, photoId: media.id };
+}
+
+let stripeEventSequence = 0;
+
+/**
+ * Sends a signed Stripe webhook to the API, as Stripe would. `account` makes it a Connect event
+ * (signed with the Connect endpoint's secret). Returns the response body.
+ */
+export async function sendStripeEvent(
+  t: TestApp,
+  type: string,
+  object: Record<string, unknown>,
+  options: { account?: string; id?: string; created?: Date } = {},
+): Promise<{ received: boolean; handled: boolean; duplicate?: boolean }> {
+  stripeEventSequence += 1;
+  const payload = JSON.stringify({
+    id: options.id ?? `evt_test_${Date.now().toString(36)}_${stripeEventSequence}`,
+    object: 'event',
+    type,
+    account: options.account,
+    livemode: false,
+    created: Math.floor((options.created ?? new Date()).getTime() / 1000),
+    data: { object },
+  });
+  const secret = options.account
+    ? process.env.STRIPE_CONNECT_WEBHOOK_SECRET!
+    : process.env.STRIPE_WEBHOOK_SECRET!;
+  const res = await t.http
+    .post('/v1/webhooks/stripe')
+    .set('Content-Type', 'application/json')
+    .set('Stripe-Signature', signStripeWebhook(payload, secret))
+    .send(payload)
+    .expect(200);
+
+  return res.body as { received: boolean; handled: boolean; duplicate?: boolean };
 }

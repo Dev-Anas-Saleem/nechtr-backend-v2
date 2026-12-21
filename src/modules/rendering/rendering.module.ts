@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { AuditModule } from '../audit/audit.module.js';
+import { BillingModule } from '../billing/billing.module.js';
 import { DesignModule } from '../design/design.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { MediaModule } from '../media/media.module.js';
@@ -12,7 +13,7 @@ import { ReplicateClient } from './replicate.client.js';
 
 /** Night renders: API routes to request and read them. */
 @Module({
-  imports: [AuditModule, JobsModule, ProjectsModule, MediaModule, DesignModule],
+  imports: [AuditModule, JobsModule, ProjectsModule, MediaModule, DesignModule, BillingModule],
   controllers: [RendersController],
   providers: [RendersService, ReplicateClient],
   exports: [ReplicateClient],
