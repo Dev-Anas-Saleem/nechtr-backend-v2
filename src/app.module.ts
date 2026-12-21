@@ -11,6 +11,7 @@ import { CompaniesModule } from './modules/companies/companies.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
 import { DesignModule } from './modules/design/design.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
+import { HandoversModule } from './modules/handovers/handovers.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
 import { InstallsModule } from './modules/installs/installs.module.js';
@@ -64,6 +65,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     PaymentsModule,
     OrdersModule,
     InstallsModule,
+    HandoversModule,
     WebhooksModule,
   ],
 })

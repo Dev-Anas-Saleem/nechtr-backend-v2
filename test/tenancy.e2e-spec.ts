@@ -21,9 +21,12 @@ import {
   customers,
   designVideos,
   documents,
+  fixtureAiming,
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  handovers,
+  handoverSignoffs,
   installChecklistItems,
   installCrew,
   installJobs,
@@ -48,6 +51,7 @@ import {
   proposalOptions,
   proposals,
   proposalSignatures,
+  punchItems,
   purchaseOrderLines,
   purchaseOrders,
   renders,
@@ -1460,6 +1464,95 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /install_checklist_items_job_fk/,
+    );
+  });
+
+  it("hides another company's handovers and keeps sign-offs unchangeable", async () => {
+    const projectB = newId();
+    const jobB = newId();
+    const handoverB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B handover' });
+        await tx.insert(installJobs).values({
+          id: jobB,
+          companyId: companyB,
+          projectId: projectB,
+          title: 'Install: B',
+        });
+        await tx.insert(handovers).values({
+          id: handoverB,
+          companyId: companyB,
+          projectId: projectB,
+          installJobId: jobB,
+        });
+        await tx.insert(fixtureAiming).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          planFixtureId: newId(),
+          aimDeg: 90,
+        });
+        await tx.insert(punchItems).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          title: 'Re-aim',
+        });
+        await tx.insert(handoverSignoffs).values({
+          id: newId(),
+          companyId: companyB,
+          handoverId: handoverB,
+          signerName: 'B client',
+          method: 'typed',
+          consentText: 'I agree',
+          summarySha256: '0'.repeat(64),
+          signedBy: newId(),
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: handovers.companyId }).from(handovers)),
+        ...(await tx.select({ companyId: fixtureAiming.companyId }).from(fixtureAiming)),
+        ...(await tx.select({ companyId: punchItems.companyId }).from(punchItems)),
+        ...(await tx.select({ companyId: handoverSignoffs.companyId }).from(handoverSignoffs)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A punch item of company A can't hang off B's handover.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(punchItems).values({
+            id: newId(),
+            companyId: companyA,
+            handoverId: handoverB,
+            title: 'Sneaky',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /punch_items_handover_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.execute(sql`UPDATE handover_signoffs SET signer_name = 'Someone else'`),
+        { companyId: companyB, userId: null },
+      ),
+      /permission denied/,
+    );
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`DELETE FROM handover_signoffs`), {
+        companyId: companyB,
+        userId: null,
+      }),
+      /permission denied/,
     );
   });
 

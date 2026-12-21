@@ -145,6 +145,15 @@ export interface DomainEventMap {
     asBuiltChanges: number;
     completedBy: string | null;
   };
+  /** The client signed off the walkthrough; the handover pack is on its way. */
+  'handover.completed': {
+    handoverId: string;
+    installJobId: string;
+    signerName: string;
+    openPunchItems: number;
+    documentId: string;
+    completedBy: string;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

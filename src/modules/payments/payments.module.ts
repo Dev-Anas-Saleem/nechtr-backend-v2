@@ -10,6 +10,7 @@ import { MediaModule } from '../media/media.module.js';
 import { ProjectsModule } from '../projects/projects.module.js';
 import { ProposalsModule } from '../proposals/proposals.module.js';
 import { StripeModule } from '../stripe/stripe.module.js';
+import { FinalInvoiceDrafter } from './final-invoice.subscriber.js';
 import { InvoiceDocument } from './invoice.document.js';
 import { InvoicesController, PaymentAccountController } from './invoices.controller.js';
 import { InvoicesService } from './invoices.service.js';
@@ -40,9 +41,9 @@ import { PublicInvoicesService } from './public-invoices.service.js';
 })
 export class PaymentsModule {}
 
-/** Payments, worker side: the invoice PDF template. */
+/** Payments, worker side: the invoice PDF template, and the final invoice after the handover. */
 @Module({
   imports: [PaymentsModule, CompaniesModule, MediaModule],
-  providers: [InvoiceDocument],
+  providers: [InvoiceDocument, FinalInvoiceDrafter],
 })
 export class PaymentsWorkerModule {}

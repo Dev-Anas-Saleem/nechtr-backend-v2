@@ -828,6 +828,11 @@ export class InstallJobsService {
     return rows;
   }
 
+  /** For handovers: who was on the crew, lead first. */
+  async crewIdsInTx(tx: Tx, installJobId: string): Promise<string[]> {
+    return (await this.crewOf(tx, installJobId)).map((member) => member.userId);
+  }
+
   /** Whether the current user may work this job: installers only on jobs they are crew on. */
   async requireCrewInTx(tx: Tx, job: InstallJobRow): Promise<void> {
     const { role } = this.context.requireTenant();

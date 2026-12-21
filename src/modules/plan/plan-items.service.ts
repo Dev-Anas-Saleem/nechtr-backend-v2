@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -459,7 +459,8 @@ export class PlanItemsService {
     return tx
       .select({ id: planFixtures.id, fixtureId: planFixtures.fixtureId, label: planFixtures.label })
       .from(planFixtures)
-      .where(eq(planFixtures.planId, plan.id));
+      .where(eq(planFixtures.planId, plan.id))
+      .orderBy(asc(planFixtures.createdAt), asc(planFixtures.id));
   }
 
   // Runs

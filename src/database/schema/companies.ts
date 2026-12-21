@@ -104,6 +104,8 @@ export const companySettings = pgTable(
     ordersRequireDeposit: boolean('orders_require_deposit').notNull().default(true),
     proposalTerms: text('proposal_terms'),
     warrantyTerms: text('warranty_terms'),
+    /** How to look after the lights, printed in the handover pack. */
+    careGuide: text('care_guide'),
     businessHours: jsonb('business_hours').$type<BusinessHours[]>().notNull().default([]),
     contactEmail: text('contact_email'),
     contactPhone: text('contact_phone'),

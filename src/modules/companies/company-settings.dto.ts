@@ -145,6 +145,16 @@ export class UpdateCompanySettingsDto {
   @MaxLength(20000)
   warrantyTerms?: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 20000,
+    description: 'Care guide for the handover pack. Empty uses a built-in one.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(20000)
+  careGuide?: string | null;
+
   @ApiPropertyOptional({ type: [BusinessHoursDto], description: 'A missing day is closed' })
   @IsOptional()
   @ArrayMaxSize(14)
@@ -221,6 +231,9 @@ export class CompanySettingsDto {
 
   @ApiPropertyOptional({ nullable: true })
   warrantyTerms: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  careGuide: string | null;
 
   @ApiProperty({ type: [BusinessHoursDto] })
   businessHours: BusinessHoursDto[];
