@@ -442,6 +442,20 @@
       "when": 1797847630113,
       "tag": "0062_care_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797868557572,
+      "tag": "0063_smart_controls",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797868558461,
+      "tag": "0064_smart_controls_rls",
+      "breakpoints": true
     }
   ]
 }

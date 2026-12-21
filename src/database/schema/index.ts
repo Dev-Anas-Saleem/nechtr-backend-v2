@@ -25,3 +25,4 @@ export * from './orders.js';
 export * from './installs.js';
 export * from './handovers.js';
 export * from './care.js';
+export * from './controls.js';

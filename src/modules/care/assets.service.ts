@@ -211,84 +211,89 @@ export class AssetsService {
   /** Adds an asset by hand: one put in later, or a system that was there before. */
   async create(propertyId: string, input: CreateAssetDto): Promise<AssetDto> {
     return this.db.tenant(async (tx) => {
-      const id = input.id ?? newId();
-      const clock = await this.clockInTx(tx);
-      const [replay] = await tx.select().from(installedAssets).where(eq(installedAssets.id, id));
+      const row = await this.createInTx(tx, propertyId, input);
 
-      if (replay) {
-        if (replay.propertyId !== propertyId) {
-          throw AppError.conflict('id_conflict', 'This id is already used. Generate a new one.');
-        }
-
-        return toAssetDto(replay, clock);
-      }
-
-      await this.properties.requireInTx(tx, propertyId);
-
-      if (input.projectId) {
-        const project = await this.projects.requireInTx(tx, input.projectId);
-
-        if (project.propertyId !== propertyId) {
-          throw AppError.conflict('project_wrong_property', 'That project is for another property');
-        }
-      }
-
-      const visit = input.visitId
-        ? await this.visits.requireWorkableInTx(tx, input.visitId, propertyId)
-        : null;
-      const item = await this.catalogItemInTx(tx, input.kind, input);
-      const installedOn = input.installedOn ?? clock.today;
-      const months =
-        input.productWarrantyMonths !== undefined
-          ? input.productWarrantyMonths
-          : item.warrantyMonths;
-      const userId = this.context.requireActor().userId;
-      const [created] = await tx
-        .insert(installedAssets)
-        .values({
-          id,
-          companyId: this.context.requireTenant().companyId,
-          propertyId,
-          projectId: input.projectId ?? visit?.projectId ?? null,
-          kind: input.kind,
-          fixtureId: input.fixtureId ?? null,
-          accessoryId: input.accessoryId ?? null,
-          name: item.name,
-          label: input.label ?? null,
-          serialNumber: input.serialNumber ?? null,
-          installedOn,
-          productWarrantyMonths: months,
-          productWarrantyEndsOn: warrantyEndsOn(installedOn, months),
-          laborWarrantyEndsOn:
-            input.laborWarranty === false
-              ? null
-              : warrantyEndsOn(installedOn, clock.laborWarrantyMonths),
-          settings: input.settings ? mergeSettings({}, input.settings) : {},
-          notes: input.notes ?? null,
-          createdBy: userId,
-          updatedBy: userId,
-        })
-        .returning();
-
-      if (visit) {
-        await this.visits.logItemInTx(tx, visit, {
-          assetId: id,
-          action: 'added',
-          notes: input.notes ?? null,
-        });
-      }
-
-      await this.audit.record(tx, {
-        action: 'asset.created',
-        targetType: 'asset',
-        targetId: id,
-        projectId: created!.projectId,
-        after: pickAudited(created!),
-        metadata: { propertyId, visitId: visit?.id ?? null },
-      });
-
-      return toAssetDto(created!, clock);
+      return toAssetDto(row, await this.clockInTx(tx));
     });
+  }
+
+  /** Adds an asset in the caller's transaction (a controller linked for remote control, too). */
+  async createInTx(tx: Tx, propertyId: string, input: CreateAssetDto): Promise<AssetRow> {
+    const id = input.id ?? newId();
+    const clock = await this.clockInTx(tx);
+    const [replay] = await tx.select().from(installedAssets).where(eq(installedAssets.id, id));
+
+    if (replay) {
+      if (replay.propertyId !== propertyId) {
+        throw AppError.conflict('id_conflict', 'This id is already used. Generate a new one.');
+      }
+
+      return replay;
+    }
+
+    await this.properties.requireInTx(tx, propertyId);
+
+    if (input.projectId) {
+      const project = await this.projects.requireInTx(tx, input.projectId);
+
+      if (project.propertyId !== propertyId) {
+        throw AppError.conflict('project_wrong_property', 'That project is for another property');
+      }
+    }
+
+    const visit = input.visitId
+      ? await this.visits.requireWorkableInTx(tx, input.visitId, propertyId)
+      : null;
+    const item = await this.catalogItemInTx(tx, input.kind, input);
+    const installedOn = input.installedOn ?? clock.today;
+    const months =
+      input.productWarrantyMonths !== undefined ? input.productWarrantyMonths : item.warrantyMonths;
+    const userId = this.context.requireActor().userId;
+    const [created] = await tx
+      .insert(installedAssets)
+      .values({
+        id,
+        companyId: this.context.requireTenant().companyId,
+        propertyId,
+        projectId: input.projectId ?? visit?.projectId ?? null,
+        kind: input.kind,
+        fixtureId: input.fixtureId ?? null,
+        accessoryId: input.accessoryId ?? null,
+        name: item.name,
+        label: input.label ?? null,
+        serialNumber: input.serialNumber ?? null,
+        installedOn,
+        productWarrantyMonths: months,
+        productWarrantyEndsOn: warrantyEndsOn(installedOn, months),
+        laborWarrantyEndsOn:
+          input.laborWarranty === false
+            ? null
+            : warrantyEndsOn(installedOn, clock.laborWarrantyMonths),
+        settings: input.settings ? mergeSettings({}, input.settings) : {},
+        notes: input.notes ?? null,
+        createdBy: userId,
+        updatedBy: userId,
+      })
+      .returning();
+
+    if (visit) {
+      await this.visits.logItemInTx(tx, visit, {
+        assetId: id,
+        action: 'added',
+        notes: input.notes ?? null,
+      });
+    }
+
+    await this.audit.record(tx, {
+      action: 'asset.created',
+      targetType: 'asset',
+      targetId: id,
+      projectId: created!.projectId,
+      after: pickAudited(created!),
+      metadata: { propertyId, visitId: visit?.id ?? null },
+    });
+
+    return created!;
   }
 
   async update(id: string, input: UpdateAssetDto): Promise<AssetDto> {

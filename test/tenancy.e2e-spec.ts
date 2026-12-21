@@ -19,6 +19,9 @@ import {
   companySettings,
   companySubscriptions,
   companySuppliers,
+  controllerCommands,
+  controllerSchedules,
+  controllerZones,
   customers,
   designVideos,
   documents,
@@ -37,6 +40,7 @@ import {
   invoices,
   leads,
   leadSources,
+  lightingControllers,
   lightingPlans,
   mediaAssets,
   messages,
@@ -1713,6 +1717,126 @@ describe('tenant isolation (row-level security)', () => {
           }),
         { companyId: companyA, userId: null },
       ),
+      /permission denied/,
+    );
+  });
+
+  it("hides another company's smart controllers, zones, schedules and commands", async () => {
+    const customerB = newId();
+    const propertyB = newId();
+    const controllerB = newId();
+    const zoneB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(customers).values({ id: customerB, companyId: companyB, name: 'B client' });
+        await tx
+          .insert(properties)
+          .values({ id: propertyB, companyId: companyB, customerId: customerB });
+        await tx.insert(lightingControllers).values({
+          id: controllerB,
+          companyId: companyB,
+          propertyId: propertyB,
+          provider: 'fake',
+          externalId: `fake-tenancy-${controllerB}`,
+          serialNumber: 'FAKE-B',
+          name: 'B hub',
+          timezone: 'America/Chicago',
+        });
+        await tx.insert(controllerZones).values({
+          id: zoneB,
+          companyId: companyB,
+          controllerId: controllerB,
+          channel: 1,
+          name: 'B zone',
+        });
+        await tx.insert(controllerSchedules).values({
+          id: newId(),
+          companyId: companyB,
+          controllerId: controllerB,
+          name: 'B schedule',
+          days: [1],
+          onTrigger: 'sunset',
+          offTrigger: 'time',
+          offTime: '23:00',
+        });
+        await tx.insert(controllerCommands).values({
+          id: newId(),
+          companyId: companyB,
+          controllerId: controllerB,
+          kind: 'refresh',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx
+          .select({ companyId: lightingControllers.companyId })
+          .from(lightingControllers)),
+        ...(await tx.select({ companyId: controllerZones.companyId }).from(controllerZones)),
+        ...(await tx
+          .select({ companyId: controllerSchedules.companyId })
+          .from(controllerSchedules)),
+        ...(await tx.select({ companyId: controllerCommands.companyId }).from(controllerCommands)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // Company A can't hang a zone or a command on B's controller, or link one at B's property.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(controllerZones).values({
+            id: newId(),
+            companyId: companyA,
+            controllerId: controllerB,
+            channel: 2,
+            name: 'Sneaky',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /controller_zones_controller_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(controllerCommands).values({
+            id: newId(),
+            companyId: companyA,
+            controllerId: controllerB,
+            kind: 'all_on',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /controller_commands_controller_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(lightingControllers).values({
+            id: newId(),
+            companyId: companyA,
+            propertyId: propertyB,
+            provider: 'fake',
+            externalId: `fake-tenancy-${newId()}`,
+            serialNumber: 'FAKE-A',
+            name: 'Sneaky',
+            timezone: 'America/Chicago',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /lighting_controllers_property_fk/,
+    );
+    // Controllers are unlinked, never deleted.
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`DELETE FROM lighting_controllers`), {
+        companyId: companyB,
+        userId: null,
+      }),
       /permission denied/,
     );
   });

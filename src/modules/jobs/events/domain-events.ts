@@ -216,6 +216,25 @@ export interface DomainEventMap {
     assets: number;
     clientName: string | null;
   };
+  /** A client's smart controller stopped answering: the lights may not come on tonight. */
+  'controller.offline': {
+    controllerId: string;
+    name: string;
+    propertyId: string;
+    clientName: string | null;
+    offlineSince: string;
+    /** Who linked it, to tell them. */
+    linkedBy: string | null;
+  };
+  /** A controller that was offline answers again. */
+  'controller.online': {
+    controllerId: string;
+    name: string;
+    propertyId: string;
+    clientName: string | null;
+    offlineSince: string;
+    linkedBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

@@ -13,7 +13,8 @@
  * do the night walkthrough and the client's sign-off, make the handover pack, and record the
  * final invoice it drafts paid by check; then keep the client: read the asset register made at
  * sign-off, sell a service plan, run a maintenance visit (checklist, work log, a warranty claim)
- * and make its report; then take a lead from a website form, book a night demo, convert the lead
+ * and make its report; then link the client's smart controller (fake provider), switch its zones
+ * remotely, give it a sunset schedule and preview it; then take a lead from a website form, book a night demo, convert the lead
  * into a client and project, and read the team calendar feed.
  * Prints each step.
  *
@@ -202,6 +203,7 @@ async function main(): Promise<void> {
 
   await delivery(project.id as string, proposalId, depositPaid);
   await clientCare(project.id as string);
+  await smartControls(project.id as string);
   await leadsAndBooking();
   console.log('\nAll steps passed.');
 }
@@ -1258,6 +1260,105 @@ async function clientCare(projectId: string): Promise<void> {
   step(
     'Completed the visit and made the report (the client gets a link)',
     `${report.pageCount} page(s): ${report.downloadUrl}; next visit due ${after.nextVisitDueOn}`,
+  );
+}
+
+/**
+ * Smart controls: link the client's controller with its serial and pairing code (the fake
+ * maker's cloud), see it come online, name a zone, switch zones from the office, save a sunset
+ * schedule, see it reach the controller and preview when the lights come on this week.
+ */
+async function smartControls(projectId: string): Promise<void> {
+  const project = await call('GET', `/v1/projects/${projectId}`);
+  const propertyUrl = `/v1/customers/${project.client.customerId}/properties/${project.propertyId}`;
+  const property = await call('GET', propertyUrl);
+
+  // Sunset schedules need the property on the map (the app sets it from the address).
+  if (property.latitude === null) {
+    await call('PATCH', propertyUrl, {
+      version: property.version,
+      latitude: 30.2672,
+      longitude: -97.7431,
+    });
+  }
+
+  const serialNumber = `FAKE-4CH-${randomUUID().slice(0, 6).toUpperCase()}`;
+  const linked = await call('POST', `/v1/properties/${project.propertyId}/controllers`, {
+    provider: 'fake',
+    serialNumber,
+    pairingCode: '482913',
+    projectId,
+    location: 'Garage wall',
+  });
+  const online = await until(async () => {
+    const controller = await call('GET', `/v1/controllers/${linked.id}`);
+
+    return controller.connection === 'online' ? controller : undefined;
+  });
+
+  step(
+    `Linked the client's controller ${serialNumber}`,
+    `${online.zones.length} zones, ${online.connection}; in the asset register as ${online.assetId}`,
+  );
+
+  const [front, , steps] = online.zones as Json[];
+
+  await call('PATCH', `/v1/controllers/${linked.id}/zones/${front!.id}`, {
+    version: front!.version,
+    name: 'Front walk',
+  });
+
+  const sent = await call('POST', `/v1/controllers/${linked.id}/commands`, {
+    kind: 'set_zones',
+    zones: [
+      { zoneId: front!.id, on: true, level: 70 },
+      { zoneId: steps!.id, on: true },
+    ],
+  });
+  const done = await until(async () => {
+    const commands = (await call(
+      'GET',
+      `/v1/controllers/${linked.id}/commands`,
+    )) as unknown as Json[];
+    const command = commands.find((c) => c.id === sent.id);
+
+    return command && command.status !== 'queued' ? command : undefined;
+  });
+  const lit = await call('GET', `/v1/controllers/${linked.id}`);
+
+  step(
+    `Switched zones from the office: ${done.status}`,
+    (lit.zones as Json[])
+      .map((zone) => `${zone.name} ${zone.on ? `on ${zone.level}%` : 'off'}`)
+      .join(', '),
+  );
+
+  await call('POST', `/v1/controllers/${linked.id}/schedules`, {
+    name: 'Dusk to 11',
+    on: { trigger: 'sunset', offsetMinutes: 15 },
+    off: { trigger: 'time', time: '23:00' },
+    level: 80,
+  });
+
+  const synced = await until(async () => {
+    const controller = await call('GET', `/v1/controllers/${linked.id}`);
+
+    return controller.scheduleSync === 'synced' ? controller : undefined;
+  });
+  const runs = (await call(
+    'GET',
+    `/v1/controllers/${linked.id}/schedule-preview?days=3`,
+  )) as unknown as Json[];
+
+  step(
+    `Saved a sunset schedule; the controller has it (${synced.scheduleSync})`,
+    runs
+      .map((run) =>
+        run.onAt
+          ? `${run.date}: on ${run.onAt}, off ${run.offAt}`
+          : `${run.date}: ${run.note as string}`,
+      )
+      .join('\n  '),
   );
 }
 

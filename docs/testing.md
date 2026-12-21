@@ -79,7 +79,10 @@ issued and paid by check. Then client care: the asset register the sign-off buil
 transformers with warranty dates), a "Care Plus" plan sold for the property (the project moves to
 `in_service` and the first term's invoice is drafted), the first maintenance visit opened and
 booked two weeks out, its checklist ticked, one light cleaned and a labor warranty claim opened
-on it, and the visit completed with its service report PDF sent to the client. It ends with `All steps passed.` and prints the client link,
+on it, and the visit completed with its service report PDF sent to the client. Then smart
+controls: the client's controller linked with a fake serial number and pairing code (it joins the
+asset register and comes online), a zone named, two zones switched on from the office, and a
+"Dusk to 11" sunset schedule pushed to the controller with this week's on and off times. It ends with `All steps passed.` and prints the client link,
 which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
@@ -87,6 +90,10 @@ rules. `db:seed` is safe to run again; it updates the demo data in place.
 
 Email and SMS need no keys either: `EMAIL_PROVIDER=log` and `SMS_PROVIDER=log` (the defaults)
 print each message, with its link, in the worker log as `Email (not sent: ...)`.
+
+Smart controllers need no hardware: outside production the `fake` provider links any serial
+starting with `FAKE-` (pairing code anything but `000000`). See
+[smart controls](architecture/smart-controls.md#providers-the-adapter).
 
 Stripe needs no keys: `STRIPE_PROVIDER=fake` returns fake links, and the smoke test signs its own
 webhooks with `STRIPE_WEBHOOK_SECRET`. For Stripe test mode see

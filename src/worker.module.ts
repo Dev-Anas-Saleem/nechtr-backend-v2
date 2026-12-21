@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { CoreModule } from './core.module.js';
 import { BomWorkerModule } from './modules/bom/bom.module.js';
 import { CareWorkerModule } from './modules/care/care.module.js';
+import { ControlsWorkerModule } from './modules/controls/controls.module.js';
 import { DocumentsWorkerModule } from './modules/documents/documents.module.js';
 import { HandoversWorkerModule } from './modules/handovers/handovers.module.js';
 import { JobsWorkerModule } from './modules/jobs/jobs-worker.module.js';
@@ -36,6 +37,7 @@ import { WebhooksWorkerModule } from './modules/webhooks/webhooks.module.js';
     OrdersWorkerModule,
     HandoversWorkerModule,
     CareWorkerModule,
+    ControlsWorkerModule,
     WebhooksWorkerModule,
   ],
 })

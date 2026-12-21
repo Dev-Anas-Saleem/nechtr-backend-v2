@@ -47,6 +47,7 @@ other's tables. That keeps a later split into services possible.
 | installs      | built  | install jobs, crew, checklists, photos, materials, as-built   |
 | handovers     | built  | night walkthrough, aiming, punch list, sign-off, pack PDF     |
 | care          | built  | asset register, warranties, service plans, visits, reminders  |
+| controls      | built  | smart controllers, zones, schedules, remote control, status   |
 
 ## Request flow
 

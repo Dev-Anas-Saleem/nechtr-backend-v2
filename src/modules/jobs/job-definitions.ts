@@ -10,6 +10,7 @@ export const QUEUES = [
   'notify',
   'documents',
   'events',
+  'control',
   'system',
 ] as const;
 export type QueueName = (typeof QUEUES)[number];
@@ -85,6 +86,23 @@ export const JOB_DEFINITIONS = {
     maxAttempts: 5,
     attemptTimeoutSeconds: 60,
     deadlineSeconds: 86_400,
+  },
+  /**
+   * Sends one command to a client's smart lighting controller through its maker's cloud (switch
+   * zones, push schedules, ask for its state). Seconds; a person may be waiting, so few retries.
+   */
+  'controller.command': {
+    queue: 'control',
+    maxAttempts: 3,
+    attemptTimeoutSeconds: 30,
+    deadlineSeconds: 300,
+  },
+  /** Asks one controller whether it is online and how its zones are (the status scan). */
+  'controller.check': {
+    queue: 'control',
+    maxAttempts: 2,
+    attemptTimeoutSeconds: 30,
+    deadlineSeconds: 600,
   },
   /** Applies one Stripe webhook event (subscription changed, client paid, account verified). */
   'stripe.event': {
