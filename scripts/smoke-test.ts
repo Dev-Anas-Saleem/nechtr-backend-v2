@@ -8,8 +8,10 @@
  * then survey the site, wire it, check voltage drop, apply the fix and put the cable and
  * transformer on the BOM; then draw the top-down lighting plan, send its lengths to the survey and
  * print the installer plan; then write a proposal with good, better and best options, send it, and
- * sign it as the client; then get paid: invoice the deposit, pay it online as the client (Stripe
- * test webhooks) and record the balance paid by check; then take a lead from a website form, book a night demo, convert the lead
+ * sign it as the client; then get paid: invoice the deposit and pay it online as the client
+ * (Stripe test webhooks); then deliver: order the parts from the suppliers, run the install job,
+ * do the night walkthrough and the client's sign-off, make the handover pack, and record the
+ * final invoice it drafts paid by check; then take a lead from a website form, book a night demo, convert the lead
  * into a client and project, and read the team calendar feed.
  * Prints each step.
  *
@@ -194,7 +196,9 @@ async function main(): Promise<void> {
   await foundation(project.id as string, customer.name as string);
   const proposalId = await proposal(project.id as string, bom);
 
-  await gettingPaid(project.id as string, proposalId);
+  const depositPaid = await gettingPaid(project.id as string, proposalId);
+
+  await delivery(project.id as string, proposalId, depositPaid);
   await leadsAndBooking();
   console.log('\nAll steps passed.');
 }
@@ -866,7 +870,7 @@ async function proposal(projectId: string, bom: { id: string; quote: Json }): Pr
  * balance paid by check. With STRIPE_PROVIDER=fake nothing is charged: Stripe's side (account
  * verified, payment made) is sent as signed test webhooks.
  */
-async function gettingPaid(projectId: string, proposalId: string): Promise<void> {
+async function gettingPaid(projectId: string, proposalId: string): Promise<boolean> {
   const subscription = await call('GET', '/v1/billing/subscription');
 
   step(
@@ -884,7 +888,7 @@ async function gettingPaid(projectId: string, proposalId: string): Promise<void>
   } catch (error) {
     step('Skipped online payments', `${String(error).split('\n')[0]} (set STRIPE_PROVIDER=fake)`);
 
-    return;
+    return false;
   }
 
   const account = await call('GET', '/v1/payments/account');
@@ -960,9 +964,191 @@ async function gettingPaid(projectId: string, proposalId: string): Promise<void>
     `${paid.payments.length} payment, ${money(paid.amountPaidCents)}; "${notice.title}"`,
   );
 
-  const final = await call('POST', `/v1/projects/${projectId}/invoices/from-proposal`, {
-    proposalId,
-    kind: 'final',
+  return true;
+}
+
+/**
+ * Deliver: supplier orders from the signed option's parts list (sent once the deposit is paid),
+ * the install job with its crew, checklist, photos and an as-built change, then the night
+ * walkthrough: aiming, a punch item, the client's sign-off, the handover pack, and the final
+ * invoice it drafts, paid by check.
+ */
+async function delivery(
+  projectId: string,
+  proposalId: string,
+  depositPaid: boolean,
+): Promise<void> {
+  if (!depositPaid) {
+    const deposit = await call('POST', `/v1/projects/${projectId}/invoices/from-proposal`, {
+      proposalId,
+      kind: 'deposit',
+    });
+
+    await call('POST', `/v1/invoices/${deposit.id}/issue`);
+    await call('POST', `/v1/invoices/${deposit.id}/payments`, {
+      amountCents: deposit.totalCents,
+      method: 'check',
+      reference: 'Check 1041',
+    });
+    step(
+      'Recorded the deposit paid by check',
+      `invoice ${deposit.number}, ${money(deposit.totalCents)}`,
+    );
+  }
+
+  const drafts = await call('POST', `/v1/projects/${projectId}/orders/from-bom`, {});
+
+  step(
+    `Drafted ${drafts.orders.length} supplier order(s) from the signed option's parts list`,
+    (drafts.orders as Json[])
+      .map(
+        (order) =>
+          `${order.supplier.name}: ${order.lines.length} line(s), ${money(order.subtotalCents)}`,
+      )
+      .concat((drafts.skipped as Json[]).map((line) => `not ordered: ${line.description}`))
+      .join('\n  '),
+  );
+
+  for (const order of drafts.orders as Json[]) {
+    const method = order.supplier.orderEmail ? 'email' : 'none';
+    const sent = await call('POST', `/v1/orders/${order.id}/send`, {
+      version: order.version,
+      method,
+      note: 'Please deliver to the shop before Friday.',
+    });
+    const confirmed = await call('POST', `/v1/orders/${order.id}/confirm`, {
+      version: sent.version,
+      supplierReference: `SO-${sent.number}`,
+    });
+    const received = await call('POST', `/v1/orders/${order.id}/receive`, { all: true });
+
+    step(
+      `Sent order ${sent.number} to ${sent.supplier.name}, confirmed, received`,
+      `${method === 'email' ? `emailed to ${sent.sentTo} (worker log), PDF in the project's documents` : 'phoned in'}; now ${received.status}`,
+    );
+  }
+
+  const me = await call('GET', '/v1/me');
+  const job = await call('POST', `/v1/projects/${projectId}/install-jobs`, {
+    leadId: me.id,
+    notes: 'Side gate code 4411',
+  });
+  const day = new Date(Date.now() + 3 * 24 * 3600 * 1000);
+
+  day.setUTCHours(14, 0, 0, 0);
+
+  const booked = await call('POST', `/v1/install-jobs/${job.id}/days`, {
+    startsAt: day.toISOString(),
+    endsAt: new Date(day.getTime() + 8 * 3600 * 1000).toISOString(),
+  });
+
+  step(
+    'Planned the install job and booked the install day',
+    `${job.checklist.length}-step checklist, ${booked.days.length} day on the calendar; the client is told`,
+  );
+
+  for (const item of job.checklist as Json[]) {
+    await call('PATCH', `/v1/install-jobs/${job.id}/checklist/${item.id}`, { done: true });
+  }
+
+  const photo = SAMPLE_JPEG;
+  const after = await call('POST', `/v1/install-jobs/${job.id}/photos`, {
+    phase: 'after',
+    caption: 'Front of the house, done',
+    contentType: 'image/jpeg',
+    byteSize: photo.byteLength,
+  });
+  const put = await fetch(after.upload.url, {
+    method: 'PUT',
+    headers: after.upload.headers,
+    body: photo,
+  });
+
+  if (!put.ok) {
+    throw new Error(`Upload to storage failed: ${put.status} ${await put.text()}`);
+  }
+
+  await call('POST', `/v1/install-jobs/${job.id}/photos/${after.photo.id}/complete`);
+  await call('POST', `/v1/install-jobs/${job.id}/materials`, {
+    description: '12/2 direct-burial cable',
+    quantity: 140,
+    unit: 'ft',
+  });
+
+  const plan = await call('GET', `/v1/projects/${projectId}/plan`);
+  const moved = (plan.fixtures as Json[])[0]!;
+  let current = await call('POST', `/v1/install-jobs/${job.id}/as-built`, {
+    kind: 'moved',
+    planFixtureId: moved.id,
+    x: moved.x + 2,
+    y: moved.y,
+    note: 'Sprinkler head in the way',
+  });
+
+  current = await call('POST', `/v1/install-jobs/${job.id}/complete`, {
+    version: current.version,
+    notes: 'All runs tested at 11.8-12.4 V',
+  });
+  step(
+    'The crew ticked the checklist, added an after photo, logged cable used and a moved light',
+    `install ${current.status}: ${current.asBuilt.length} as-built change written to the plan`,
+  );
+
+  const handover = await call('POST', `/v1/projects/${projectId}/handover`, {
+    controls: [
+      { name: 'Transformer timer', setting: 'Photocell on at dusk, off at 11 PM' },
+      { name: 'Back yard zone', setting: 'Off after midnight' },
+    ],
+  });
+  const dusk = new Date(day.getTime() + 24 * 3600 * 1000);
+
+  dusk.setUTCHours(1, 30, 0, 0);
+  await call('POST', `/v1/handovers/${handover.id}/walkthrough`, {
+    startsAt: dusk.toISOString(),
+    endsAt: new Date(dusk.getTime() + 3600 * 1000).toISOString(),
+  });
+
+  for (const [index, fixture] of (handover.fixtures as Json[]).entries()) {
+    await call('PUT', `/v1/handovers/${handover.id}/aiming/${fixture.planFixtureId}`, {
+      aimDeg: (index * 45) % 360,
+      beamDeg: 36,
+      brightnessPct: 80,
+      lamp: 'MR16 LED 4 W',
+      colorTempK: 2700,
+    });
+  }
+
+  await call('POST', `/v1/handovers/${handover.id}/punch-items`, {
+    title: 'Trim the boxwood off the walkway light',
+  });
+  step(
+    'Night walkthrough: aimed every light and noted a punch item',
+    `${handover.fixtures.length} fixture(s) aimed; directions written to the plan`,
+  );
+
+  const signed = await call('POST', `/v1/handovers/${handover.id}/sign`, {
+    signerName: 'Pat Johnson',
+    agree: true,
+    acceptOpenItems: true,
+  });
+
+  step(
+    'The client signed off on the tablet (1 punch item left as a follow-up)',
+    `project is now handed_over; summary SHA-256 ${String(signed.signoff.summarySha256).slice(0, 12)}…`,
+  );
+
+  const pack = await until(async () => {
+    const document = await call('GET', `/v1/documents/${signed.documentId}`);
+
+    return document.status === 'ready' ? document : undefined;
+  });
+
+  step('Made the handover pack', `${pack.pageCount} page(s): ${pack.downloadUrl}`);
+
+  const final = await until(async () => {
+    const list = (await call('GET', `/v1/projects/${projectId}/invoices`)) as unknown as Json[];
+
+    return list.find((invoice) => invoice.kind === 'final');
   });
 
   await call('POST', `/v1/invoices/${final.id}/issue`);
@@ -973,7 +1159,7 @@ async function gettingPaid(projectId: string, proposalId: string): Promise<void>
   });
 
   step(
-    `Invoiced the balance (${money(final.totalCents)}) and recorded the client's check`,
+    `The sign-off drafted the final invoice (${money(final.totalCents)}); recorded the client's check`,
     `invoice ${settled.number}: ${settled.status}`,
   );
 }

@@ -68,8 +68,14 @@ the lead into a client, property and project (the demo moves onto the project), 
 calendar feed. Then getting paid: the company's free trial and render count, Stripe onboarding
 (fake), a signed `account.updated` webhook that turns online payments on, a deposit invoice from the
 signed proposal emailed as a link, the homeowner opening it and paying (a signed
-`checkout.session.completed` webhook), the invoice marked paid with a "paid" notification, and the
-balance invoice issued and paid by check. It ends with `All steps passed.` and prints the client link,
+`checkout.session.completed` webhook), and the invoice marked paid with a "paid" notification. Then
+delivery: supplier orders drafted from the signed option's BOM (one per supplier), sent (the
+supplier's email shows in the worker log), confirmed and received; the install job with the
+company checklist and an install day, every step ticked, an after photo, cable used and a moved
+light written to the plan, then completed (`installed`); the handover with timer settings, the
+night walkthrough booked, every light aimed, a punch item, the client's sign-off with it as a
+follow-up (`handed_over`), the handover pack PDF, and the final invoice the sign-off drafted,
+issued and paid by check. It ends with `All steps passed.` and prints the client link,
 which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in
@@ -93,7 +99,9 @@ same project has a lighting plan with both runs drawn; `POST .../plan/sync-surve
 lengths to the survey and `POST .../plan/pdf` prints it. It also has a lead pipeline: a
 "Website form" source (the seed prints its form address), three leads (new, contacted, booked)
 and a night demo booked two days ahead. Its Stripe account is a connected fake that can take
-payments, and `anas` is made a `super_admin`, so `/v1/admin` routes work with the same token. Running
+payments, and `anas` is made a `super_admin`, so `/v1/admin` routes work with the same token. The
+company has its own install checklist (a copy of the built-in one to edit), and the demo supplier
+takes orders by email (`orders@demo-supply.example`, printed in the worker log). Running
 `db:seed` on a database seeded before adds these to the existing demo company.
 
 ### If something fails

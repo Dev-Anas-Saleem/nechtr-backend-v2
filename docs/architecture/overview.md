@@ -43,6 +43,9 @@ other's tables. That keeps a later split into services possible.
 | payments      | built  | Stripe Connect accounts, invoices, client payments            |
 | stripe        | built  | the Stripe gateway (real or fake) and webhook signatures      |
 | webhooks      | built  | `POST /v1/webhooks/stripe`, stored once, applied by a job     |
+| orders        | built  | purchase orders to suppliers, split from the signed BOM       |
+| installs      | built  | install jobs, crew, checklists, photos, materials, as-built   |
+| handovers     | built  | night walkthrough, aiming, punch list, sign-off, pack PDF     |
 
 ## Request flow
 
