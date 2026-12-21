@@ -41,6 +41,21 @@ export class MediaService {
   ) {}
 
   async createUpload(projectId: string, input: CreateUploadDto): Promise<UploadDto> {
+    const row = await this.db.tenant((tx) => this.createUploadInTx(tx, projectId, input));
+
+    return this.uploadOf(row);
+  }
+
+  /**
+   * For other modules (install photos): records a pending upload of a project in the caller's
+   * transaction. Sending the same id again returns the same upload while it is still open.
+   */
+  async createUploadInTx(
+    tx: Tx,
+    projectId: string,
+    input: CreateUploadDto,
+    kind: Extract<MediaRow['kind'], 'site_photo' | 'install_photo'> = 'site_photo',
+  ): Promise<MediaRow> {
     const { companyId } = this.context.requireTenant();
     const actor = this.context.requireActor();
 
@@ -49,35 +64,38 @@ export class MediaService {
     }
 
     const id = input.id ?? newId();
-    const row = await this.db.tenant(async (tx) => {
-      await this.projects.requireInTx(tx, projectId);
 
-      const [created] = await tx
-        .insert(mediaAssets)
-        .values({
-          id,
-          companyId,
-          projectId,
-          kind: 'site_photo',
-          storageKey: storageKey(companyId, projectId, id, PHOTO_CONTENT_TYPES[input.contentType]),
-          contentType: input.contentType,
-          byteSize: input.byteSize,
-          width: input.width ?? null,
-          height: input.height ?? null,
-          filename: input.filename ?? null,
-          createdBy: actor.userId,
-          updatedBy: actor.userId,
-        })
-        .onConflictDoNothing({ target: mediaAssets.id })
-        .returning();
+    await this.projects.requireInTx(tx, projectId);
 
-      return created ?? this.requireReplay(tx, projectId, id);
-    });
+    const [created] = await tx
+      .insert(mediaAssets)
+      .values({
+        id,
+        companyId,
+        projectId,
+        kind,
+        storageKey: storageKey(companyId, projectId, id, PHOTO_CONTENT_TYPES[input.contentType]),
+        contentType: input.contentType,
+        byteSize: input.byteSize,
+        width: input.width ?? null,
+        height: input.height ?? null,
+        filename: input.filename ?? null,
+        createdBy: actor.userId,
+        updatedBy: actor.userId,
+      })
+      .onConflictDoNothing({ target: mediaAssets.id })
+      .returning();
+    const row = created ?? (await this.requireReplay(tx, projectId, id));
 
     if (row.status !== 'pending') {
       throw AppError.conflict('upload_closed', 'This upload is already complete or was rejected');
     }
 
+    return row;
+  }
+
+  /** The media and where to PUT its bytes. */
+  async uploadOf(row: MediaRow): Promise<UploadDto> {
     return {
       media: await this.toDto(row),
       upload: await this.storage.presignUpload(row.storageKey, row.contentType),

@@ -30,7 +30,7 @@ import { PlanItemsService } from './plan-items.service.js';
   ],
   controllers: [LightingPlansController, PlanItemsController],
   providers: [LightingPlansService, PlanItemsService],
-  exports: [LightingPlansService],
+  exports: [LightingPlansService, PlanItemsService],
 })
 export class PlanModule {}
 
@@ -38,5 +38,6 @@ export class PlanModule {}
 @Module({
   imports: [PlanModule, SiteModule, CompaniesModule, CustomersModule, MediaModule, ProjectsModule],
   providers: [LightingPlanContentBuilder, LightingPlanDocument],
+  exports: [LightingPlanContentBuilder],
 })
 export class PlanWorkerModule {}

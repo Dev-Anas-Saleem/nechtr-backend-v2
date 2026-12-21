@@ -15,15 +15,15 @@ import { businessColumns, timestamptz } from './columns.js';
 import { companies } from './companies.js';
 import { projects } from './projects.js';
 
-export const MEDIA_KINDS = ['site_photo', 'render', 'video'] as const;
+export const MEDIA_KINDS = ['site_photo', 'render', 'video', 'install_photo'] as const;
 export type MediaKind = (typeof MEDIA_KINDS)[number];
 
 export const MEDIA_STATUSES = ['pending', 'ready', 'failed'] as const;
 export type MediaStatus = (typeof MEDIA_STATUSES)[number];
 
 /**
- * A file in object storage (S3): site photos the app uploads, and renders and videos the worker
- * produces.
+ * A file in object storage (S3): site photos and install photos the app uploads, and renders and
+ * videos the worker produces.
  * The bytes never pass through the API; this row records where they are and whether they arrived.
  */
 export const mediaAssets = pgTable(
@@ -57,7 +57,10 @@ export const mediaAssets = pgTable(
     index('media_assets_project_idx')
       .on(t.projectId, t.createdAt)
       .where(sql`${t.deletedAt} IS NULL`),
-    check('media_assets_kind_check', sql`${t.kind} IN ('site_photo', 'render', 'video')`),
+    check(
+      'media_assets_kind_check',
+      sql`${t.kind} IN ('site_photo', 'render', 'video', 'install_photo')`,
+    ),
     check('media_assets_status_check', sql`${t.status} IN ('pending', 'ready', 'failed')`),
   ],
 );

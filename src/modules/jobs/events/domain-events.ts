@@ -138,6 +138,13 @@ export interface DomainEventMap {
     /** Who placed it, to tell them. */
     sentBy: string | null;
   };
+  /** The crew finished installing. Moves the project to installed. */
+  'install.completed': {
+    installJobId: string;
+    title: string;
+    asBuiltChanges: number;
+    completedBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

@@ -13,6 +13,7 @@ import { DesignModule } from './modules/design/design.module.js';
 import { DocumentsModule } from './modules/documents/documents.module.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { IdentityModule } from './modules/identity/identity.module.js';
+import { InstallsModule } from './modules/installs/installs.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
 import { MediaModule } from './modules/media/media.module.js';
@@ -62,6 +63,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     BillingModule,
     PaymentsModule,
     OrdersModule,
+    InstallsModule,
     WebhooksModule,
   ],
 })

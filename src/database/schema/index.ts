@@ -22,3 +22,4 @@ export * from './videos.js';
 export * from './billing.js';
 export * from './payments.js';
 export * from './orders.js';
+export * from './installs.js';

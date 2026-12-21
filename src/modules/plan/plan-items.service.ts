@@ -327,6 +327,141 @@ export class PlanItemsService {
     );
   }
 
+  /**
+   * For install jobs: writes a change the crew made on site into the plan, in the caller's
+   * transaction, so the plan shows what is in the ground. Returns false when the project has no
+   * plan (the change is still recorded on the job). Audited like any plan edit, with the source.
+   */
+  async applyAsBuiltInTx(
+    tx: Tx,
+    projectId: string,
+    change: {
+      kind: 'added' | 'moved' | 'removed' | 'replaced' | 'aimed';
+      planFixtureId: string | null;
+      fixtureId: string | null;
+      x: number | null;
+      y: number | null;
+      aimDeg?: number | null;
+      label?: string | null;
+      source: { installJobId?: string; handoverId?: string; changeId: string };
+    },
+  ): Promise<{ applied: boolean; planFixtureId: string | null }> {
+    const plan = await this.plans.requireInTx(tx, projectId, true).catch((error: unknown) => {
+      if (error instanceof AppError && error.code === 'lighting_plan_not_found') {
+        return null;
+      }
+
+      throw error;
+    });
+
+    if (!plan) {
+      return { applied: false, planFixtureId: change.planFixtureId };
+    }
+
+    const metadata = { asBuilt: change.kind, ...change.source };
+
+    if (change.kind === 'added') {
+      if (change.x === null || change.y === null) {
+        throw unprocessable(
+          'x',
+          'as_built_position_required',
+          'Say where on the plan it went (x, y)',
+        );
+      }
+
+      const id = change.planFixtureId ?? newId();
+
+      if (!(await this.findRow(tx, planFixtures, plan.id, id))) {
+        await this.catalog.requireActiveFixtures(tx, [change.fixtureId!]);
+
+        const [created] = await tx
+          .insert(planFixtures)
+          .values({
+            id,
+            companyId: plan.companyId,
+            planId: plan.id,
+            fixtureId: change.fixtureId!,
+            x: change.x,
+            y: change.y,
+            aimDeg: change.aimDeg ?? null,
+            label: change.label ?? null,
+            notes: 'Added during install',
+            ...this.stamp(true),
+          })
+          .returning();
+
+        await this.record(tx, projectId, 'fixture_added', 'plan_fixture', id, {
+          after: auditedFixture(created!),
+          metadata,
+        });
+      }
+
+      await this.plans.touchInTx(tx, plan);
+
+      return { applied: true, planFixtureId: id };
+    }
+
+    const before = await this.requireFixture(tx, plan, change.planFixtureId!);
+
+    if (change.kind === 'removed') {
+      await tx.delete(planFixtures).where(eq(planFixtures.id, before.id));
+      await this.record(tx, projectId, 'fixture_removed', 'plan_fixture', before.id, {
+        before: auditedFixture(before),
+        metadata,
+      });
+    } else {
+      if (change.kind === 'replaced') {
+        await this.catalog.requireActiveFixtures(tx, [change.fixtureId!]);
+      }
+
+      const [after] = await tx
+        .update(planFixtures)
+        .set({
+          ...(change.kind === 'replaced' ? { fixtureId: change.fixtureId! } : {}),
+          ...(change.x !== null && change.y !== null ? { x: change.x, y: change.y } : {}),
+          ...(change.aimDeg !== undefined ? { aimDeg: change.aimDeg } : {}),
+          ...this.stamp(false),
+          version: sql`${planFixtures.version} + 1`,
+        })
+        .where(eq(planFixtures.id, before.id))
+        .returning();
+
+      if (change.kind === 'replaced' && after!.fixtureId !== before.fixtureId) {
+        // Photos showing the old fixture no longer show this one.
+        await tx
+          .delete(planFixturePlacements)
+          .where(eq(planFixturePlacements.planFixtureId, before.id));
+      }
+
+      await this.record(tx, projectId, 'fixture_updated', 'plan_fixture', before.id, {
+        before: auditedFixture(before),
+        after: auditedFixture(after!),
+        metadata,
+      });
+    }
+
+    await this.plans.touchInTx(tx, plan);
+
+    return { applied: true, planFixtureId: before.id };
+  }
+
+  /** For install jobs and handovers: the plan's fixtures (id, catalog fixture), if it has a plan. */
+  async fixturesOfProjectInTx(
+    tx: Tx,
+    projectId: string,
+  ): Promise<Array<{ id: string; fixtureId: string; label: string | null }> | null> {
+    const plan = await this.plans.requireInTx(tx, projectId).catch(() => null);
+
+    if (!plan) {
+      return null;
+    }
+
+    return tx
+      .select({ id: planFixtures.id, fixtureId: planFixtures.fixtureId, label: planFixtures.label })
+      .from(planFixtures)
+      .where(eq(planFixtures.planId, plan.id));
+  }
+
   // Runs
 
   async createRun(projectId: string, input: CreatePlanRunDto): Promise<LightingPlanDto> {

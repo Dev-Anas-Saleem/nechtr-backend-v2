@@ -5,11 +5,13 @@ import {
   accessories,
   appointmentAssignees,
   appointments,
+  asBuiltChanges,
   auditEvents,
   bomLines,
   boms,
   bundleRules,
   calendarFeeds,
+  checklistTemplates,
   clientLinks,
   companies,
   companyNicknames,
@@ -22,6 +24,11 @@ import {
   fixtureBrands,
   fixturePlacements,
   fixtures,
+  installChecklistItems,
+  installCrew,
+  installJobs,
+  installMaterials,
+  installPhotos,
   invoices,
   leads,
   leadSources,
@@ -1376,6 +1383,83 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /purchase_order_lines_order_fk/,
+    );
+  });
+
+  it("hides another company's install jobs and refuses a checklist item on one", async () => {
+    const projectB = newId();
+    const jobB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B install' });
+        await tx.insert(checklistTemplates).values({
+          id: newId(),
+          companyId: companyB,
+          name: 'B steps',
+          items: [{ title: 'Dig', section: null, required: true }],
+        });
+        await tx.insert(installJobs).values({
+          id: jobB,
+          companyId: companyB,
+          projectId: projectB,
+          title: 'Install: B',
+        });
+        await tx.insert(installChecklistItems).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          title: 'Dig',
+        });
+        await tx.insert(installMaterials).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          itemType: 'custom',
+          description: 'Cable',
+          quantity: 50,
+        });
+        await tx.insert(asBuiltChanges).values({
+          id: newId(),
+          companyId: companyB,
+          installJobId: jobB,
+          kind: 'removed',
+          planFixtureId: newId(),
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: checklistTemplates.companyId }).from(checklistTemplates)),
+        ...(await tx.select({ companyId: installJobs.companyId }).from(installJobs)),
+        ...(await tx.select({ companyId: installCrew.companyId }).from(installCrew)),
+        ...(await tx
+          .select({ companyId: installChecklistItems.companyId })
+          .from(installChecklistItems)),
+        ...(await tx.select({ companyId: installPhotos.companyId }).from(installPhotos)),
+        ...(await tx.select({ companyId: installMaterials.companyId }).from(installMaterials)),
+        ...(await tx.select({ companyId: asBuiltChanges.companyId }).from(asBuiltChanges)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // A checklist item of company A can't hang off B's job.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(installChecklistItems).values({
+            id: newId(),
+            companyId: companyA,
+            installJobId: jobB,
+            title: 'Sneaky',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /install_checklist_items_job_fk/,
     );
   });
 
