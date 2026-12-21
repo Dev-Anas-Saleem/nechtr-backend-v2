@@ -20,6 +20,8 @@ implements it.
   drawn from above, measured into the survey, and the installer plan PDF
 - [Leads and scheduling](architecture/leads-and-scheduling.md): website lead forms, the pipeline,
   converting a lead, appointments with conflict checks, client reminders and calendar feeds
+- [Billing, payments and admin controls](architecture/billing-and-payments.md): plans and trials,
+  monthly limits, invoices paid online through Stripe Connect, webhooks, and staff controls
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders, videos and push

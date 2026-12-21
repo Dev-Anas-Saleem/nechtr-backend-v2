@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { PDFDocument } from 'pdf-lib';
 
 import { auditEvents, notifications, paymentAccounts } from '../src/database/schema/index.js';
@@ -299,10 +299,15 @@ describe('invoices and client payments (Stripe Connect)', () => {
     const ownerId = await userId(t, s.owner);
     const told = await waitFor(async () => {
       const [row] = await t.db.system((tx) =>
-        tx.select().from(notifications).where(eq(notifications.type, 'payment.received')),
+        tx
+          .select()
+          .from(notifications)
+          .where(
+            and(eq(notifications.type, 'payment.received'), eq(notifications.userId, ownerId)),
+          ),
       );
 
-      return row?.userId === ownerId ? row : undefined;
+      return row;
     });
 
     expect(told.title).toBe('Pat Johnson paid $900.69');

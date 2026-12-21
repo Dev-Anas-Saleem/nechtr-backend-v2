@@ -43,6 +43,9 @@ export class PaymentAccountDto {
   @ApiProperty({ description: 'A Stripe account is set up for this company' })
   connected: boolean;
 
+  @ApiPropertyOptional({ nullable: true, type: String, description: 'acct_..., for support' })
+  stripeAccountId: string | null;
+
   @ApiProperty({ description: 'Clients can pay online now' })
   chargesEnabled: boolean;
 

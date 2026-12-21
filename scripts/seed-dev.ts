@@ -5,8 +5,9 @@
  * `dev:anas:anas@example.com`, with pricing settings, two clients with properties and a project,
  * to explore in Swagger, buying from the demo supplier, with a draft proposal ready to send and a
  * site survey whose back wire run needs a fix, a lighting plan of it ready to sync, and a lead
- * pipeline (a website form, three leads, a booked night demo), and an AI avatar for presenter
- * videos (placeholder HeyGen ids). The specs and prices are generic examples, not a real product
+ * pipeline (a website form, three leads, a booked night demo), an AI avatar for presenter
+ * videos (placeholder HeyGen ids), and a made-up Stripe account so invoices can be paid online
+ * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app. The specs and prices are generic examples, not a real product
  * line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
@@ -35,6 +36,7 @@ import {
   leads,
   leadSources,
   lightingPlans,
+  paymentAccounts,
   planFixtures,
   planMarkers,
   planRunFixtures,
@@ -835,6 +837,35 @@ async function seedDemoPresenter(
   console.log('AI avatar "Anas" for presenter videos (placeholder HeyGen ids).');
 }
 
+/**
+ * Getting paid and admin, locally: a made-up Stripe account that can take payments (works with
+ * STRIPE_PROVIDER=fake), so invoices show a Pay button, and Nechtr staff access (super_admin) for
+ * the dev user, to try the admin app. Left alone once set.
+ */
+async function seedDemoPayments(
+  tx: SeedTx,
+  { companyId, userId }: { companyId: string; userId: string },
+): Promise<void> {
+  await tx
+    .insert(paymentAccounts)
+    .values({
+      companyId,
+      stripeAccountId: `acct_fake_demo_${companyId.slice(-12)}`,
+      country: 'US',
+      chargesEnabled: true,
+      payoutsEnabled: true,
+      detailsSubmitted: true,
+      createdBy: userId,
+      updatedBy: userId,
+    })
+    .onConflictDoNothing();
+  await tx
+    .update(users)
+    .set({ platformRole: 'super_admin' })
+    .where(and(eq(users.id, userId), isNull(users.platformRole)));
+  console.log('Payments ready (made-up Stripe account) and admin access for dev:anas.');
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -959,6 +990,7 @@ async function main(): Promise<void> {
       await seedDemoSurvey(tx, demo, brand!.id);
       await seedDemoLeads(tx, demo);
       await seedDemoPresenter(tx, demo);
+      await seedDemoPayments(tx, demo);
     });
   } finally {
     await pool.end();

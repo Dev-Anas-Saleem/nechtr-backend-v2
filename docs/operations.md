@@ -54,6 +54,14 @@ wrong.
 | `EMAIL_FROM`                                             | `no-reply@nechtr.local`                 | sender address, verified in SES; the company name is the display name                                               |
 | `SMS_PROVIDER`                                           | `log`                                   | `twilio` sends texts (needs the three `TWILIO_*` values)                                                            |
 | `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_FROM` | unset                                   | Twilio credentials; `TWILIO_FROM` is a number or a messaging service SID                                            |
+| `STRIPE_PROVIDER`                                        | `stripe`                                | `fake` returns fake Stripe ids and links (development only, refused in production)                                  |
+| `STRIPE_SECRET_KEY`                                      | unset                                   | without it billing and online payments answer 503 `payments_not_configured`                                         |
+| `STRIPE_WEBHOOK_SECRET`                                  | unset                                   | signing secret of the platform webhook endpoint (subscriptions)                                                     |
+| `STRIPE_CONNECT_WEBHOOK_SECRET`                          | unset                                   | signing secret of the Connect webhook endpoint (accounts, client payments)                                          |
+| `STRIPE_CONNECT_COUNTRY`                                 | `US`                                    | country of new connected accounts                                                                                   |
+| `PAYMENTS_PLATFORM_FEE_BPS`                              | `0`                                     | Nechtr's fee on online client payments, in basis points (100 = 1%)                                                  |
+| `BILLING_TRIAL_DAYS` / `BILLING_TRIAL_PLAN`              | `14` / `pro`                            | the free trial every new company starts with                                                                        |
+| `WEB_APP_URL`                                            | `http://localhost:5173`                 | web app address; Stripe sends users back to its settings pages                                                      |
 | `JOB_DEFAULT_DEADLINE_SECONDS`                           | `900`                                   | hard deadline per job                                                                                               |
 | `JOB_STALLED_AFTER_SECONDS`                              | `300`                                   | running with no update → sweeper steps in                                                                           |
 | `JOB_DISPATCH_LOST_AFTER_SECONDS`                        | `120`                                   | queued with no pending dispatch → redispatch                                                                        |
@@ -68,6 +76,12 @@ The bucket needs a CORS rule allowing `PUT` from the web app origin.
 
 Secrets (database passwords, Firebase credentials, provider keys) come from the secrets store,
 never from the image or the repository.
+
+## Stripe
+
+Turn on Connect, create the plan prices, add the two webhook endpoints (both to
+`/v1/webhooks/stripe`) and set the secrets above. The steps and the events each endpoint needs
+are in [billing and payments](architecture/billing-and-payments.md#setting-it-up-for-real).
 
 ## Database roles in a new environment
 

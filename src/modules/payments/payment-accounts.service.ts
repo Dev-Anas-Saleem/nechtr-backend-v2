@@ -170,6 +170,7 @@ export class PaymentAccountsService {
   toDto(row: PaymentAccountRow | null): PaymentAccountDto {
     return {
       connected: row !== null,
+      stripeAccountId: row?.stripeAccountId ?? null,
       chargesEnabled: row?.chargesEnabled ?? false,
       payoutsEnabled: row?.payoutsEnabled ?? false,
       detailsSubmitted: row?.detailsSubmitted ?? false,
