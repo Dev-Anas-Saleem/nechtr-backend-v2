@@ -11,6 +11,7 @@ import {
   boms,
   bundleRules,
   calendarFeeds,
+  careReminders,
   checklistTemplates,
   clientLinks,
   companies,
@@ -29,6 +30,7 @@ import {
   handoverSignoffs,
   installChecklistItems,
   installCrew,
+  installedAssets,
   installJobs,
   installMaterials,
   installPhotos,
@@ -56,6 +58,10 @@ import {
   purchaseOrders,
   renders,
   scenes,
+  serviceAgreements,
+  servicePlans,
+  serviceVisitItems,
+  serviceVisits,
   sitePowerSources,
   siteSurveyAreas,
   siteSurveys,
@@ -67,6 +73,7 @@ import {
   usageCounters,
   videoPresenters,
   voiceCaptures,
+  warrantyClaims,
 } from '../src/database/schema/index.js';
 import { createCompany, createTestApp, newUser, userId, type TestApp } from './helpers.js';
 
@@ -1552,6 +1559,160 @@ describe('tenant isolation (row-level security)', () => {
         companyId: companyB,
         userId: null,
       }),
+      /permission denied/,
+    );
+  });
+
+  it("hides another company's asset register, service plans and visits", async () => {
+    const customerB = newId();
+    const propertyB = newId();
+    const projectB = newId();
+    const assetB = newId();
+    const planB = newId();
+    const agreementB = newId();
+    const visitB = newId();
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(customers).values({ id: customerB, companyId: companyB, name: 'B client' });
+        await tx
+          .insert(properties)
+          .values({ id: propertyB, companyId: companyB, customerId: customerB });
+        await tx.insert(projects).values({
+          id: projectB,
+          companyId: companyB,
+          name: 'B care',
+          propertyId: propertyB,
+        });
+        await tx.insert(installedAssets).values({
+          id: assetB,
+          companyId: companyB,
+          propertyId: propertyB,
+          kind: 'fixture',
+          name: 'B up light',
+          installedOn: '2027-03-01',
+        });
+        await tx.insert(warrantyClaims).values({
+          id: newId(),
+          companyId: companyB,
+          assetId: assetB,
+          propertyId: propertyB,
+          cover: 'product',
+          issue: 'Out',
+          inWarranty: true,
+        });
+        await tx.insert(servicePlans).values({
+          id: planB,
+          companyId: companyB,
+          name: 'B plan',
+          visitsPerYear: 2,
+          priceCents: 10000,
+        });
+        await tx.insert(serviceAgreements).values({
+          id: agreementB,
+          companyId: companyB,
+          propertyId: propertyB,
+          projectId: projectB,
+          planId: planB,
+          planName: 'B plan',
+          visitsPerYear: 2,
+          priceCents: 10000,
+          currency: 'USD',
+          termMonths: 12,
+          startsOn: '2027-03-01',
+          termStartsOn: '2027-03-01',
+          termEndsOn: '2028-02-29',
+        });
+        await tx.insert(serviceVisits).values({
+          id: visitB,
+          companyId: companyB,
+          propertyId: propertyB,
+          projectId: projectB,
+          agreementId: agreementB,
+          kind: 'maintenance',
+          title: 'B visit',
+        });
+        await tx.insert(serviceVisitItems).values({
+          id: newId(),
+          companyId: companyB,
+          visitId: visitB,
+          assetId: assetB,
+          action: 'cleaned',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+    await t.db.system((tx) =>
+      tx.insert(careReminders).values({
+        id: newId(),
+        companyId: companyB,
+        kind: 'visit_due',
+        targetId: agreementB,
+        dueOn: '2027-09-01',
+      }),
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: installedAssets.companyId }).from(installedAssets)),
+        ...(await tx.select({ companyId: warrantyClaims.companyId }).from(warrantyClaims)),
+        ...(await tx.select({ companyId: servicePlans.companyId }).from(servicePlans)),
+        ...(await tx.select({ companyId: serviceAgreements.companyId }).from(serviceAgreements)),
+        ...(await tx.select({ companyId: serviceVisits.companyId }).from(serviceVisits)),
+        ...(await tx.select({ companyId: serviceVisitItems.companyId }).from(serviceVisitItems)),
+        ...(await tx.select({ companyId: careReminders.companyId }).from(careReminders)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible.every((row) => row.companyId === companyA)).toBe(true);
+
+    // Company A can't log work against B's asset, or sign B's property up to a plan.
+    await expectDbError(
+      t.db.tenant(
+        async (tx) => {
+          const visitA = newId();
+          const [project] = await tx.select().from(projects).limit(1);
+
+          await tx.insert(serviceVisits).values({
+            id: visitA,
+            companyId: companyA,
+            propertyId: propertyB,
+            projectId: project?.id ?? newId(),
+            kind: 'repair',
+            title: 'Sneaky',
+          });
+        },
+        { companyId: companyA, userId: null },
+      ),
+      /service_visits_(property|project)_fk/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(serviceVisitItems).values({
+            id: newId(),
+            companyId: companyA,
+            visitId: visitB,
+            action: 'cleaned',
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /service_visit_items_visit_fk/,
+    );
+    // Reminders are the worker's: the app can read its own, never write one.
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(careReminders).values({
+            id: newId(),
+            companyId: companyA,
+            kind: 'visit_due',
+            targetId: newId(),
+            dueOn: '2027-09-01',
+          }),
+        { companyId: companyA, userId: null },
+      ),
       /permission denied/,
     );
   });
