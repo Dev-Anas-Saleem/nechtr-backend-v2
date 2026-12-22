@@ -1,9 +1,15 @@
 import { Injectable } from '@nestjs/common';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 
+import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { DatabaseService } from '../../database/database.service.js';
-import { companies, companyMemberships, users } from '../../database/schema/index.js';
+import {
+  accountDeletions,
+  companies,
+  companyMemberships,
+  users,
+} from '../../database/schema/index.js';
 import {
   isCompanyRole,
   isPlatformRole,
@@ -42,6 +48,17 @@ export class IdentityService {
         return existing;
       }
 
+      // Deleted here, but the worker has not removed the Firebase sign-in yet. Without this, the
+      // app's next request would quietly make the person a new, empty account.
+      const [deleted] = await tx
+        .select({ id: accountDeletions.id })
+        .from(accountDeletions)
+        .where(eq(accountDeletions.firebaseUid, token.uid));
+
+      if (deleted) {
+        throw AppError.unauthorized('account_deleted', 'This account has been deleted');
+      }
+
       const [created] = await tx
         .insert(users)
         .values({
@@ -74,16 +91,20 @@ export class IdentityService {
 
   /**
    * The caller's active role in a company, or null if they are not an active member. `suspended`
-   * is true when Nechtr staff have suspended the company.
+   * is true when Nechtr staff have suspended the company, `closed` when its owner closed it.
    */
   async findActiveRole(
     userId: string,
     companyId: string,
-  ): Promise<{ role: CompanyRole; suspended: boolean } | null> {
+  ): Promise<{ role: CompanyRole; suspended: boolean; closed: boolean } | null> {
     const [membership] = await this.db.tenant(
       (tx) =>
         tx
-          .select({ role: companyMemberships.role, suspendedAt: companies.suspendedAt })
+          .select({
+            role: companyMemberships.role,
+            suspendedAt: companies.suspendedAt,
+            deletedAt: companies.deletedAt,
+          })
           .from(companyMemberships)
           .innerJoin(companies, eq(companies.id, companyMemberships.companyId))
           .where(
@@ -97,7 +118,11 @@ export class IdentityService {
     );
 
     return membership && isCompanyRole(membership.role)
-      ? { role: membership.role, suspended: membership.suspendedAt !== null }
+      ? {
+          role: membership.role,
+          suspended: membership.suspendedAt !== null,
+          closed: membership.deletedAt !== null,
+        }
       : null;
   }
 
@@ -113,7 +138,11 @@ export class IdentityService {
           .from(companyMemberships)
           .innerJoin(companies, eq(companies.id, companyMemberships.companyId))
           .where(
-            and(eq(companyMemberships.userId, userId), eq(companyMemberships.status, 'active')),
+            and(
+              eq(companyMemberships.userId, userId),
+              eq(companyMemberships.status, 'active'),
+              isNull(companies.deletedAt),
+            ),
           )
           .orderBy(companies.name),
       { userId, companyId: null },

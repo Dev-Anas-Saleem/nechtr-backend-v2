@@ -5,9 +5,10 @@ import type { Env } from '../../config/env.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { JobsModule } from '../jobs/jobs.module.js';
 import { CareReminderNotifier } from './care-reminder.subscriber.js';
-import { EmailSender, LogEmailSender, SesEmailSender } from './channels/email-sender.js';
+import { EmailModule } from './channels/email.module.js';
 import { LogSmsSender, SmsSender, TwilioSmsSender } from './channels/sms-sender.js';
 import { ClientViewedNotifier } from './client-viewed.subscriber.js';
+import { ContentReportAlert, ContentReportOutcomeNotifier } from './content-report.subscriber.js';
 import { ControllerStatusNotifier } from './controller-status.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
 import { LeadArrivedNotifier } from './lead-arrived.subscriber.js';
@@ -36,9 +37,11 @@ export class NotificationsModule {}
 
 /**
  * Worker side: notifications and pushes for finished jobs, client views, proposal outcomes,
- * website leads, online payments, delivered supplier orders and client care; sends messages.
+ * website leads, online payments, delivered supplier orders, client care and content reports;
+ * sends messages.
  */
 @Module({
+  imports: [EmailModule],
   providers: [
     JobFinishedHandler,
     ClientViewedNotifier,
@@ -48,6 +51,8 @@ export class NotificationsModule {}
     OrderDeliveredNotifier,
     CareReminderNotifier,
     ControllerStatusNotifier,
+    ContentReportAlert,
+    ContentReportOutcomeNotifier,
     MessageSendHandler,
     UserNotifier,
     {
@@ -55,12 +60,6 @@ export class NotificationsModule {}
       inject: [APP_ENV],
       useFactory: (env: Env) =>
         env.PUSH_PROVIDER === 'fcm' ? new FcmPushSender(env) : new LogPushSender(),
-    },
-    {
-      provide: EmailSender,
-      inject: [APP_ENV],
-      useFactory: (env: Env) =>
-        env.EMAIL_PROVIDER === 'ses' ? new SesEmailSender(env) : new LogEmailSender(),
     },
     {
       provide: SmsSender,

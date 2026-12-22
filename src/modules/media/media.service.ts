@@ -276,6 +276,23 @@ export class MediaService {
     return row;
   }
 
+  /**
+   * For taking down reported AI content: hides the file and deletes its bytes, so addresses
+   * already handed out stop working too. Works for a deleted project. If storage fails, the
+   * caller's transaction rolls back and the whole thing can be tried again.
+   */
+  async takeDownInTx(tx: Tx, mediaId: string): Promise<void> {
+    const [row] = await tx
+      .update(mediaAssets)
+      .set({ deletedAt: new Date(), updatedAt: new Date() })
+      .where(eq(mediaAssets.id, mediaId))
+      .returning();
+
+    if (row) {
+      await this.storage.delete(row.storageKey);
+    }
+  }
+
   async toDto(row: MediaRow): Promise<MediaDto> {
     const download =
       row.status === 'ready' ? await this.storage.presignDownload(row.storageKey) : null;

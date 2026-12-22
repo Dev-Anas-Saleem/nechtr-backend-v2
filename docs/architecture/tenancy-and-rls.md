@@ -24,16 +24,18 @@ also write audit events (TODO in `admin.controller.ts`).
 
 ## Policies (migration `0001_tenancy_rls_and_roles.sql`)
 
-| Table                 | `nechtr_app` can see / write                                                          |
-| --------------------- | ------------------------------------------------------------------------------------- |
-| `companies`           | the current company; read access to every company the user is an active member of     |
-| `company_memberships` | rows of the current company, plus the user's own memberships                          |
-| `users`               | themself, plus members of the current company. Inserts go through the system role     |
-| `jobs`                | the current company                                                                   |
-| `outbox`              | insert only, for the current company                                                  |
-| `notifications`       | the caller's own rows in the current company; the worker (no user) sees the company's |
-| `device_tokens`       | the caller's own devices; registering goes through the system role                    |
-| `audit_events`        | select and insert for the current company. **No UPDATE or DELETE for any app role**   |
+| Table                                   | `nechtr_app` can see / write                                                          |
+| --------------------------------------- | ------------------------------------------------------------------------------------- |
+| `companies`                             | the current company; read access to every company the user is an active member of     |
+| `company_memberships`                   | rows of the current company, plus the user's own memberships                          |
+| `users`                                 | themself, plus members of the current company. Inserts go through the system role     |
+| `jobs`                                  | the current company                                                                   |
+| `outbox`                                | insert only, for the current company                                                  |
+| `notifications`                         | the caller's own rows in the current company; the worker (no user) sees the company's |
+| `device_tokens`                         | the caller's own devices; registering goes through the system role                    |
+| `audit_events`                          | select and insert for the current company. **No UPDATE or DELETE for any app role**   |
+| `content_reports`                       | the current company; staff read across companies with the system role                 |
+| `account_deletions`, `company_closures` | nothing: platform data, system role only                                              |
 
 `app_user_company_ids()` and `app_company_user_ids()` are `SECURITY DEFINER` helpers so policies
 can consult memberships without recursing into the memberships policy.
@@ -44,6 +46,11 @@ can consult memberships without recursing into the memberships policy.
 2. In the migration: `ENABLE ROW LEVEL SECURITY`, a policy on `company_id = app_current_company_id()`,
    and explicit `GRANT`s to `nechtr_app` and `nechtr_system`. Grant only what is needed.
 3. Add a case to `test/tenancy.e2e-spec.ts` proving another company's rows stay invisible.
+
+4. Nothing to do for erasing a closed company: `erase_closed_company()` deletes from every table
+   that has a `company_id` column. It is the only code that deletes tenant rows and audit history,
+   and it refuses a company that is not closed or not yet due. See
+   [account deletion](account-deletion.md). A tenant table must therefore have `company_id` itself.
 
 ## Global tables
 

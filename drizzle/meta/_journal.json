@@ -477,6 +477,20 @@
       "when": 1797933022055,
       "tag": "0067_lead_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797948062549,
+      "tag": "0068_account_deletion_and_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797948063932,
+      "tag": "0069_account_deletion_and_reports_rls",
+      "breakpoints": true
     }
   ]
 }

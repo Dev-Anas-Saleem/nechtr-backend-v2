@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, type SQL } from 'drizzle-orm';
+import { and, desc, eq, sql, type SQL } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -151,6 +151,64 @@ export class RendersService {
     });
   }
 
+  /**
+   * For content reports: a finished render of a live project. 409 `render_not_ready` while there
+   * is no image, `render_removed` once it was taken down.
+   */
+  async requireFinishedInTx(tx: Tx, projectId: string, renderId: string): Promise<RenderRow> {
+    await this.projects.requireInTx(tx, projectId);
+
+    const [row] = await tx
+      .select()
+      .from(renders)
+      .where(and(eq(renders.id, renderId), eq(renders.projectId, projectId)));
+
+    if (!row) {
+      throw AppError.notFound('render');
+    }
+
+    if (row.removedAt) {
+      throw AppError.conflict('render_removed', 'This render was already taken down');
+    }
+
+    if (!row.outputMediaId) {
+      throw AppError.conflict('render_not_ready', 'This render has no image yet');
+    }
+
+    return row;
+  }
+
+  /** For staff acting on a report: takes the image down (audited). Doing it twice is harmless. */
+  async takeDownInTx(tx: Tx, renderId: string): Promise<void> {
+    const [row] = await tx.select().from(renders).where(eq(renders.id, renderId)).for('update');
+
+    if (!row || row.removedAt) {
+      return;
+    }
+
+    await tx
+      .update(renders)
+      .set({
+        outputMediaId: null,
+        removedAt: new Date(),
+        updatedAt: new Date(),
+        updatedBy: this.context.actor?.userId ?? null,
+        version: sql`${renders.version} + 1`,
+      })
+      .where(eq(renders.id, renderId));
+    await this.audit.record(tx, {
+      action: 'render.removed',
+      targetType: 'render',
+      targetId: renderId,
+      projectId: row.projectId,
+      metadata: { reason: 'content report' },
+    });
+
+    if (row.outputMediaId) {
+      await this.media.takeDownInTx(tx, row.outputMediaId);
+    }
+  }
+
   private async toDtos(tx: Tx, rows: RenderRow[]): Promise<RenderDto[]> {
     const jobs = await this.jobs.findMany(
       tx,
@@ -178,7 +236,7 @@ export class RendersService {
       id: row.id,
       projectId: row.projectId,
       sceneId: row.sceneId,
-      status: statusOf(job),
+      status: row.removedAt ? 'removed' : statusOf(job),
       error:
         job?.status === 'failed' && job.error
           ? { code: job.error.code, message: job.error.message }

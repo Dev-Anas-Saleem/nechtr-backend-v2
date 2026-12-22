@@ -28,7 +28,7 @@ import { VideosService } from './videos.service.js';
   ],
   controllers: [VideosController, VideoPresentersController],
   providers: [VideosService, VideoPresentersService, HeyGenClient],
-  exports: [HeyGenClient],
+  exports: [VideosService, HeyGenClient],
 })
 export class VideosModule {}
 

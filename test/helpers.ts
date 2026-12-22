@@ -14,6 +14,7 @@ import {
   fixtures,
   users,
 } from '../src/database/schema/index.js';
+import { AccountsWorkerModule } from '../src/modules/accounts/accounts.module.js';
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
 import { CareWorkerModule } from '../src/modules/care/care.module.js';
@@ -96,6 +97,7 @@ export async function createTestApp(
           CareWorkerModule,
           ControlsWorkerModule,
           WebhooksWorkerModule,
+          AccountsWorkerModule,
         ]
       : [AppModule],
     providers: options.providers ?? [],

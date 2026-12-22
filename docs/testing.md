@@ -84,7 +84,8 @@ booked two weeks out, its checklist ticked, one light cleaned and a labor warran
 on it, and the visit completed with its service report PDF sent to the client. Then smart
 controls: the client's controller linked with a fake serial number and pairing code (it joins the
 asset register and comes online), a zone named, two zones switched on from the office, and a
-"Dusk to 11" sunset schedule pushed to the controller with this week's on and off times. It ends with `All steps passed.` and prints the client link,
+"Dusk to 11" sunset schedule pushed to the controller with this week's on and off times. Last come the app store rules: the render reported to Nechtr support, and a second person's
+account deleted together with the company they own. It ends with `All steps passed.` and prints the client link,
 which you can open in a browser to see the signed PDF.
 
 Voice parsing needs no key: `VOICE_PARSER=rules` (the default) reads the transcript with built-in

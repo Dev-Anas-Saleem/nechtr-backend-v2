@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { CoreModule } from './core.module.js';
+import { AccountsWorkerModule } from './modules/accounts/accounts.module.js';
 import { BomWorkerModule } from './modules/bom/bom.module.js';
 import { CareWorkerModule } from './modules/care/care.module.js';
 import { ControlsWorkerModule } from './modules/controls/controls.module.js';
@@ -39,6 +40,7 @@ import { WebhooksWorkerModule } from './modules/webhooks/webhooks.module.js';
     CareWorkerModule,
     ControlsWorkerModule,
     WebhooksWorkerModule,
+    AccountsWorkerModule,
   ],
 })
 export class WorkerModule {}

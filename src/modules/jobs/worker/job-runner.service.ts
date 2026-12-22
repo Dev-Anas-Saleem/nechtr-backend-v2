@@ -17,6 +17,7 @@ import type { Env } from '../../../config/env.js';
 import { DatabaseService } from '../../../database/database.service.js';
 import {
   ACTIVE_JOB_STATUSES,
+  companies,
   jobs,
   outbox,
   type JobError,
@@ -105,6 +106,13 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
       return;
     }
 
+    if (job.type !== 'stripe.event' && (await this.companyClosed(job.companyId))) {
+      // Money that still arrives is recorded; nothing else happens for a closed company.
+      await this.fail(job, { code: 'company_closed', message: 'The company was closed' });
+
+      return;
+    }
+
     const definition = getJobDefinition(job.type);
     const handler = this.handlers.get(job.type);
 
@@ -184,6 +192,17 @@ export class JobRunner implements OnApplicationBootstrap, OnApplicationShutdown 
     timer.unref();
 
     return timer;
+  }
+
+  private async companyClosed(companyId: string): Promise<boolean> {
+    const [company] = await this.db.system((tx) =>
+      tx
+        .select({ deletedAt: companies.deletedAt })
+        .from(companies)
+        .where(eq(companies.id, companyId)),
+    );
+
+    return Boolean(company?.deletedAt);
   }
 
   private async claim(jobId: string): Promise<JobRow | undefined> {

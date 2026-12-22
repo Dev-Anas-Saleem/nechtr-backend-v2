@@ -16,7 +16,8 @@
  * sign-off, sell a service plan, run a maintenance visit (checklist, work log, a warranty claim)
  * and make its report; then link the client's smart controller (fake provider), switch its zones
  * remotely, give it a sunset schedule and preview it; then take a lead from a website form, book a night demo, convert the lead
- * into a client and project, and read the team calendar feed.
+ * into a client and project, and read the team calendar feed; then report the render to Nechtr, and
+ * delete a second person's account and the company they own.
  * Prints each step.
  *
  *   npm run smoke                       # uses a generated test image
@@ -207,6 +208,7 @@ async function main(): Promise<void> {
   await clientCare(project.id as string);
   await smartControls(project.id as string);
   await leadsAndBooking();
+  await storeRules(project.id as string, render.id as string);
   console.log('\nAll steps passed.');
 }
 
@@ -1627,6 +1629,51 @@ async function leadsAndBooking(): Promise<void> {
     Object.entries(pipeline.counts as Json)
       .map(([status, count]) => `${status} ${count}`)
       .join(', '),
+  );
+}
+
+/**
+ * What the app stores ask for: reporting something the AI made, and deleting an account in the
+ * app. The account is a second person's, so the company above stays for you to look at.
+ */
+async function storeRules(projectId: string, renderId: string): Promise<void> {
+  const report = await call('POST', `/v1/projects/${projectId}/renders/${renderId}/reports`, {
+    reason: 'inaccurate',
+    details: 'The oak tree is missing',
+  });
+
+  step('Reported the render to Nechtr support', `report ${report.id}, ${report.status}`);
+
+  const leaver = `smoke-leaver-${randomUUID().slice(0, 8)}`;
+  const as = { Authorization: `Bearer dev:${leaver}:${leaver}@example.com` };
+
+  // The other person is not in the company used so far. This is the last step, so it stays unset.
+  companyId = '';
+
+  const company = await call('POST', '/v1/companies', { name: 'Leaving Lighting' }, as);
+  const preview = await call('GET', '/v1/me/deletion', undefined, as);
+
+  step(
+    'Asked what deleting an account would do',
+    [...preview.deleted, ...preview.kept].join('\n  '),
+  );
+
+  const { closedCompanies } = await call(
+    'POST',
+    '/v1/me/deletion',
+    { confirm: 'DELETE', companies: [{ companyId: company.id, action: 'close' }] },
+    as,
+  );
+  const after = await fetch(`${API}/v1/me`, { headers: as });
+  const { code } = (await after.json()) as Json;
+
+  if (after.status !== 401 || code !== 'account_deleted') {
+    throw new Error(`The deleted account can still sign in: ${after.status} ${code}`);
+  }
+
+  step(
+    'Deleted a second account and closed its company (the worker log shows the email)',
+    `${closedCompanies[0].companyName} is erased after ${closedCompanies[0].eraseAfter}`,
   );
 }
 

@@ -1,7 +1,9 @@
 import {
   DeleteObjectCommand,
+  DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   NotFound,
   PutObjectCommand,
@@ -104,6 +106,35 @@ export class S3ObjectStorage extends ObjectStorage {
 
   async delete(key: string): Promise<void> {
     await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket(), Key: key }));
+  }
+
+  async deletePrefix(prefix: string): Promise<number> {
+    let deleted = 0;
+
+    // Always the first page: what it listed is gone before the next call.
+    for (;;) {
+      const page = await this.client.send(
+        new ListObjectsV2Command({ Bucket: this.bucket(), Prefix: prefix }),
+      );
+      const keys = (page.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : []));
+
+      if (keys.length === 0) {
+        return deleted;
+      }
+
+      const res = await this.client.send(
+        new DeleteObjectsCommand({
+          Bucket: this.bucket(),
+          Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+        }),
+      );
+
+      if (res.Errors?.length) {
+        throw new Error(`Could not delete ${res.Errors.length} files: ${res.Errors[0]!.Message}`);
+      }
+
+      deleted += keys.length;
+    }
   }
 
   private createClient(endpoint: string | undefined): S3Client {

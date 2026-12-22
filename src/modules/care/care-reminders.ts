@@ -121,6 +121,7 @@ export class CareReminderScanner implements OnApplicationBootstrap, OnApplicatio
         WHERE r.company_id = c.company_id AND r.kind = ${kind}
           AND r.target_id = c.target_id AND r.due_on = c.due_on
       )
+      AND EXISTS (SELECT 1 FROM companies co WHERE co.id = c.company_id AND co.deleted_at IS NULL)
       LIMIT ${BATCH}
     `);
     let queued = 0;

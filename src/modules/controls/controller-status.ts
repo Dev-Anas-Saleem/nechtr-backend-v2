@@ -76,6 +76,7 @@ export class ControllerStatusScanner implements OnApplicationBootstrap, OnApplic
       const { rows } = await tx.execute<{ id: string; company_id: string }>(sql`
         SELECT id, company_id FROM lighting_controllers
         WHERE status = 'linked' AND (last_checked_at IS NULL OR last_checked_at < ${due})
+          AND EXISTS (SELECT 1 FROM companies c WHERE c.id = company_id AND c.deleted_at IS NULL)
         ORDER BY last_checked_at NULLS FIRST
         LIMIT ${BATCH}
         FOR UPDATE SKIP LOCKED

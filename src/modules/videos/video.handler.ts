@@ -69,6 +69,10 @@ export class VideoHandler implements JobHandler<VideoPayload> {
       throw new PermanentJobError('video_not_found', 'The video was deleted');
     }
 
+    if (video.removedAt) {
+      throw new PermanentJobError('video_removed', 'The render it is made from was taken down');
+    }
+
     if (video.outputMediaId) {
       return { videoId: video.id, mediaId: video.outputMediaId };
     }

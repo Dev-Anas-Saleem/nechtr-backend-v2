@@ -23,7 +23,7 @@ import { MediaDto } from '../media/media.dto.js';
 import { MOTION_DURATIONS, type MotionDuration } from './motion-video.js';
 import { SCRIPT_MAX_LENGTH } from './video-script.js';
 
-export const VIDEO_STATUSES = ['queued', 'generating', 'succeeded', 'failed'] as const;
+export const VIDEO_STATUSES = ['queued', 'generating', 'succeeded', 'failed', 'removed'] as const;
 export type VideoStatus = (typeof VIDEO_STATUSES)[number];
 
 /** Provider ids are short tokens; this keeps anything odd out of the provider request. */
@@ -199,7 +199,10 @@ export class VideoDto {
   @ApiPropertyOptional({ nullable: true })
   durationSeconds: number | null;
 
-  @ApiProperty({ enum: VIDEO_STATUSES })
+  @ApiProperty({
+    enum: VIDEO_STATUSES,
+    description: 'removed: Nechtr took the video down after a report; output is null',
+  })
   status: VideoStatus;
 
   @ApiPropertyOptional({ type: VideoErrorDto, nullable: true })

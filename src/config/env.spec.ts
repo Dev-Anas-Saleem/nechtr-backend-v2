@@ -62,9 +62,22 @@ describe('loadEnv', () => {
       FIREBASE_PROJECT_ID: 'nechtr-prod',
       S3_BUCKET: 'nechtr-media-prod',
       CLIENT_LINK_SECRET: 'x'.repeat(48),
+      SUPPORT_EMAIL: 'support@nechtr.example',
     });
 
     expect(env.OPENAPI_ENABLED).toBe(false);
+  });
+
+  it('requires a real support address in production', () => {
+    expect(() =>
+      loadEnv({
+        ...base,
+        NODE_ENV: 'production',
+        FIREBASE_PROJECT_ID: 'nechtr-prod',
+        S3_BUCKET: 'nechtr-media-prod',
+        CLIENT_LINK_SECRET: 'x'.repeat(48),
+      }),
+    ).toThrow(/SUPPORT_EMAIL/);
   });
 
   it('refuses fake renders in production', () => {

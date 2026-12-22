@@ -4,7 +4,7 @@ import { IsOptional, IsUUID } from 'class-validator';
 import { JobDto } from '../jobs/jobs.controller.js';
 import { MediaDto } from '../media/media.dto.js';
 
-export const RENDER_STATUSES = ['queued', 'rendering', 'succeeded', 'failed'] as const;
+export const RENDER_STATUSES = ['queued', 'rendering', 'succeeded', 'failed', 'removed'] as const;
 export type RenderStatus = (typeof RENDER_STATUSES)[number];
 
 export class RenderQueryDto {
@@ -32,7 +32,10 @@ export class RenderDto {
   @ApiProperty({ format: 'uuid' })
   sceneId: string;
 
-  @ApiProperty({ enum: RENDER_STATUSES })
+  @ApiProperty({
+    enum: RENDER_STATUSES,
+    description: 'removed: Nechtr took the image down after a report; output is null',
+  })
   status: RenderStatus;
 
   @ApiPropertyOptional({ type: RenderErrorDto, nullable: true })

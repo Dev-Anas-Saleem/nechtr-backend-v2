@@ -65,6 +65,13 @@ export class AuthGuard implements CanActivate {
         throw AppError.forbidden('not_a_member', 'You are not an active member of this company');
       }
 
+      if (membership.closed) {
+        throw AppError.forbidden(
+          'company_closed',
+          'This company was closed by its owner. Contact Nechtr support to restore it.',
+        );
+      }
+
       if (membership.suspended) {
         throw AppError.forbidden(
           'company_suspended',

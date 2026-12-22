@@ -48,6 +48,8 @@ export const renders = pgTable(
     /** Set as soon as the provider accepts the request, so a retry resumes instead of paying twice. */
     providerPredictionId: text('provider_prediction_id'),
     completedAt: timestamptz('completed_at'),
+    /** Nechtr staff took the image down after a report; `output_media_id` is null from then on. */
+    removedAt: timestamptz('removed_at'),
     ...businessColumns(),
   },
   (t) => [
