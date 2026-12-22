@@ -11,7 +11,8 @@
  * sign it as the client; then get paid: invoice the deposit and pay it online as the client
  * (Stripe test webhooks); then deliver: order the parts from the suppliers, run the install job,
  * do the night walkthrough and the client's sign-off, make the handover pack, and record the
- * final invoice it drafts paid by check; then keep the client: read the asset register made at
+ * final invoice it drafts paid by check; then restock the shop from the marketplace: compare two
+ * suppliers' prices, fill one cart from both and check out into an order for each; then keep the client: read the asset register made at
  * sign-off, sell a service plan, run a maintenance visit (checklist, work log, a warranty claim)
  * and make its report; then link the client's smart controller (fake provider), switch its zones
  * remotely, give it a sunset schedule and preview it; then take a lead from a website form, book a night demo, convert the lead
@@ -202,6 +203,7 @@ async function main(): Promise<void> {
   const depositPaid = await gettingPaid(project.id as string, proposalId);
 
   await delivery(project.id as string, proposalId, depositPaid);
+  await marketplace();
   await clientCare(project.id as string);
   await smartControls(project.id as string);
   await leadsAndBooking();
@@ -1358,6 +1360,66 @@ async function smartControls(projectId: string): Promise<void> {
           ? `${run.date}: on ${run.onAt}, off ${run.offAt}`
           : `${run.date}: ${run.note as string}`,
       )
+      .join('\n  '),
+  );
+}
+
+/**
+ * The marketplace: search every brand, compare what two suppliers charge for the same wire, put
+ * offers from both in one cart, and check out into one shop stock order per supplier.
+ */
+async function marketplace(): Promise<void> {
+  const brands = (await call('GET', '/v1/marketplace/brands')) as unknown as Json[];
+  const wire = (await call('GET', '/v1/marketplace/items?q=DEMO-WIRE-12')).items[0] as Json;
+  const light = (await call('GET', '/v1/marketplace/items?q=SHORE-BOL-1')).items[0] as Json;
+
+  if (!wire || !light) {
+    throw new Error('The marketplace demo data is missing. Run: npm run db:seed');
+  }
+
+  step(
+    `Browsed the marketplace: ${brands.length} brand(s); compared "${wire.accessory.name}"`,
+    (wire.offers as Json[])
+      .map(
+        (offer) =>
+          `${offer.supplier.name}: ${money(offer.netUnitPriceCents)}/ft, ${offer.stockStatus}${offer.linked ? ', your supplier' : ''}`,
+      )
+      .join('\n  '),
+  );
+
+  for (const [offer, quantity] of [
+    ...(wire.offers as Json[]).slice(0, 2).map((offer) => [offer, 500] as const),
+    [light.offers[0] as Json, 2] as const,
+  ]) {
+    await call('PUT', `/v1/marketplace/cart/items/${offer.id}`, { quantity });
+  }
+
+  const cart = await call('GET', '/v1/marketplace/cart');
+
+  step(
+    `Filled one cart from ${cart.suppliers.length} suppliers`,
+    (cart.suppliers as Json[])
+      .map(
+        (group) =>
+          `${group.supplier.name}: ${group.lines.length} line(s), ${money(group.subtotalCents)}`,
+      )
+      .join('\n  '),
+  );
+
+  const { orders } = await call('POST', '/v1/marketplace/cart/checkout', {
+    id: randomUUID(),
+    version: cart.version,
+    shipTo: 'The shop, 9 Shop Road, Austin, TX',
+  });
+
+  for (const order of orders as Json[]) {
+    await call('POST', `/v1/orders/${order.id}/send`, { version: order.version });
+  }
+
+  step(
+    `Checked out into ${orders.length} shop stock order(s) and sent them`,
+    (orders as Json[])
+      .map((order) => `order ${order.number} to ${order.supplier.name}`)
       .join('\n  '),
   );
 }

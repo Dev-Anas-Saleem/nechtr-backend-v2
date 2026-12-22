@@ -1,5 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
   ArrayMaxSize,
   ArrayMinSize,
@@ -290,6 +290,12 @@ export class OrderQueryDto extends PageQueryDto {
   @IsOptional()
   @IsUUID()
   supplierId?: string;
+
+  @ApiPropertyOptional({ description: 'true: only shop stock orders. false: only project orders.' })
+  @IsOptional()
+  @Transform(({ value }) => (value === 'true' ? true : value === 'false' ? false : value))
+  @IsBoolean()
+  stock?: boolean;
 }
 
 export class OrderLineDto {
@@ -337,8 +343,8 @@ export class OrderDto {
   @ApiProperty({ format: 'uuid' })
   id: string;
 
-  @ApiProperty({ format: 'uuid' })
-  projectId: string;
+  @ApiPropertyOptional({ format: 'uuid', nullable: true, description: 'Null for shop stock' })
+  projectId: string | null;
 
   @ApiProperty()
   number: number;
@@ -357,6 +363,13 @@ export class OrderDto {
 
   @ApiPropertyOptional({ format: 'uuid', nullable: true })
   bomId: string | null;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    nullable: true,
+    description: 'The marketplace checkout that made it',
+  })
+  checkoutId: string | null;
 
   @ApiProperty()
   currency: string;

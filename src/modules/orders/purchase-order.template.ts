@@ -8,7 +8,8 @@ export interface PurchaseOrderContent {
   /** Already formatted in the company's time zone. */
   sentOn: string;
   neededBy: string | null;
-  projectName: string;
+  /** Null for a shop stock order. */
+  projectName: string | null;
   shipTo: string | null;
   accountNumber: string | null;
   notes: string | null;
@@ -53,7 +54,9 @@ export async function renderPurchaseOrder(
   }
 
   pdf.title(`Purchase order ${content.number}`);
-  pdf.paragraph(`${content.company.name} for ${content.projectName}`, { quiet: true });
+  pdf.paragraph(`${content.company.name} for ${content.projectName ?? 'shop stock'}`, {
+    quiet: true,
+  });
   pdf.space(6);
   pdf.fields([
     ['Date', content.sentOn],

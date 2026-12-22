@@ -148,4 +148,5 @@ audited. RLS keeps a company's accounts and discounts to itself.
 first, then the one with fewest missing lines, then the cheapest. Custom lines are never priced.
 `export.csv?supplierId=` adds the supplier's SKU, unit price, line total and a subtotal row.
 
-Placing orders with suppliers (multi-brand ordering) is the next roadmap step.
+Orders to suppliers are made from the signed BOM ([delivery](delivery.md)) or from the
+[marketplace](marketplace.md).

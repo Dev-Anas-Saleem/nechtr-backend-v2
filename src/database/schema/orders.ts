@@ -39,7 +39,8 @@ export const PURCHASE_ORDER_STATUSES = [
 export type PurchaseOrderStatus = (typeof PURCHASE_ORDER_STATUSES)[number];
 
 /**
- * An order to one supplier for one project, usually made from the BOM of the signed option.
+ * An order to one supplier, for a project (usually made from the BOM of the signed option) or for
+ * the shop's own stock (no project).
  * Prices are the supplier's net prices (list less the company's discount) when it was made, so a
  * later price list change never changes an order already placed.
  */
@@ -50,7 +51,8 @@ export const purchaseOrders = pgTable(
     companyId: uuid('company_id')
       .notNull()
       .references(() => companies.id),
-    projectId: uuid('project_id').notNull(),
+    /** Null for shop stock: no deposit to wait for and no project stage to move. */
+    projectId: uuid('project_id'),
     supplierId: uuid('supplier_id')
       .notNull()
       .references(() => suppliers.id),
@@ -58,6 +60,11 @@ export const purchaseOrders = pgTable(
     proposalId: uuid('proposal_id'),
     /** The BOM it was made from. No foreign key: deleting a BOM must not touch placed orders. */
     bomId: uuid('bom_id'),
+    /**
+     * The marketplace checkout that made it. The same for each supplier's order of one checkout,
+     * so a retried checkout finds the orders the first one made.
+     */
+    checkoutId: uuid('checkout_id'),
     /** Per company, from 1001, for the office and the supplier to refer to. */
     number: integer('number').notNull(),
     status: text('status').$type<PurchaseOrderStatus>().notNull().default('draft'),
@@ -105,6 +112,7 @@ export const purchaseOrders = pgTable(
     }),
     unique('purchase_orders_company_id_key').on(t.companyId, t.id),
     unique('purchase_orders_number_key').on(t.companyId, t.number),
+    unique('purchase_orders_checkout_key').on(t.companyId, t.checkoutId, t.supplierId),
     index('purchase_orders_project_idx').on(t.projectId, t.createdAt),
     index('purchase_orders_company_status_idx').on(t.companyId, t.status, t.createdAt),
     check(

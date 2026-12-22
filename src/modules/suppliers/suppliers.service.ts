@@ -1,15 +1,20 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, or, sql, type SQL } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
 import { RequestContext } from '../../common/request-context.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { companySuppliers, supplierItems, suppliers } from '../../database/schema/index.js';
+import {
+  companySuppliers,
+  supplierItems,
+  suppliers,
+  type StockStatus,
+} from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { AccessoriesService } from '../catalog/accessories.service.js';
 import { CatalogService } from '../catalog/catalog.service.js';
-import { priceKey, type PriceListItem } from './pricing.js';
+import { netPriceCents, priceKey, type PriceListItem } from './pricing.js';
 import type {
   CompanySupplierDto,
   CreateSupplierDto,
@@ -31,7 +36,37 @@ export interface SupplierPricing {
   priceList: Map<string, PriceListItem>;
 }
 
-const SUPPLIER_FIELDS = ['name', 'website', 'orderEmail', 'phone', 'currency', 'active'] as const;
+/** One supplier's price for one catalog item, as the current company would buy it. */
+export interface SupplierOffer {
+  id: string;
+  supplier: SupplierDto;
+  /** The company buys here already (has linked it); its discount is in the net price. */
+  linked: boolean;
+  preferred: boolean;
+  discountPct: number;
+  fixtureId: string | null;
+  accessoryId: string | null;
+  sku: string;
+  listPriceCents: number;
+  netUnitPriceCents: number;
+  stockStatus: StockStatus;
+  leadTimeDays: number | null;
+  minQuantity: number;
+  orderMultiple: number;
+  /** The price and its supplier are both still active. */
+  available: boolean;
+}
+
+const SUPPLIER_FIELDS = [
+  'name',
+  'website',
+  'orderEmail',
+  'phone',
+  'description',
+  'minOrderCents',
+  'currency',
+  'active',
+] as const;
 
 /**
  * Suppliers and their price lists (global, kept by Nechtr staff), and the suppliers each company
@@ -80,6 +115,8 @@ export class SuppliersService {
           website: input.website ?? null,
           orderEmail: input.orderEmail ?? null,
           phone: input.phone ?? null,
+          description: input.description ?? null,
+          minOrderCents: input.minOrderCents ?? null,
           currency: input.currency ?? 'USD',
           active: input.active ?? true,
           createdBy: actor.userId,
@@ -237,6 +274,11 @@ export class SuppliersService {
             .set({
               sku: item.sku,
               unitPriceCents: item.unitPriceCents,
+              stockStatus: item.stockStatus ?? current.stockStatus,
+              leadTimeDays:
+                item.leadTimeDays === undefined ? current.leadTimeDays : item.leadTimeDays,
+              minQuantity: item.minQuantity ?? current.minQuantity,
+              orderMultiple: item.orderMultiple ?? current.orderMultiple,
               active: item.active ?? true,
               updatedAt: new Date(),
               updatedBy: actor.userId,
@@ -252,6 +294,10 @@ export class SuppliersService {
             accessoryId: item.accessoryId ?? null,
             sku: item.sku,
             unitPriceCents: item.unitPriceCents,
+            stockStatus: item.stockStatus,
+            leadTimeDays: item.leadTimeDays ?? null,
+            minQuantity: item.minQuantity,
+            orderMultiple: item.orderMultiple,
             active: item.active ?? true,
             createdBy: actor.userId,
             updatedBy: actor.userId,
@@ -445,6 +491,74 @@ export class SuppliersService {
     });
   }
 
+  /**
+   * For the marketplace: every active supplier's active price for these catalog items (fixture
+   * and accessory ids), linked or not, with the company's own discount taken off.
+   */
+  async offersForItemsInTx(tx: Tx, itemIds: string[]): Promise<SupplierOffer[]> {
+    if (itemIds.length === 0) {
+      return [];
+    }
+
+    const offers = await this.selectOffers(
+      tx,
+      or(inArray(supplierItems.fixtureId, itemIds), inArray(supplierItems.accessoryId, itemIds))!,
+    );
+
+    return offers.filter((offer) => offer.available);
+  }
+
+  /** For the cart: these prices by id, including ones that have since been retired. */
+  async offersByIdInTx(tx: Tx, ids: string[]): Promise<Map<string, SupplierOffer>> {
+    if (ids.length === 0) {
+      return new Map();
+    }
+
+    const offers = await this.selectOffers(tx, inArray(supplierItems.id, ids));
+
+    return new Map(offers.map((offer) => [offer.id, offer]));
+  }
+
+  /** For the marketplace: the current company's links, by supplier. */
+  async linksInTx(tx: Tx): Promise<Map<string, { discountPct: number; preferred: boolean }>> {
+    const links = await tx.select().from(companySuppliers);
+
+    return new Map(
+      links.map((link) => [
+        link.supplierId,
+        { discountPct: link.discountPct, preferred: link.preferred },
+      ]),
+    );
+  }
+
+  private async selectOffers(tx: Tx, where: SQL): Promise<SupplierOffer[]> {
+    // RLS limits company_suppliers to the current company's own link.
+    const rows = await tx
+      .select({ item: supplierItems, supplier: suppliers, link: companySuppliers })
+      .from(supplierItems)
+      .innerJoin(suppliers, eq(suppliers.id, supplierItems.supplierId))
+      .leftJoin(companySuppliers, eq(companySuppliers.supplierId, supplierItems.supplierId))
+      .where(where);
+
+    return rows.map(({ item, supplier, link }) => ({
+      id: item.id,
+      supplier: toSupplierDto(supplier),
+      linked: link !== null,
+      preferred: link?.preferred ?? false,
+      discountPct: link?.discountPct ?? 0,
+      fixtureId: item.fixtureId,
+      accessoryId: item.accessoryId,
+      sku: item.sku,
+      listPriceCents: item.unitPriceCents,
+      netUnitPriceCents: netPriceCents(item.unitPriceCents, link?.discountPct ?? 0),
+      stockStatus: item.stockStatus,
+      leadTimeDays: item.leadTimeDays,
+      minQuantity: item.minQuantity,
+      orderMultiple: item.orderMultiple,
+      available: item.active && supplier.active,
+    }));
+  }
+
   /** For orders: suppliers by id (active or not), as shown to companies. */
   async findInTx(tx: Tx, ids: string[]): Promise<Map<string, SupplierDto>> {
     const rows = await this.findSuppliers(tx, [...new Set(ids)]);
@@ -510,6 +624,8 @@ export function toSupplierDto(row: SupplierRow): SupplierDto {
     website: row.website,
     orderEmail: row.orderEmail,
     phone: row.phone,
+    description: row.description,
+    minOrderCents: row.minOrderCents,
     currency: row.currency,
     active: row.active,
     version: row.version,
@@ -523,6 +639,10 @@ function toItemDto(row: typeof supplierItems.$inferSelect): SupplierItemDto {
     accessoryId: row.accessoryId,
     sku: row.sku,
     unitPriceCents: row.unitPriceCents,
+    stockStatus: row.stockStatus,
+    leadTimeDays: row.leadTimeDays,
+    minQuantity: row.minQuantity,
+    orderMultiple: row.orderMultiple,
     active: row.active,
   };
 }

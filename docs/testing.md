@@ -75,7 +75,9 @@ company checklist and an install day, every step ticked, an after photo, cable u
 light written to the plan, then completed (`installed`); the handover with timer settings, the
 night walkthrough booked, every light aimed, a punch item, the client's sign-off with it as a
 follow-up (`handed_over`), the handover pack PDF, and the final invoice the sign-off drafted,
-issued and paid by check. Then client care: the asset register the sign-off built (lights and
+issued and paid by check. Then the marketplace: brands
+browsed, the same wire compared between two suppliers, one cart filled from both and checked out
+into one shop stock order per supplier, both sent. Then client care: the asset register the sign-off built (lights and
 transformers with warranty dates), a "Care Plus" plan sold for the property (the project moves to
 `in_service` and the first term's invoice is drafted), the first maintenance visit opened and
 booked two weeks out, its checklist ticked, one light cleaned and a labor warranty claim opened

@@ -1,5 +1,19 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { and, asc, desc, eq, inArray, lt, max, ne, or, sql, type SQL } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  max,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { decodeCursor, toPage } from '../../common/http/cursor.js';
@@ -21,6 +35,7 @@ import { InvoicesService } from '../payments/invoices.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
 import { formatMoney } from '../proposals/money.js';
 import { ProposalsService } from '../proposals/proposals.service.js';
+import { netPriceCents } from '../suppliers/pricing.js';
 import type { SupplierDto } from '../suppliers/suppliers.dto.js';
 import { SuppliersService } from '../suppliers/suppliers.service.js';
 import { planOrders, subtotalOf, type OrderableLine, type PlannedLine } from './order-split.js';
@@ -384,7 +399,8 @@ export class PurchaseOrdersService {
   /**
    * Places a draft with the supplier: emails it (or just marks it sent when ordered some other
    * way), makes the printable PDF and moves the project to ordered. With the company's
-   * `ordersRequireDeposit` on, waits until the client has paid the deposit.
+   * `ordersRequireDeposit` on, waits until the client has paid the deposit. A shop stock order
+   * has no client, so it neither waits nor moves a project.
    */
   async send(id: string, input: SendOrderDto): Promise<OrderDto> {
     const actor = this.context.requireActor();
@@ -403,7 +419,7 @@ export class PurchaseOrdersService {
 
       const settings = await this.settings.getInTx(tx);
 
-      if (settings.ordersRequireDeposit) {
+      if (settings.ordersRequireDeposit && before.projectId) {
         const deposit = await this.invoices.depositStatusInTx(tx, before.projectId);
 
         if (!deposit.paid) {
@@ -429,7 +445,10 @@ export class PurchaseOrdersService {
         );
       }
 
-      const project = await this.projects.requireInTx(tx, before.projectId);
+      if (before.projectId) {
+        await this.projects.requireInTx(tx, before.projectId);
+      }
+
       const { document } = await this.documents.createInTx(tx, {
         projectId: before.projectId,
         customerId: null,
@@ -477,7 +496,10 @@ export class PurchaseOrdersService {
           currency: after!.currency,
         },
       });
-      await this.projects.advanceStageInTx(tx, project.id, 'ordered');
+
+      if (before.projectId) {
+        await this.projects.advanceStageInTx(tx, before.projectId, 'ordered');
+      }
 
       return this.toDtoInTx(tx, after!);
     });
@@ -695,6 +717,12 @@ export class PurchaseOrdersService {
       filters.push(eq(purchaseOrders.supplierId, query.supplierId));
     }
 
+    if (query.stock !== undefined) {
+      filters.push(
+        query.stock ? isNull(purchaseOrders.projectId) : isNotNull(purchaseOrders.projectId),
+      );
+    }
+
     if (query.cursor) {
       const { at, id } = decodeCursor(query.cursor);
 
@@ -720,6 +748,63 @@ export class PurchaseOrdersService {
   }
 
   // ---- For other modules ----
+
+  /**
+   * For the marketplace: drafts one order per supplier from a checked out cart, for a project or
+   * (without one) for shop stock.
+   */
+  async createFromCheckoutInTx(
+    tx: Tx,
+    input: {
+      checkoutId: string;
+      projectId: string | null;
+      /** Undefined: the job site, or the company's address for shop stock. */
+      shipTo?: string | null;
+      neededBy: string | null;
+      notes: string | null;
+      orders: Array<{ supplierId: string; lines: PlannedLine[] }>;
+    },
+  ): Promise<OrderDto[]> {
+    const project = input.projectId
+      ? await this.projects.requireInTx(tx, input.projectId, true)
+      : null;
+    const shipTo =
+      input.shipTo !== undefined
+        ? input.shipTo
+        : project
+          ? await this.addressOf(tx, project.propertyId)
+          : (await this.settings.getInTx(tx)).address;
+    const created: OrderRow[] = [];
+
+    for (const { supplierId, lines } of input.orders) {
+      created.push(
+        await this.insertInTx(tx, {
+          projectId: input.projectId,
+          supplierId,
+          proposalId: null,
+          bomId: null,
+          checkoutId: input.checkoutId,
+          shipTo,
+          neededBy: input.neededBy,
+          notes: input.notes,
+          lines,
+        }),
+      );
+    }
+
+    return this.toDtosInTx(tx, created);
+  }
+
+  /** For the marketplace: the orders a checkout already made, so a retry returns them. */
+  async listByCheckoutInTx(tx: Tx, checkoutId: string): Promise<OrderDto[]> {
+    const rows = await tx
+      .select()
+      .from(purchaseOrders)
+      .where(eq(purchaseOrders.checkoutId, checkoutId))
+      .orderBy(asc(purchaseOrders.number));
+
+    return this.toDtosInTx(tx, rows);
+  }
 
   /** For install jobs and the purchase order PDF: an order with its lines and supplier. */
   async requireInTx(tx: Tx, id: string, forUpdate = false): Promise<OrderRow> {
@@ -769,10 +854,11 @@ export class PurchaseOrdersService {
   private async insertInTx(
     tx: Tx,
     input: {
-      projectId: string;
+      projectId: string | null;
       supplierId: string;
       proposalId: string | null;
       bomId: string | null;
+      checkoutId?: string;
       shipTo: string | null;
       neededBy: string | null;
       notes: string | null;
@@ -799,6 +885,7 @@ export class PurchaseOrdersService {
         supplierId: input.supplierId,
         proposalId: input.proposalId,
         bomId: input.bomId,
+        checkoutId: input.checkoutId ?? null,
         number,
         currency: supplier.currency,
         discountPct: link?.discountPct ?? 0,
@@ -819,7 +906,11 @@ export class PurchaseOrdersService {
       targetId: created!.id,
       projectId: input.projectId,
       after: audited(created!),
-      metadata: { bomId: input.bomId, lines: input.lines.length },
+      metadata: {
+        bomId: input.bomId,
+        lines: input.lines.length,
+        ...(input.checkoutId ? { checkoutId: input.checkoutId } : {}),
+      },
     });
 
     return created!;
@@ -903,7 +994,7 @@ export class PurchaseOrdersService {
 
     const listed = key ? pricing?.priceList.get(key) : undefined;
     const listedNet = listed
-      ? Math.round(listed.unitPriceCents * (1 - (pricing?.discountPct ?? 0) / 100))
+      ? netPriceCents(listed.unitPriceCents, pricing?.discountPct ?? 0)
       : null;
     const unitPriceCents = input.unitPriceCents === undefined ? listedNet : input.unitPriceCents;
 
@@ -1108,6 +1199,7 @@ export class PurchaseOrdersService {
         supplier: suppliers.get(row.supplierId)!,
         proposalId: row.proposalId,
         bomId: row.bomId,
+        checkoutId: row.checkoutId,
         currency: row.currency,
         discountPct: row.discountPct,
         accountNumber: row.accountNumber,

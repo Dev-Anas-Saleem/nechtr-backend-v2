@@ -100,6 +100,9 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `POST /v1/me/devices`, `DELETE /v1/me/devices/{id}`                   | signed in                                  | register a device for push, or stop                                  |
 | `GET /v1/catalog/brands`                                              | signed in                                  | fixture brands                                                       |
 | `GET /v1/catalog/fixtures[/{id}]`                                     | signed in                                  | search by `q`, `brandId`, `fixtureType`, `beamType`                  |
+| `GET /v1/marketplace/items[/{id}]`, `/brands`, `/suppliers`           | `order.read`                               | everything for sale, with each supplier's offer                      |
+| `GET /v1/marketplace/cart`, `PUT, DELETE …/cart/items/{offerId}`      | `order.edit`                               | the caller's cart                                                    |
+| `POST /v1/marketplace/cart/checkout`                                  | `order.edit`                               | one draft order per supplier                                         |
 | `GET, POST /v1/admin/catalog/brands`, `PATCH …/{id}`                  | platform `super_admin` or `catalog_editor` | edit brands                                                          |
 | `GET, POST /v1/admin/catalog/fixtures`, `PATCH …/{id}`                | platform `super_admin` or `catalog_editor` | edit or retire fixtures                                              |
 | `GET /v1/jobs/{id}`                                                   | `job.read`                                 | job status and result                                                |
