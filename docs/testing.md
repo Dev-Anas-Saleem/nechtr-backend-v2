@@ -61,7 +61,7 @@ proposals: write one with good, better and best options from the BOM, send it (p
 PDF is made, the project moves to `proposed`), open it as the homeowner, choose "Better" and sign,
 then check the signed copy (one extra page: the signature certificate), the project at `won`, and
 the "signed proposal" notification. Then leads and booking: add a lead source with a website
-form, post the form as a homeowner (no sign-in), read the "new lead" notification, book a night
+form, change its heading and load the ready-made form and its embed script, post the form as a homeowner (no sign-in), read the "new lead" notification, book a night
 demo for the lead (it becomes `booked` and the homeowner's text shows in the worker log), see a
 second booking at the same time refused with `schedule_conflict`, move the demo an hour, convert
 the lead into a client, property and project (the demo moves onto the project), and read the team
@@ -110,7 +110,8 @@ their properties and a project each. It prints the `X-Company-Id` to use with
 project whose "Back oaks" run fails the voltage-drop check until you apply the suggestion. The
 same project has a lighting plan with both runs drawn; `POST .../plan/sync-survey` sends its
 lengths to the survey and `POST .../plan/pdf` prints it. It also has a lead pipeline: a
-"Website form" source (the seed prints its form address), three leads (new, contacted, booked)
+"Website form" source (the seed prints its form address; open it in a browser to
+see and send the form), three leads (new, contacted, booked)
 and a night demo booked two days ahead. Its Stripe account is a connected fake that can take
 payments, and `anas` is made a `super_admin`, so `/v1/admin` routes work with the same token. The
 company has its own install checklist (a copy of the built-in one to edit), and the demo supplier
@@ -389,6 +390,7 @@ $fixed.ok
 # Leads and booking: a website form post (no sign-in), then book, convert and get the feed
 $source = Invoke-RestMethod -Method Post "$API/v1/lead-sources" -Headers $H `
   -ContentType "application/json" -Body '{"name":"Website form","kind":"website_form","publicForm":true}'
+Start-Process $source.formUrl   # the ready-made form; $source.embedCode puts it in a website
 Invoke-RestMethod -Method Post $source.formUrl -ContentType "application/json" -Body (@{
     name = "Morgan Diaz"; phone = "(512) 555-0199"; addressLine1 = "88 Cedar Ct"; city = "Austin"
     message = "Path lights and two oaks" } | ConvertTo-Json)

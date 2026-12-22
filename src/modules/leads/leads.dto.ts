@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional, OmitType, PartialType } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
 import {
   IsBoolean,
   IsEmail,
@@ -9,18 +10,22 @@ import {
   IsString,
   IsUUID,
   Length,
+  Matches,
   MaxLength,
   Min,
   ValidateIf,
+  ValidateNested,
 } from 'class-validator';
 
 import { PageQueryDto } from '../../common/http/pagination.dto.js';
 import {
   CONTACT_CHANNELS,
+  LEAD_FORM_THEMES,
   LEAD_SOURCE_KINDS,
   LEAD_STATUSES,
   PROJECT_STAGES,
   type ContactChannel,
+  type LeadFormTheme,
   type LeadSourceKind,
   type LeadStatus,
   type ProjectStage,
@@ -266,6 +271,13 @@ export class LeadDto {
   @ApiPropertyOptional({ nullable: true })
   message: string | null;
 
+  @ApiPropertyOptional({
+    nullable: true,
+    example: 'https://glowco.example/quote?utm_source=google',
+    description: 'Web page the form was on, with its ad campaign tags',
+  })
+  pageUrl: string | null;
+
   @ApiPropertyOptional({ nullable: true })
   notes: string | null;
 
@@ -317,6 +329,89 @@ export class LeadPipelineDto {
   counts: Record<LeadStatus, number>;
 }
 
+/** The ready-made form's look. Null puts a field back to its default. */
+export class UpdateLeadFormSettingsDto {
+  @ApiPropertyOptional({ example: 'Request a quote', nullable: true, maxLength: 100 })
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  heading?: string | null;
+
+  @ApiPropertyOptional({ nullable: true, maxLength: 500, description: 'A line under the heading' })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  intro?: string | null;
+
+  @ApiPropertyOptional({
+    example: 'What would you like to light up?',
+    nullable: true,
+    maxLength: 100,
+    description: 'The question above the message box',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 100)
+  messageLabel?: string | null;
+
+  @ApiPropertyOptional({ example: 'Send request', nullable: true, maxLength: 40 })
+  @IsOptional()
+  @IsString()
+  @Length(1, 40)
+  buttonLabel?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 500,
+    description: 'Shown after sending, when there is no thank-you page',
+  })
+  @IsOptional()
+  @IsString()
+  @Length(1, 500)
+  successMessage?: string | null;
+
+  @ApiPropertyOptional({ example: '#F6B73C', nullable: true, description: 'Button color, #RRGGBB' })
+  @IsOptional()
+  @Matches(/^#[0-9a-f]{6}$/i, { message: 'accentColor must look like #F6B73C' })
+  accentColor?: string | null;
+
+  @ApiPropertyOptional({ enum: LEAD_FORM_THEMES, nullable: true })
+  @IsOptional()
+  @IsIn(LEAD_FORM_THEMES)
+  theme?: LeadFormTheme | null;
+
+  @ApiPropertyOptional({ nullable: true, description: 'Ask for the address of the property' })
+  @IsOptional()
+  @IsBoolean()
+  askAddress?: boolean | null;
+}
+
+export class LeadFormSettingsDto {
+  @ApiProperty()
+  heading: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  intro: string | null;
+
+  @ApiProperty()
+  messageLabel: string;
+
+  @ApiProperty()
+  buttonLabel: string;
+
+  @ApiProperty()
+  successMessage: string;
+
+  @ApiProperty({ example: '#F6B73C' })
+  accentColor: string;
+
+  @ApiProperty({ enum: LEAD_FORM_THEMES })
+  theme: LeadFormTheme;
+
+  @ApiProperty()
+  askAddress: boolean;
+}
+
 export class CreateLeadSourceDto {
   @ApiProperty({ example: 'Website form', minLength: 1, maxLength: 100 })
   @IsString()
@@ -351,6 +446,15 @@ export class CreateLeadSourceDto {
   @ValidateIf((_, value) => value !== null)
   @IsUUID()
   defaultOwnerId?: string | null;
+
+  @ApiPropertyOptional({
+    type: UpdateLeadFormSettingsDto,
+    description: 'Wording and look of the ready-made form. Fields left out keep their value.',
+  })
+  @IsOptional()
+  @ValidateNested()
+  @Type(() => UpdateLeadFormSettingsDto)
+  form?: UpdateLeadFormSettingsDto;
 }
 
 export class UpdateLeadSourceDto extends PartialType(
@@ -379,9 +483,21 @@ export class LeadSourceDto {
 
   @ApiPropertyOptional({
     nullable: true,
-    description: 'Address the website form posts to. Null when the source has no public form.',
+    description:
+      'Address the website form posts to. Opened in a browser it shows the ready-made form, so it can be shared as a link or QR code. Null when the source has no public form.',
   })
   formUrl: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    example:
+      '<script src="https://api.nechtr.com/v1/public/lead-forms/FORM_KEY/embed.js" async></script>',
+    description: 'Paste into a website where the form should appear',
+  })
+  embedCode: string | null;
+
+  @ApiProperty({ type: LeadFormSettingsDto })
+  form: LeadFormSettingsDto;
 
   @ApiPropertyOptional({ nullable: true })
   thankYouUrl: string | null;
@@ -411,6 +527,15 @@ export class PublicLeadFormDto extends LeadContactDto {
   @IsString()
   @MaxLength(500)
   _gotcha?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 4000,
+    description: 'Web page the form is on. Kept without its query, except ad campaign tags.',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(4000)
+  pageUrl?: string;
 }
 
 export class PublicLeadReceivedDto {

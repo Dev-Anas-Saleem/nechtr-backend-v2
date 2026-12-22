@@ -45,8 +45,37 @@ whoever typed it in. Owners, like appointment assignees, must be active members
 
 ### The website form
 
-`POST /v1/lead-sources` with `publicForm: true` gives the source a random form key and a
-`formUrl`. A contractor's website posts to it with no code at all:
+`POST /v1/lead-sources` with `publicForm: true` gives the source a random form key. There are three
+ways to use it, all ending in the same `POST` and the same lead:
+
+1. **Embed the ready-made form.** Paste the source's `embedCode` where the form should appear
+   (WordPress "Custom HTML" block, Squarespace "Code" block, or any page's HTML):
+
+   ```html
+   <script src="https://api.nechtr.com/v1/public/lead-forms/FORM_KEY/embed.js" async></script>
+   ```
+
+2. **Share a link.** `formUrl` opened in a browser is the same form as a page, for a text
+   message, a social profile or a QR code on a yard sign.
+3. **Build your own form** that posts to `formUrl`, as below.
+
+**The ready-made form** (`lead-form-page.ts`, `lead-form-embed.ts`) shows the company's name or
+logo, and takes its wording and look from the source's `form`: `heading`, `intro`, `messageLabel`, `buttonLabel`,
+`successMessage`, `accentColor`, `theme` (`light` or `dark`) and `askAddress`.
+`PATCH /v1/lead-sources/{id}` changes only the fields sent; `null` puts one back to its default.
+
+- The embed is an iframe that grows with the form, so the website's styles and the form's can't
+  break each other and `CORS_ORIGINS` needs no change. See [ADR 0016](../adr/0016-lead-form-embed.md).
+- After sending, the visitor sees `successMessage`, or the whole page goes to `thankYouUrl`. The
+  embedding page also gets a `nechtr:lead-sent` event on `document`, for ad conversion tags.
+- `lead.pageUrl` is the web page the form was on. Only the address and ad tags (`utm_*`, `gclid`
+  and the like) are kept; other query parameters may be private and are dropped.
+- **Nechtr's own website** uses the same form, for contractors interested in Nechtr: make a company
+  for Nechtr in the app, add a source of kind `nechtr` (its own
+  `messageLabel`, `askAddress: false`), and paste its `embedCode` into the site.
+  Passing homeowners on to contractors is a later step; it needs rules for who gets each lead.
+
+A form of your own needs no code at all:
 
 ```html
 <form method="post" action="https://api.nechtr.com/v1/public/lead-forms/FORM_KEY">
@@ -63,7 +92,7 @@ whoever typed it in. Owners, like appointment assignees, must be active members
 ```
 
 - A browser form post (`application/x-www-form-urlencoded`, `Accept: text/html`) is sent on to the
-  source's `thankYouUrl` with 303, or gets a plain thank-you page. JSON callers get 202. A JSON
+  source's `thankYouUrl` with 303, or gets a plain page (thanks, or a request for contact details). JSON callers get 202. A JSON
   `fetch` from another site also needs that site in `CORS_ORIGINS`; a plain form post does not.
 - An email or a phone number is required (`contact_required`).
 - The form key is the only thing the post knows, so the source is looked up across companies on

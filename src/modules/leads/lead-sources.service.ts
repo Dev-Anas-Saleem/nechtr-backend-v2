@@ -9,14 +9,30 @@ import { RequestContext } from '../../common/request-context.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { leadSources } from '../../database/schema/index.js';
+import { leadSources, type LeadFormSettings } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
-import type { CreateLeadSourceDto, LeadSourceDto, UpdateLeadSourceDto } from './leads.dto.js';
+import { CompanySettingsService } from '../companies/company-settings.service.js';
+import { ObjectStorage } from '../media/object-storage.js';
+import { embedCode } from './lead-form-embed.js';
+import { DEFAULT_FORM_SETTINGS, type LeadFormPageInput } from './lead-form-page.js';
+import type {
+  CreateLeadSourceDto,
+  LeadSourceDto,
+  UpdateLeadFormSettingsDto,
+  UpdateLeadSourceDto,
+} from './leads.dto.js';
 
 export type LeadSourceRow = typeof leadSources.$inferSelect;
 
-const AUDITED = ['name', 'kind', 'thankYouUrl', 'defaultOwnerId', 'active'] as const;
+const AUDITED = [
+  'name',
+  'kind',
+  'thankYouUrl',
+  'defaultOwnerId',
+  'active',
+  'formSettings',
+] as const;
 
 /**
  * Where leads come from. A source can carry a public form key, which is how a contractor's website
@@ -29,6 +45,8 @@ export class LeadSourcesService {
     private readonly audit: AuditService,
     private readonly context: RequestContext,
     private readonly companies: CompaniesService,
+    private readonly settings: CompanySettingsService,
+    private readonly storage: ObjectStorage,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -53,6 +71,7 @@ export class LeadSourcesService {
           formKey: input.publicForm ? newFormKey() : null,
           thankYouUrl: input.thankYouUrl ?? null,
           defaultOwnerId: input.defaultOwnerId ?? null,
+          formSettings: mergeForm({}, input.form),
           createdBy: actor.userId,
           updatedBy: actor.userId,
         })
@@ -101,6 +120,7 @@ export class LeadSourcesService {
           ...(input.name !== undefined && input.name !== null && { name: input.name }),
           ...(input.thankYouUrl !== undefined && { thankYouUrl: input.thankYouUrl }),
           ...(input.defaultOwnerId !== undefined && { defaultOwnerId: input.defaultOwnerId }),
+          ...(input.form && { formSettings: mergeForm(before.formSettings, input.form) }),
           ...(input.active !== undefined && { active: input.active }),
           updatedAt: new Date(),
           updatedBy: actor.userId,
@@ -182,6 +202,25 @@ export class LeadSourcesService {
     return row;
   }
 
+  /** For the public form page: how the form looks, with the company's name and logo. */
+  async formPage(formKey: string): Promise<Omit<LeadFormPageInput, 'pageUrl' | 'nonce'>> {
+    const source = await this.findByFormKey(formKey);
+
+    this.context.setTenant({ companyId: source.companyId, role: null });
+
+    const company = await this.companies.getCurrent();
+    const settings = await this.db.tenant((tx) => this.settings.getInTx(tx));
+
+    return {
+      companyName: company.name,
+      logoUrl: settings.logoStorageKey
+        ? (await this.storage.presignDownload(settings.logoStorageKey)).url
+        : null,
+      settings: { ...DEFAULT_FORM_SETTINGS, ...source.formSettings },
+      thankYouUrl: source.thankYouUrl,
+    };
+  }
+
   formUrl(formKey: string): string {
     return new URL(`/v1/public/lead-forms/${formKey}`, this.env.PUBLIC_API_BASE_URL).toString();
   }
@@ -192,6 +231,8 @@ export class LeadSourcesService {
       name: row.name,
       kind: row.kind,
       formUrl: row.formKey ? this.formUrl(row.formKey) : null,
+      embedCode: row.formKey ? embedCode(this.formUrl(row.formKey)) : null,
+      form: { ...DEFAULT_FORM_SETTINGS, ...row.formSettings },
       thankYouUrl: row.thankYouUrl,
       defaultOwnerId: row.defaultOwnerId,
       active: row.active,
@@ -214,6 +255,19 @@ export class LeadSourcesService {
 
 function newFormKey(): string {
   return randomBytes(18).toString('base64url');
+}
+
+/** Stores only what the company chose, so a later change of a default reaches everyone else. */
+function mergeForm(before: LeadFormSettings, input?: UpdateLeadFormSettingsDto): LeadFormSettings {
+  return Object.fromEntries(
+    Object.entries({ ...before, ...withoutUndefined(input ?? {}) }).filter(
+      ([, value]) => value !== null,
+    ),
+  );
+}
+
+function withoutUndefined(input: object): object {
+  return Object.fromEntries(Object.entries(input).filter(([, value]) => value !== undefined));
 }
 
 function assertThankYouUrl(url: string | null | undefined): void {

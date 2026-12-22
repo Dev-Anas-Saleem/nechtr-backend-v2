@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  jsonb,
   pgTable,
   text,
   unique,
@@ -27,6 +28,23 @@ export const LEAD_SOURCE_KINDS = [
 ] as const;
 export type LeadSourceKind = (typeof LEAD_SOURCE_KINDS)[number];
 
+export const LEAD_FORM_THEMES = ['light', 'dark'] as const;
+export type LeadFormTheme = (typeof LEAD_FORM_THEMES)[number];
+
+/** How the ready-made website form looks and what it asks. A missing field uses the default. */
+export interface LeadFormSettings {
+  heading?: string;
+  intro?: string | null;
+  /** The question above the message box. */
+  messageLabel?: string;
+  buttonLabel?: string;
+  successMessage?: string;
+  /** `#RRGGBB`, the button color. */
+  accentColor?: string;
+  theme?: LeadFormTheme;
+  askAddress?: boolean;
+}
+
 /**
  * Where leads come from: "Website form", "Parade of Homes 2027", "Referral". A source with a form
  * key takes leads from a public form on the contractor's website without sign-in.
@@ -47,6 +65,7 @@ export const leadSources = pgTable(
     formKey: text('form_key'),
     /** Where a browser goes after the form is sent. Null shows a plain thank-you page. */
     thankYouUrl: text('thank_you_url'),
+    formSettings: jsonb('form_settings').$type<LeadFormSettings>().notNull().default({}),
     /** Who gets new leads from this source (and the notification). */
     defaultOwnerId: uuid('default_owner_id'),
     active: boolean('active').notNull().default(true),
@@ -101,6 +120,8 @@ export const leads = pgTable(
     country: text('country').notNull().default('US'),
     /** What the person asked for, in their words (the form's message box). */
     message: text('message'),
+    /** The web page the form was on, with its ad campaign tags. */
+    pageUrl: text('page_url'),
     /** The contractor's own notes. */
     notes: text('notes'),
     /** The team member working the lead. */

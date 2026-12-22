@@ -33,7 +33,7 @@ other's tables. That keeps a later split into services possible.
 | suppliers     | built  | suppliers, price lists, company accounts and discounts        |
 | site          | built  | site surveys, transformers, wire runs, voltage-drop check     |
 | plan          | built  | top-down lighting plan, measured runs, installer plan PDF     |
-| leads         | built  | lead sources, public website forms, pipeline, convert         |
+| leads         | built  | lead sources, embeddable website forms, pipeline, convert     |
 | scheduling    | built  | appointments, conflict checks, client reminders, iCal feeds   |
 | documents     | built  | branded PDFs rendered by the worker and stored in S3          |
 | client-links  | built  | homeowner links (no sign-in), sending documents by email/SMS  |
