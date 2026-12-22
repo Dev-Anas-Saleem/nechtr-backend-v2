@@ -10,6 +10,8 @@ import type { Env } from '../../config/env.js';
 export interface VerifiedToken {
   uid: string;
   email: string | null;
+  /** Whether the person proved they own the email (always true for Google and Apple). */
+  emailVerified: boolean;
   name: string | null;
 }
 
@@ -37,6 +39,7 @@ export class FirebaseTokenVerifier extends TokenVerifier {
       return {
         uid: decoded.uid,
         email: decoded.email ?? null,
+        emailVerified: decoded.email_verified ?? false,
         name: (decoded['name'] as string | undefined) ?? null,
       };
     } catch (error) {
@@ -48,12 +51,12 @@ export class FirebaseTokenVerifier extends TokenVerifier {
 
 /**
  * Local development and tests only (refused in production by env validation).
- * Accepts `dev:<uid>` or `dev:<uid>:<email>`.
+ * Accepts `dev:<uid>`, `dev:<uid>:<email>` or `dev:<uid>:<email>:unverified`.
  */
 @Injectable()
 export class DevTokenVerifier extends TokenVerifier {
   verify(token: string): Promise<VerifiedToken> {
-    const [prefix, uid, email] = token.split(':');
+    const [prefix, uid, email, flag] = token.split(':');
 
     if (prefix !== 'dev' || !uid) {
       return Promise.reject(
@@ -61,6 +64,11 @@ export class DevTokenVerifier extends TokenVerifier {
       );
     }
 
-    return Promise.resolve({ uid, email: email ?? null, name: null });
+    return Promise.resolve({
+      uid,
+      email: email ?? null,
+      emailVerified: Boolean(email) && flag !== 'unverified',
+      name: null,
+    });
   }
 }

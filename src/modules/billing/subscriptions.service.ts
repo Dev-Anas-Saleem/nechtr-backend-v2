@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, count, eq, gt, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { RequestContext } from '../../common/request-context.js';
@@ -7,6 +7,8 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import {
+  companyInvites,
+  companyMemberships,
   companySubscriptions,
   USAGE_METRICS,
   usageCounters,
@@ -51,13 +53,7 @@ export class SubscriptionsService {
   ) {}
 
   async getCurrent(): Promise<SubscriptionDto> {
-    const members = await this.companies.listMembers();
-
-    return this.db.tenant(async (tx) => {
-      const row = await this.ensureInTx(tx);
-
-      return this.toDtoInTx(tx, row, members.filter((member) => member.status === 'active').length);
-    });
+    return this.db.tenant(async (tx) => this.toDtoInTx(tx, await this.ensureInTx(tx)));
   }
 
   /**
@@ -312,7 +308,31 @@ export class SubscriptionsService {
     }));
   }
 
-  async toDtoInTx(tx: Tx, row: SubscriptionRow, activeMembers: number): Promise<SubscriptionDto> {
+  /** Seats taken: active members, and open invites, which hold a seat for whoever accepts. */
+  async seatsInTx(tx: Tx, companyId: string): Promise<{ used: number; invited: number }> {
+    const [members] = await tx
+      .select({ value: count() })
+      .from(companyMemberships)
+      .where(
+        and(eq(companyMemberships.companyId, companyId), eq(companyMemberships.status, 'active')),
+      );
+    const [invites] = await tx
+      .select({ value: count() })
+      .from(companyInvites)
+      .where(
+        and(
+          eq(companyInvites.companyId, companyId),
+          isNull(companyInvites.acceptedAt),
+          isNull(companyInvites.declinedAt),
+          isNull(companyInvites.revokedAt),
+          gt(companyInvites.expiresAt, new Date()),
+        ),
+      );
+
+    return { used: members!.value, invited: invites!.value };
+  }
+
+  async toDtoInTx(tx: Tx, row: SubscriptionRow): Promise<SubscriptionDto> {
     const plan = await this.plans.requireInTx(tx, row.planId);
 
     return {
@@ -326,7 +346,7 @@ export class SubscriptionsService {
       hasBillingAccount: row.stripeCustomerId !== null,
       period: usagePeriod(),
       usage: await this.usageInTx(tx, row),
-      seats: { used: activeMembers, limit: plan.limits.seats },
+      seats: { ...(await this.seatsInTx(tx, row.companyId)), limit: plan.limits.seats },
     };
   }
 
@@ -371,6 +391,6 @@ export function subscriptionInactive(): AppError {
   return new AppError(
     HttpStatus.PAYMENT_REQUIRED,
     'subscription_inactive',
-    'Your Nechtr trial or subscription has ended. Choose a plan to keep creating renders and videos.',
+    'Your Nechtr trial or subscription has ended. Choose a plan to keep creating renders and videos and inviting people.',
   );
 }

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -21,6 +21,7 @@ export interface QueueMessageInput {
   customerId?: string | null;
   projectId?: string | null;
   clientLinkId?: string | null;
+  inviteId?: string | null;
   /** Sender name shown to the client, usually the company name. */
   fromName: string;
   replyTo?: string | null;
@@ -33,7 +34,7 @@ export interface MessageSendPayload {
 }
 
 /**
- * Email and texts to clients. Other modules queue them inside their own transaction; the worker
+ * Email and texts to clients, and team invites. Other modules queue them inside their own transaction; the worker
  * sends them (`message.send`) through SES or Twilio, with the job framework's retries.
  */
 @Injectable()
@@ -68,6 +69,7 @@ export class MessagesService {
         customerId: input.customerId ?? null,
         projectId: input.projectId ?? null,
         clientLinkId: input.clientLinkId ?? null,
+        inviteId: input.inviteId ?? null,
         jobId: job.id,
         createdBy: actor?.userId ?? null,
         updatedBy: actor?.userId ?? null,
@@ -89,9 +91,38 @@ export class MessagesService {
     return { message: message!, job };
   }
 
+  /** For team invites: whether each invite's latest email went out. */
+  async inviteStatusesInTx(tx: Tx, inviteIds: string[]): Promise<Map<string, MessageStatus>> {
+    if (inviteIds.length === 0) {
+      return new Map();
+    }
+
+    const rows = await tx
+      .select()
+      .from(messages)
+      .where(inArray(messages.inviteId, inviteIds))
+      .orderBy(asc(messages.createdAt), asc(messages.id));
+    const jobs = await this.jobs.findMany(
+      tx,
+      rows.flatMap((row) => (row.jobId ? [row.jobId] : [])),
+    );
+
+    // Oldest first, so the latest email of each invite wins.
+    return new Map(
+      rows.map((row) => [
+        row.inviteId!,
+        toMessageDto(row, row.jobId ? jobs.get(row.jobId) : undefined).status as MessageStatus,
+      ]),
+    );
+  }
+
+  /** A message to a client. Invite emails are not served: their link lets someone join. */
   async get(id: string): Promise<MessageDto> {
     return this.db.tenant(async (tx) => {
-      const [row] = await tx.select().from(messages).where(eq(messages.id, id));
+      const [row] = await tx
+        .select()
+        .from(messages)
+        .where(and(eq(messages.id, id), isNull(messages.inviteId)));
 
       if (!row) {
         throw AppError.notFound('message');

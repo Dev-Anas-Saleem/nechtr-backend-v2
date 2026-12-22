@@ -477,6 +477,20 @@
       "when": 1797933022055,
       "tag": "0067_lead_forms",
       "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797947717488,
+      "tag": "0068_team_invites",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797947718554,
+      "tag": "0069_team_invites_rls",
+      "breakpoints": true
     }
   ]
 }

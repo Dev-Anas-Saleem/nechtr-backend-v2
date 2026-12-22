@@ -39,8 +39,8 @@ With both running:
 npm run smoke                      # or: npm run smoke -- ~/Pictures/yard.jpg
 ```
 
-It does what the app will do and prints each step: sign in, create a company, a project and a
-scene, upload a photo to storage, place two catalog fixtures, request a render, wait for it,
+It does what the app will do and prints each step: sign in, create a company, invite an installer
+who joins through the emailed link, create a project and a scene, upload a photo to storage, place two catalog fixtures, request a render, wait for it,
 read the "render ready" notification and the project's audit history. Then design videos: a
 "lights on" clip from the render (daytime photo to night), the company's AI avatar added, its
 script previewed, and a presenter video made, each with its "video ready" notification. Then the
