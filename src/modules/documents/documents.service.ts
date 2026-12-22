@@ -63,7 +63,7 @@ export class DocumentsService {
   async createInTx(
     tx: Tx,
     input: {
-      projectId: string;
+      projectId: string | null;
       customerId: string | null;
       kind: DocumentKind;
       title: string;

@@ -37,6 +37,11 @@ export function priceKey(fixtureId: string | null, accessoryId: string | null): 
   return accessoryId ? `a:${accessoryId}` : null;
 }
 
+/** A list price less the company's discount, rounded to the cent per unit. */
+export function netPriceCents(listPriceCents: number, discountPct: number): number {
+  return Math.round(listPriceCents * (1 - discountPct / 100));
+}
+
 /**
  * Prices a BOM against one supplier's list with the company's discount. Net unit prices round
  * to the cent, then multiply by quantity, so a line total always equals unit × quantity on paper.
@@ -70,7 +75,7 @@ export function priceBom(
       continue;
     }
 
-    const net = Math.round(item.unitPriceCents * (1 - discountPct / 100));
+    const net = netPriceCents(item.unitPriceCents, discountPct);
     const total = net * line.quantity;
 
     listSubtotalCents += item.unitPriceCents * line.quantity;

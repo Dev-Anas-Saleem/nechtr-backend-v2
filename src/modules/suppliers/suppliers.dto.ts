@@ -6,6 +6,7 @@ import {
   IsArray,
   IsBoolean,
   IsEmail,
+  IsIn,
   IsInt,
   IsNumber,
   IsOptional,
@@ -20,6 +21,8 @@ import {
   ValidateIf,
   ValidateNested,
 } from 'class-validator';
+
+import { STOCK_STATUSES, type StockStatus } from '../../database/schema/index.js';
 
 export class CreateSupplierDto {
   @ApiProperty({ example: 'Valley Lighting Supply', maxLength: 120 })
@@ -45,6 +48,29 @@ export class CreateSupplierDto {
   @IsString()
   @MaxLength(40)
   phone?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    maxLength: 1000,
+    description: 'What they carry and where they ship, shown in the marketplace',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsString()
+  @MaxLength(1000)
+  description?: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    example: 25000,
+    description: 'Orders below this usually cost extra, in cents. The cart warns about it.',
+  })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(100_000_000)
+  minOrderCents?: number | null;
 
   @ApiPropertyOptional({ default: 'USD', description: 'ISO 4217 code of its prices' })
   @IsOptional()
@@ -80,6 +106,12 @@ export class SupplierDto {
   @ApiPropertyOptional({ nullable: true })
   phone: string | null;
 
+  @ApiPropertyOptional({ nullable: true })
+  description: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  minOrderCents: number | null;
+
   @ApiProperty({ example: 'USD' })
   currency: string;
 
@@ -111,6 +143,39 @@ export class SupplierItemInputDto {
   @Min(0)
   @Max(100_000_000)
   unitPriceCents: number;
+
+  @ApiPropertyOptional({
+    enum: STOCK_STATUSES,
+    description: 'Left out: unchanged, or unknown for a new price',
+  })
+  @IsOptional()
+  @IsIn(STOCK_STATUSES)
+  stockStatus?: StockStatus;
+
+  @ApiPropertyOptional({ nullable: true, example: 5, description: 'Usual days to delivery' })
+  @IsOptional()
+  @ValidateIf((_, value) => value !== null)
+  @IsInt()
+  @Min(0)
+  @Max(730)
+  leadTimeDays?: number | null;
+
+  @ApiPropertyOptional({ minimum: 1, description: 'Fewest units sold at once (1 by default)' })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  minQuantity?: number;
+
+  @ApiPropertyOptional({
+    minimum: 1,
+    description: 'Sold in steps of this many units, such as 250 for a 250 ft spool (1 by default)',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(100_000)
+  orderMultiple?: number;
 
   @ApiPropertyOptional({ default: true })
   @IsOptional()
@@ -146,6 +211,18 @@ export class SupplierItemDto {
 
   @ApiProperty()
   unitPriceCents: number;
+
+  @ApiProperty({ enum: STOCK_STATUSES })
+  stockStatus: StockStatus;
+
+  @ApiPropertyOptional({ nullable: true })
+  leadTimeDays: number | null;
+
+  @ApiProperty()
+  minQuantity: number;
+
+  @ApiProperty()
+  orderMultiple: number;
 
   @ApiProperty()
   active: boolean;

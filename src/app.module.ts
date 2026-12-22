@@ -19,6 +19,7 @@ import { IdentityModule } from './modules/identity/identity.module.js';
 import { InstallsModule } from './modules/installs/installs.module.js';
 import { JobsModule } from './modules/jobs/jobs.module.js';
 import { LeadsModule } from './modules/leads/leads.module.js';
+import { MarketplaceModule } from './modules/marketplace/marketplace.module.js';
 import { MediaModule } from './modules/media/media.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { OrdersModule } from './modules/orders/orders.module.js';
@@ -66,6 +67,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     BillingModule,
     PaymentsModule,
     OrdersModule,
+    MarketplaceModule,
     InstallsModule,
     HandoversModule,
     CareModule,

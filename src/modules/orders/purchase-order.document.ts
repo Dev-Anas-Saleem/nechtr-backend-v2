@@ -49,7 +49,7 @@ export class PurchaseOrderDocument implements DocumentTemplate {
       const supplier = (await this.suppliers.findInTx(tx, [order.supplierId])).get(
         order.supplierId,
       )!;
-      const project = await this.projects.requireInTx(tx, order.projectId);
+      const project = order.projectId ? await this.projects.requireInTx(tx, order.projectId) : null;
       const company = await this.companies.getCurrent();
       const settings = await this.settings.getInTx(tx);
       const logo = settings.logoStorageKey ? await this.storage.get(settings.logoStorageKey) : null;
@@ -63,7 +63,7 @@ export class PurchaseOrderDocument implements DocumentTemplate {
         currency: order.currency,
         sentOn: date(order.sentAt),
         neededBy: order.neededBy ? date(new Date(`${order.neededBy}T12:00:00Z`)) : null,
-        projectName: project.name,
+        projectName: project?.name ?? null,
         shipTo: order.shipTo,
         accountNumber: order.accountNumber,
         notes: order.notes,
