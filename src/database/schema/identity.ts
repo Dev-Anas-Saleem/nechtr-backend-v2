@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { check, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
+import { check, index, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core';
 
 import { timestamptz } from './columns.js';
 
@@ -15,9 +15,15 @@ export const users = pgTable(
     platformRole: text('platform_role'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),
     updatedAt: timestamptz('updated_at').notNull().defaultNow(),
+    /**
+     * Set when the person deleted their account. The row stays, with everything personal blanked,
+     * so records that say who did something still point at someone ("a deleted user").
+     */
+    deletedAt: timestamptz('deleted_at'),
   },
   (t) => [
     uniqueIndex('users_firebase_uid_key').on(t.firebaseUid),
+    index('users_email_idx').on(sql`lower(${t.email})`),
     check(
       'users_platform_role_check',
       sql`${t.platformRole} IS NULL OR ${t.platformRole} IN ('super_admin', 'support', 'catalog_editor')`,

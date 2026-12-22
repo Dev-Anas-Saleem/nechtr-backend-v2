@@ -62,4 +62,12 @@ export class MemoryObjectStorage extends ObjectStorage {
 
     return Promise.resolve();
   }
+
+  deletePrefix(prefix: string): Promise<number> {
+    const keys = [...this.objects.keys()].filter((key) => key.startsWith(prefix));
+
+    keys.forEach((key) => this.objects.delete(key));
+
+    return Promise.resolve(keys.length);
+  }
 }

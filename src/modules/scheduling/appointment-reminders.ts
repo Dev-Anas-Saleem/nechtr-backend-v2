@@ -76,6 +76,7 @@ export class AppointmentReminderScanner implements OnApplicationBootstrap, OnApp
             eq(appointments.status, 'scheduled'),
             isNull(appointments.reminderQueuedAt),
             lte(appointments.reminderDueAt, sql`now()`),
+            sql`EXISTS (SELECT 1 FROM companies c WHERE c.id = ${appointments.companyId} AND c.deleted_at IS NULL)`,
           ),
         )
         .orderBy(appointments.reminderDueAt)

@@ -6,6 +6,7 @@ import {
   companycamProjectLinks,
   jobs,
 } from '../src/database/schema/index.js';
+import { AccountDeletionWorker } from '../src/modules/accounts/account-deletion.worker.js';
 import { CompanyCamScanner } from '../src/modules/companycam/companycam-scanner.js';
 import { signCompanyCamWebhook } from '../src/modules/companycam/webhook-signature.js';
 import { CompanyCamServer, HEIC, JPEG } from './fakes/companycam-server.js';
@@ -467,5 +468,30 @@ describe('CompanyCam photo sync', () => {
     cam.account = { id: '701', name: 'Other account' };
     await connect();
     await t.http.get(`/v1/projects/${otherId}/companycam`).set(headers).expect(404);
+  });
+
+  it('lets go of CompanyCam when the company closes with its last owner', async () => {
+    await connect();
+    await linkProject(await createProject());
+    expect(cam.webhooks.size).toBe(1);
+
+    await t.http
+      .post('/v1/me/deletion')
+      .set(owner.auth)
+      .send({ confirm: 'DELETE', companies: [{ companyId, action: 'close' }] })
+      .expect(200);
+    await t.app.get(AccountDeletionWorker, { strict: false }).scan();
+
+    const [row] = await t.db.system((tx) =>
+      tx.select().from(companycamConnections).where(eq(companycamConnections.companyId, companyId)),
+    );
+
+    expect(row).toMatchObject({
+      status: 'disconnected',
+      accessTokenSealed: null,
+      refreshTokenSealed: null,
+      webhookTokenSealed: null,
+    });
+    expect(cam.webhooks.size).toBe(0);
   });
 });

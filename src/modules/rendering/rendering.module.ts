@@ -16,7 +16,7 @@ import { ReplicateClient } from './replicate.client.js';
   imports: [AuditModule, JobsModule, ProjectsModule, MediaModule, DesignModule, BillingModule],
   controllers: [RendersController],
   providers: [RendersService, ReplicateClient],
-  exports: [ReplicateClient],
+  exports: [RendersService, ReplicateClient],
 })
 export class RenderingModule {}
 

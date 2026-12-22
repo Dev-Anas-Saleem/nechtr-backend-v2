@@ -1,12 +1,12 @@
 import { HttpStatus, Inject, Injectable, Logger } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { RequestContext } from '../../common/request-context.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService } from '../../database/database.service.js';
-import { stripeEvents } from '../../database/schema/index.js';
+import { companyClosures, stripeEvents } from '../../database/schema/index.js';
 import { SubscriptionsService } from '../billing/subscriptions.service.js';
 import { JobsService } from '../jobs/jobs.service.js';
 import { PaymentAccountsService } from '../payments/payment-accounts.service.js';
@@ -70,7 +70,7 @@ export class StripeWebhookService {
       return { received: true, handled: false };
     }
 
-    const companyId = await this.companyOf(event);
+    const companyId = await this.liveCompany(await this.companyOf(event));
 
     if (!companyId) {
       this.logger.warn(
@@ -113,6 +113,22 @@ export class StripeWebhookService {
     });
 
     return { received: true, handled: true, duplicate };
+  }
+
+  /** Null once the company's data has been erased: nothing about it may be stored again. */
+  private async liveCompany(companyId: string | null): Promise<string | null> {
+    if (!companyId) {
+      return null;
+    }
+
+    const [erased] = await this.db.system((tx) =>
+      tx
+        .select({ companyId: companyClosures.companyId })
+        .from(companyClosures)
+        .where(and(eq(companyClosures.companyId, companyId), isNotNull(companyClosures.erasedAt))),
+    );
+
+    return erased ? null : companyId;
   }
 
   /**

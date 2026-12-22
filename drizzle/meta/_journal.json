@@ -505,6 +505,20 @@
       "when": 1797949162519,
       "tag": "0071_companycam_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797949947821,
+      "tag": "0072_account_deletion_and_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797949949176,
+      "tag": "0073_account_deletion_and_reports_rls",
+      "breakpoints": true
     }
   ]
 }

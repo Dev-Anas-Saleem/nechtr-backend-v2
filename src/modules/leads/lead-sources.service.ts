@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -9,7 +9,7 @@ import { RequestContext } from '../../common/request-context.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { leadSources, type LeadFormSettings } from '../../database/schema/index.js';
+import { companies, leadSources, type LeadFormSettings } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import { CompanySettingsService } from '../companies/company-settings.service.js';
@@ -190,16 +190,23 @@ export class LeadSourcesService {
 
     const [row] = await this.db.system((tx) =>
       tx
-        .select()
+        .select({ source: leadSources })
         .from(leadSources)
-        .where(and(eq(leadSources.formKey, formKey), eq(leadSources.active, true))),
+        .innerJoin(companies, eq(companies.id, leadSources.companyId))
+        .where(
+          and(
+            eq(leadSources.formKey, formKey),
+            eq(leadSources.active, true),
+            isNull(companies.deletedAt),
+          ),
+        ),
     );
 
     if (!row) {
       throw AppError.notFound('lead_form');
     }
 
-    return row;
+    return row.source;
   }
 
   /** For the public form page: how the form looks, with the company's name and logo. */

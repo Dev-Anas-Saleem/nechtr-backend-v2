@@ -68,6 +68,7 @@ export class CompanyCamScanner implements OnApplicationBootstrap, OnApplicationS
         SELECT l.id, l.company_id
         FROM companycam_project_links l
         JOIN companycam_connections c ON c.company_id = l.company_id AND c.status = 'active'
+        JOIN companies o ON o.id = l.company_id AND o.deleted_at IS NULL
         JOIN projects p ON p.id = l.project_id AND p.deleted_at IS NULL
           AND p.stage NOT IN ('handed_over', 'in_service', 'lost')
         WHERE l.auto_sync AND (l.last_queued_at IS NULL OR l.last_queued_at < ${due})

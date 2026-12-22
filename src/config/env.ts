@@ -146,6 +146,15 @@ export const envSchema = z
     CONTROL_STATUS_INTERVAL_MS: z.coerce.number().int().positive().default(900_000),
     /** How long a team invite's link works. */
     TEAM_INVITE_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
+    /** How long a closed company can still be restored before everything it holds is erased. */
+    COMPANY_ERASE_AFTER_DAYS: z.coerce.number().int().min(0).max(90).default(30),
+    /** How often the worker finishes deleted accounts and closed companies. */
+    ACCOUNT_DELETION_INTERVAL_MS: z.coerce.number().int().positive().default(30_000),
+    /**
+     * Where users reach Nechtr (shown on the account deletion page and in its emails) and where
+     * reports of AI content are sent. Required in production.
+     */
+    SUPPORT_EMAIL: z.email().optional(),
     /** Requests per minute per IP address on public (no sign-in) routes. */
     PUBLIC_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
     /** Proxies in front of the API (1 behind an AWS load balancer), so req.ip is the client's. */
@@ -243,6 +252,14 @@ export const envSchema = z
         code: 'custom',
         path: ['S3_BUCKET'],
         message: 'S3_BUCKET is required in production',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && !env.SUPPORT_EMAIL) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['SUPPORT_EMAIL'],
+        message: 'SUPPORT_EMAIL is required in production (reports of AI content go there)',
       });
     }
 
@@ -346,6 +363,7 @@ export const envSchema = z
   })
   .transform((env) => ({
     ...env,
+    SUPPORT_EMAIL: env.SUPPORT_EMAIL ?? 'support@nechtr.local',
     OPENAPI_ENABLED: env.OPENAPI_ENABLED ?? env.NODE_ENV !== 'production',
   }));
 

@@ -23,6 +23,7 @@ import {
   companySettings,
   companySubscriptions,
   companySuppliers,
+  contentReports,
   controllerCommands,
   controllerSchedules,
   controllerZones,
@@ -42,6 +43,7 @@ import {
   installMaterials,
   installPhotos,
   invoices,
+  jobs,
   leads,
   leadSources,
   lightingControllers,
@@ -2024,6 +2026,90 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /companycam_project_links_project_fk/,
+    );
+  });
+
+  it("hides another company's content reports and refuses reports on its projects", async () => {
+    const projectB = newId();
+    const renderB = newId();
+    const report = { projectId: projectB, renderId: renderB, reason: 'other' as const };
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+
+        const sceneId = newId();
+        const jobId = newId();
+        const photoId = newId();
+
+        await tx
+          .insert(scenes)
+          .values({ id: sceneId, companyId: companyB, projectId: projectB, name: 'Front' });
+        await tx.insert(mediaAssets).values({
+          id: photoId,
+          companyId: companyB,
+          projectId: projectB,
+          kind: 'site_photo',
+          status: 'ready',
+          storageKey: `companies/${companyB}/${photoId}.jpg`,
+          contentType: 'image/jpeg',
+        });
+        await tx.insert(jobs).values({
+          id: jobId,
+          companyId: companyB,
+          type: 'render.generate',
+          queue: 'render',
+          deadlineAt: new Date(),
+        });
+        await tx.insert(renders).values({
+          id: renderB,
+          companyId: companyB,
+          projectId: projectB,
+          sceneId,
+          jobId,
+          sourceMediaId: photoId,
+          design: [],
+          prompt: 'p',
+          provider: 'fake',
+          model: 'm',
+        });
+        await tx.insert(contentReports).values({ ...report, id: newId(), companyId: companyB });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant((tx) => tx.select().from(contentReports), {
+      companyId: companyA,
+      userId: null,
+    });
+
+    expect(visible).toEqual([]);
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.insert(contentReports).values({ ...report, id: newId(), companyId: companyA }),
+        { companyId: companyA, userId: null },
+      ),
+      /content_reports_(project|render)_fk/,
+    );
+  });
+
+  it('never shows account deletions or company closures to the app role, nor lets it erase', async () => {
+    for (const query of [
+      sql`SELECT * FROM account_deletions`,
+      sql`SELECT * FROM company_closures`,
+      sql`SELECT erase_closed_company(${companyA})`,
+    ]) {
+      await expectDbError(
+        t.db.tenant((tx) => tx.execute(query), { companyId: companyA, userId: userA }),
+        /permission denied/,
+      );
+    }
+  });
+
+  it('refuses to erase a company that is not closed, even for the system role', async () => {
+    await expectDbError(
+      t.db.system((tx) => tx.execute(sql`SELECT erase_closed_company(${companyA})`)),
+      /is not due to be erased/,
     );
   });
 

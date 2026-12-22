@@ -51,7 +51,9 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 `upload_rejected`, `upload_closed`, `media_not_usable`, `storage_not_configured`,
 `fixture_not_found`, `brand_not_found`, `placement_not_found`, `scene_has_no_photo`, `scene_has_no_fixtures`, `render_not_found`,
 `invalid_idempotency_key`, `notification_not_found`, `fixture_unavailable`, `fixture_exists`, `brand_exists`, `job_not_found`,
-`internal_error`.
+`account_deleted` (sign out and say the account is gone), `company_closed`,
+`company_decision_required` (with `companies`), `invalid_company_decision`, `render_not_ready`,
+`render_removed`, `video_removed`, `report_already_resolved`, `internal_error`.
 
 ## Endpoints so far
 
@@ -59,6 +61,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | --------------------------------------------------------------------- | ------------------------------------------ | -------------------------------------------------------------------- |
 | `GET /health/live`, `GET /health/ready`                               | public                                     | probes                                                               |
 | `GET /v1/me`                                                          | signed in                                  | user and memberships                                                 |
+| `GET, POST /v1/me/deletion`                                           | signed in                                  | what deleting the account would do; delete it                        |
+| `GET, POST /v1/public/account-deletion[/{token}]`                     | public, rate limited                       | web page to delete an account without the app                        |
 | `POST /v1/companies`                                                  | signed in                                  | create a company; caller becomes owner                               |
 | `GET /v1/companies/current`                                           | `company.read`                             | current company                                                      |
 | `PATCH /v1/companies/current`                                         | `company.settings.edit`                    | update name, settings, branding                                      |
@@ -95,6 +99,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `PATCH, DELETE …/placements/{placementId}`                            | `project.edit`                             | move, aim, swap or remove                                            |
 | `POST /v1/projects/{id}/scenes/{sceneId}/renders`                     | `render.request`                           | request a night render (202 + job)                                   |
 | `GET /v1/projects/{id}/renders[/{renderId}]`                          | `project.read`                             | renders with status and image URL                                    |
+| `POST /v1/projects/{id}/renders/{renderId}/reports`                   | `project.read`                             | report a render to Nechtr                                            |
+| `POST /v1/projects/{id}/videos/{videoId}/reports`                     | `project.read`                             | report a design video to Nechtr                                      |
 | `POST /v1/projects/{id}/documents`                                    | `document.create`                          | make a PDF (202 + job)                                               |
 | `GET /v1/projects/{id}/documents`, `GET /v1/documents/{id}`           | `document.read`                            | documents with download link when ready                              |
 | `POST /v1/documents/{id}/send`                                        | `document.send`                            | email or text a secure link (or only make one)                       |
@@ -113,4 +119,7 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `GET, POST /v1/admin/catalog/brands`, `PATCH …/{id}`                  | platform `super_admin` or `catalog_editor` | edit brands                                                          |
 | `GET, POST /v1/admin/catalog/fixtures`, `PATCH …/{id}`                | platform `super_admin` or `catalog_editor` | edit or retire fixtures                                              |
 | `GET /v1/jobs/{id}`                                                   | `job.read`                                 | job status and result                                                |
+| `GET /v1/admin/content-reports[/{id}]`, `POST …/{id}/resolve`         | platform `super_admin` or `support`        | review reports: take the content down or keep it                     |
+| `GET /v1/admin/company-closures`                                      | platform `super_admin` or `support`        | closed companies that can still be restored                          |
+| `POST /v1/admin/company-closures/{companyId}/restore`                 | platform `super_admin`                     | reopen one for a new owner                                           |
 | `GET /v1/admin/companies`                                             | platform `super_admin` or `support`        | admin list of companies                                              |

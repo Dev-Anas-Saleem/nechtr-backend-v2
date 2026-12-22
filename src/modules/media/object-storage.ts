@@ -33,4 +33,7 @@ export abstract class ObjectStorage {
   abstract put(key: string, body: Uint8Array, contentType: string): Promise<void>;
 
   abstract delete(key: string): Promise<void>;
+
+  /** Deletes every object whose key starts with `prefix`. Returns how many there were. */
+  abstract deletePrefix(prefix: string): Promise<number>;
 }

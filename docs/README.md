@@ -35,6 +35,10 @@ implements it.
   sunset schedules pushed to the device, and offline notices
 - [CompanyCam photo sync](architecture/companycam.md): a contractor's CompanyCam photos brought
   into their Nechtr projects, and how to set up the real account
+- [Account deletion](architecture/account-deletion.md): deleting an account in the app or on the
+  web, handing over or closing a company, and erasing a closed company
+- [Reports of AI content](architecture/content-reports.md): reporting a render or video, and the
+  staff queue that takes it down or keeps it
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
 - [API conventions](api-conventions.md): versioning, auth, errors, pagination, idempotency
 - [Trying it end to end](testing.md): run locally, seed, smoke test, real renders, videos and push

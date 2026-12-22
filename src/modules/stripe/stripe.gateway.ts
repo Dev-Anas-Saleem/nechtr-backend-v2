@@ -80,6 +80,12 @@ export abstract class StripeGateway {
     input: PaymentCheckoutInput,
     idempotencyKey: string,
   ): Promise<StripeLink>;
+
+  /** Ends a subscription now, with no refund. One that already ended, or is gone, is fine. */
+  abstract cancelSubscription(subscriptionId: string): Promise<void>;
+
+  /** Deletes a customer with their saved cards. Stripe keeps its own payment records. */
+  abstract deleteCustomer(customerId: string): Promise<void>;
 }
 
 function notConfigured(): AppError {
@@ -223,6 +229,26 @@ export class StripeSdkGateway extends StripeGateway {
     return { id: session.id, url: session.url! };
   }
 
+  async cancelSubscription(subscriptionId: string): Promise<void> {
+    await this.callUnlessGone((stripe) => stripe.subscriptions.cancel(subscriptionId));
+  }
+
+  async deleteCustomer(customerId: string): Promise<void> {
+    await this.callUnlessGone((stripe) => stripe.customers.del(customerId));
+  }
+
+  private async callUnlessGone(fn: (stripe: Stripe) => Promise<unknown>): Promise<void> {
+    await this.call(async (stripe) => {
+      try {
+        await fn(stripe);
+      } catch (error) {
+        if (!(error instanceof Stripe.errors.StripeError && error.code === 'resource_missing')) {
+          throw error;
+        }
+      }
+    });
+  }
+
   private async call<T>(fn: (stripe: Stripe) => Promise<T>): Promise<T> {
     if (!this.client) {
       throw notConfigured();
@@ -276,6 +302,14 @@ export class FakeStripeGateway extends StripeGateway {
 
   createPaymentCheckout(input: PaymentCheckoutInput): Promise<StripeLink> {
     return Promise.resolve(this.link('cs_fake_pay', input.successUrl));
+  }
+
+  cancelSubscription(): Promise<void> {
+    return Promise.resolve();
+  }
+
+  deleteCustomer(): Promise<void> {
+    return Promise.resolve();
   }
 
   private link(prefix: string, successUrl: string): StripeLink {

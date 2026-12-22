@@ -280,6 +280,44 @@ export class SubscriptionsService {
     return after!;
   }
 
+  /**
+   * For closing a company (worker, across companies on purpose): ends a paid subscription at
+   * Stripe now and records it. Does nothing when there is none, so it can be retried.
+   */
+  async cancelForClosedCompany(companyId: string): Promise<void> {
+    const [row] = await this.db.system((tx) =>
+      tx.select().from(companySubscriptions).where(eq(companySubscriptions.companyId, companyId)),
+    );
+
+    if (!row?.stripeSubscriptionId || row.status === 'canceled') {
+      return;
+    }
+
+    await this.stripe.cancelSubscription(row.stripeSubscriptionId);
+    await this.db.system(async (tx) => {
+      const [after] = await tx
+        .update(companySubscriptions)
+        .set({
+          status: 'canceled',
+          canceledAt: new Date(),
+          cancelAtPeriodEnd: false,
+          updatedAt: new Date(),
+          version: sql`${companySubscriptions.version} + 1`,
+        })
+        .where(eq(companySubscriptions.companyId, companyId))
+        .returning();
+
+      await this.audit.record(tx, {
+        companyId,
+        action: 'subscription.cancelled_company_closed',
+        targetType: 'company_subscription',
+        targetId: companyId,
+        before: snapshot(row),
+        after: snapshot(after!),
+      });
+    });
+  }
+
   /** For Stripe webhooks: whose Stripe customer this is (a deliberate cross-company lookup). */
   async findCompanyByCustomer(customerId: string): Promise<string | null> {
     const [row] = await this.db.system((tx) =>

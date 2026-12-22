@@ -243,6 +243,22 @@ export interface DomainEventMap {
     offlineSince: string;
     linkedBy: string | null;
   };
+  /** Someone reported an AI render or video; Nechtr support reviews it. */
+  'content_report.created': {
+    reportId: string;
+    reason: string;
+    targetType: 'render' | 'video';
+    targetId: string;
+  };
+  /** Nechtr support reviewed a report. */
+  'content_report.resolved': {
+    reportId: string;
+    outcome: 'removed' | 'kept';
+    targetType: 'render' | 'video';
+    targetId: string;
+    /** Who reported it, to tell them. */
+    reportedBy: string | null;
+  };
   /** A homeowner opened a link for the first time. */
   'client_link.viewed': {
     linkId: string;

@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -269,11 +269,86 @@ export class VideosService {
       throw AppError.notFound('render');
     }
 
+    if (render.removedAt) {
+      throw AppError.conflict('render_removed', 'This render was taken down. Make a new one.');
+    }
+
     if (!render.outputMediaId) {
       throw AppError.conflict('render_not_ready', 'Wait for the night render to finish first');
     }
 
     return render;
+  }
+
+  /**
+   * For content reports: a finished video of a live project. 409 `video_not_ready` while there
+   * is no file, `video_removed` once it was taken down.
+   */
+  async requireFinishedInTx(tx: Tx, projectId: string, videoId: string): Promise<VideoRow> {
+    await this.projects.requireInTx(tx, projectId);
+
+    const [row] = await tx
+      .select()
+      .from(designVideos)
+      .where(and(eq(designVideos.id, videoId), eq(designVideos.projectId, projectId)));
+
+    if (!row) {
+      throw AppError.notFound('video');
+    }
+
+    if (row.removedAt) {
+      throw AppError.conflict('video_removed', 'This video was already taken down');
+    }
+
+    if (!row.outputMediaId) {
+      throw AppError.conflict('video_not_ready', 'This video is not finished yet');
+    }
+
+    return row;
+  }
+
+  /**
+   * For staff acting on a report: takes a video down, or every video made from a render that was
+   * taken down (audited). Doing it twice is harmless.
+   */
+  async takeDownInTx(tx: Tx, which: { videoId: string } | { renderId: string }): Promise<void> {
+    const rows = await tx
+      .select()
+      .from(designVideos)
+      .where(
+        and(
+          'videoId' in which
+            ? eq(designVideos.id, which.videoId)
+            : eq(designVideos.renderId, which.renderId),
+          isNull(designVideos.removedAt),
+        ),
+      )
+      .orderBy(designVideos.id)
+      .for('update');
+
+    for (const row of rows) {
+      await tx
+        .update(designVideos)
+        .set({
+          outputMediaId: null,
+          removedAt: new Date(),
+          updatedAt: new Date(),
+          updatedBy: this.context.actor?.userId ?? null,
+          version: sql`${designVideos.version} + 1`,
+        })
+        .where(eq(designVideos.id, row.id));
+      await this.audit.record(tx, {
+        action: 'video.removed',
+        targetType: 'design_video',
+        targetId: row.id,
+        projectId: row.projectId,
+        metadata: { reason: 'content report', renderId: row.renderId },
+      });
+
+      if (row.outputMediaId) {
+        await this.media.takeDownInTx(tx, row.outputMediaId);
+      }
+    }
   }
 
   private async presenterOf(tx: Tx, row: VideoRow): Promise<PresenterRow | null> {
@@ -334,7 +409,7 @@ export class VideosService {
       presenter: presenter ? { id: presenter.id, name: presenter.name } : null,
       script: row.script,
       durationSeconds: row.durationSeconds,
-      status: statusOf(job),
+      status: row.removedAt ? 'removed' : statusOf(job),
       error:
         job?.status === 'failed' && job.error
           ? { code: job.error.code, message: job.error.message }

@@ -17,6 +17,10 @@ export class FakeStripe extends StripeGateway {
 
   readonly paymentCheckouts: { input: PaymentCheckoutInput; idempotencyKey: string }[] = [];
 
+  readonly cancelledSubscriptions: string[] = [];
+
+  readonly deletedCustomers: string[] = [];
+
   private sequence = 0;
 
   createCustomer(input: CustomerInput, idempotencyKey: string): Promise<string> {
@@ -51,6 +55,18 @@ export class FakeStripe extends StripeGateway {
     const id = `cs_pay_${this.next()}`;
 
     return Promise.resolve({ id, url: `https://checkout.stripe.test/${id}` });
+  }
+
+  cancelSubscription(subscriptionId: string): Promise<void> {
+    this.cancelledSubscriptions.push(subscriptionId);
+
+    return Promise.resolve();
+  }
+
+  deleteCustomer(customerId: string): Promise<void> {
+    this.deletedCustomers.push(customerId);
+
+    return Promise.resolve();
   }
 
   private next(): string {

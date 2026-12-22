@@ -8,7 +8,7 @@ import { RequestContext } from '../../common/request-context.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
-import { clientLinks, type ClientLinkPurpose } from '../../database/schema/index.js';
+import { clientLinks, companies, type ClientLinkPurpose } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { CompaniesService } from '../companies/companies.service.js';
 import { CompanySettingsService } from '../companies/company-settings.service.js';
@@ -372,12 +372,22 @@ export class ClientLinksService {
       throw AppError.notFound('client_link');
     }
 
-    const [found] = await this.db.system((tx) =>
-      tx.select().from(clientLinks).where(eq(clientLinks.id, linkId)),
+    const [row] = await this.db.system((tx) =>
+      tx
+        .select({ link: clientLinks, companyClosedAt: companies.deletedAt })
+        .from(clientLinks)
+        .innerJoin(companies, eq(companies.id, clientLinks.companyId))
+        .where(eq(clientLinks.id, linkId)),
     );
 
-    if (!found) {
+    if (!row) {
       throw AppError.notFound('client_link');
+    }
+
+    const found = row.link;
+
+    if (row.companyClosedAt) {
+      throw new AppError(HttpStatus.GONE, 'link_target_gone', 'This company has closed');
     }
 
     if (found.revokedAt) {

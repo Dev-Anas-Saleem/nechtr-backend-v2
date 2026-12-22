@@ -78,10 +78,14 @@ wrong.
 | `APPOINTMENT_REMINDER_INTERVAL_MS`                       | `60000`                                             | worker; how often it looks for client reminders that are due                                                                                       |
 | `CARE_REMINDER_INTERVAL_MS`                              | `3600000`                                           | worker; how often it looks for care reminders (visits due, renewals, warranties ending)                                                            |
 | `CONTROL_STATUS_INTERVAL_MS`                             | `900000`                                            | worker; how often it asks each linked smart controller whether it is online (offline and back online notify the office)                            |
+| `ACCOUNT_DELETION_INTERVAL_MS`                           | `30000`                                             | worker; how often it finishes deleted accounts and closed companies                                                                                |
+| `COMPANY_ERASE_AFTER_DAYS`                               | `30`                                                | how long a closed company can be restored before it is erased (0 to 90); shown to people before they confirm                                       |
+| `SUPPORT_EMAIL`                                          | dev value                                           | required in production; reports of AI content go here, and it is the contact address in account deletion emails and pages                          |
 | `WORKER_CONCURRENCY`                                     | `5`                                                 | per queue, per worker process                                                                                                                      |
 
 AWS credentials come from the default chain: the ECS task role in AWS (it needs `s3:PutObject`,
-`s3:GetObject` and `s3:DeleteObject` on the media bucket), or `AWS_PROFILE` / access keys locally.
+`s3:GetObject` and `s3:DeleteObject` on the media bucket's objects, and `s3:ListBucket` on the bucket
+itself so the worker can erase a closed company's files), or `AWS_PROFILE` / access keys locally.
 The bucket needs a CORS rule allowing `PUT` from the web app origin.
 
 Secrets (database passwords, Firebase credentials, provider keys) come from the secrets store,
@@ -92,6 +96,17 @@ never from the image or the repository.
 Turn on Connect, create the plan prices, add the two webhook endpoints (both to
 `/v1/webhooks/stripe`) and set the secrets above. The steps and the events each endpoint needs
 are in [billing and payments](architecture/billing-and-payments.md#setting-it-up-for-real).
+
+## App store pages
+
+Give Google Play `<PUBLIC_API_BASE_URL>/v1/public/account-deletion` as the account deletion address
+(Play Console, App content, Data safety). It needs `EMAIL_PROVIDER=ses` to send the links. Someone
+must read `SUPPORT_EMAIL` every day: both stores expect reports to be acted on quickly.
+
+The Firebase service account needs permission to delete users (role Firebase Authentication Admin).
+
+If the bucket keeps old versions of objects, add a lifecycle rule that expires noncurrent versions,
+and keep database backups no longer than the privacy policy says: erasing does not reach into them.
 
 ## Database roles in a new environment
 

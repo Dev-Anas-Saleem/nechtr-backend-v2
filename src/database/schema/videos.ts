@@ -96,6 +96,8 @@ export const designVideos = pgTable(
     outputMediaId: uuid('output_media_id'),
     jobId: uuid('job_id').notNull(),
     completedAt: timestamptz('completed_at'),
+    /** Nechtr staff took the video down after a report; `output_media_id` is null from then on. */
+    removedAt: timestamptz('removed_at'),
     ...businessColumns(),
   },
   (t) => [
@@ -119,6 +121,8 @@ export const designVideos = pgTable(
       columns: [t.companyId, t.outputMediaId],
       foreignColumns: [mediaAssets.companyId, mediaAssets.id],
     }),
+    // Target of the composite foreign key from content reports.
+    unique('design_videos_company_id_key').on(t.companyId, t.id),
     unique('design_videos_job_key').on(t.jobId),
     index('design_videos_project_idx').on(t.projectId, t.createdAt.desc()),
     check('design_videos_kind_check', sql`${t.kind} IN ('motion', 'presenter')`),
