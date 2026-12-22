@@ -17,7 +17,7 @@ const COMPANY_DELETED_AT_ONCE =
   'A company you close can’t be used from that moment. Its clients, projects, photos, renders, videos, documents and history are erased within a day and can’t be restored.';
 
 export const KEPT = [
-  'Work you did for a company that carries on stays with that company, including presentation videos already made. Your name and email address are no longer on your account there, but may still appear in documents and messages already sent.',
+  'Work you did for a company that carries on stays with that company, including presentation videos already made. Your name and email address are no longer on your account there, but may still appear in its history, and in documents and messages already sent.',
   'Stripe keeps its own records of payments, as the law requires. A company’s own Stripe account for client payments stays open and is closed in Stripe.',
   'Nechtr keeps the date an account was deleted, without your name or email address.',
 ] as const;

@@ -58,9 +58,18 @@ export class WebAccountDeletionService {
   async delete(token: string, decisions: CompanyDecisionDto[]): Promise<void> {
     const userId = this.userOf(token);
 
+    // The link went to the account's address, so opening it proves the address is theirs.
+    const { email } = await this.deletions.preview(userId);
+
     // So the audit log says it was this person.
-    this.context.setActor({ userId, firebaseUid: '', email: null, platformRole: null });
-    await this.deletions.delete(userId, 'web', decisions);
+    this.context.setActor({
+      userId,
+      firebaseUid: '',
+      email,
+      verifiedEmail: email,
+      platformRole: null,
+    });
+    await this.deletions.delete(userId, 'web', email, decisions);
   }
 
   private userOf(token: string): string {

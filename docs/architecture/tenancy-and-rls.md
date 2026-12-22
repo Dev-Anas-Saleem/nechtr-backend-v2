@@ -28,6 +28,7 @@ also write audit events (TODO in `admin.controller.ts`).
 | --------------------------------------- | ------------------------------------------------------------------------------------- |
 | `companies`                             | the current company; read access to every company the user is an active member of     |
 | `company_memberships`                   | rows of the current company, plus the user's own memberships                          |
+| `company_invites`                       | the current company; the invited person's lookup goes through the system role         |
 | `users`                                 | themself, plus members of the current company. Inserts go through the system role     |
 | `jobs`                                  | the current company                                                                   |
 | `outbox`                                | insert only, for the current company                                                  |

@@ -64,7 +64,9 @@ export class AccountDeletionController {
   })
   @ApiUnprocessableEntityResponse({ description: 'invalid_company_decision, validation_failed' })
   delete(@Body() body: DeleteAccountDto): Promise<AccountDeletedDto> {
-    return this.deletions.delete(this.context.requireActor().userId, 'app', body.companies);
+    const { userId, verifiedEmail } = this.context.requireActor();
+
+    return this.deletions.delete(userId, 'app', verifiedEmail, body.companies);
   }
 }
 

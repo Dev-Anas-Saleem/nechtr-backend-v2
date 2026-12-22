@@ -1,277 +1,9 @@
 {
-  "id": "07485935-3ae2-44e3-984b-741f666b4a05",
-  "prevId": "3dcb3a17-dcfa-4ba8-982e-22f2eea255a5",
+  "id": "32e97bde-088c-4a06-89e4-ed39568f9749",
+  "prevId": "7374f050-4588-4bac-b758-083e1cb2f959",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
-    "public.account_deletions": {
-      "name": "account_deletions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "source": {
-          "name": "source",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "firebase_uid": {
-          "name": "firebase_uid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "closed_companies": {
-          "name": "closed_companies",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "avatar_ids": {
-          "name": "avatar_ids",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'[]'::jsonb"
-        },
-        "requested_at": {
-          "name": "requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "sign_in_deleted_at": {
-          "name": "sign_in_deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "next_attempt_at": {
-          "name": "next_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "account_deletions_uid_idx": {
-          "name": "account_deletions_uid_idx",
-          "columns": [
-            {
-              "expression": "firebase_uid",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "account_deletions_due_idx": {
-          "name": "account_deletions_due_idx",
-          "columns": [
-            {
-              "expression": "next_attempt_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"account_deletions\".\"completed_at\" IS NULL",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "account_deletions_user_id_users_id_fk": {
-          "name": "account_deletions_user_id_users_id_fk",
-          "tableFrom": "account_deletions",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "account_deletions_user_key": {
-          "name": "account_deletions_user_key",
-          "columns": [
-            "user_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {},
-      "checkConstraints": {
-        "account_deletions_source_check": {
-          "name": "account_deletions_source_check",
-          "value": "\"account_deletions\".\"source\" IN ('app', 'web')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.company_closures": {
-      "name": "company_closures",
-      "schema": "",
-      "columns": {
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "closed_by": {
-          "name": "closed_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "closed_at": {
-          "name": "closed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "erase_after": {
-          "name": "erase_after",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "processed_at": {
-          "name": "processed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "erased_at": {
-          "name": "erased_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "cleanup": {
-          "name": "cleanup",
-          "type": "jsonb",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "completed_at": {
-          "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "attempts": {
-          "name": "attempts",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 0
-        },
-        "next_attempt_at": {
-          "name": "next_attempt_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "last_error": {
-          "name": "last_error",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        }
-      },
-      "indexes": {
-        "company_closures_due_idx": {
-          "name": "company_closures_due_idx",
-          "columns": [
-            {
-              "expression": "next_attempt_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "where": "\"company_closures\".\"completed_at\" IS NULL",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "company_closures_company_id_companies_id_fk": {
-          "name": "company_closures_company_id_companies_id_fk",
-          "tableFrom": "company_closures",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "tableTo": "companies",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {},
-      "isRLSEnabled": false
-    },
     "public.users": {
       "name": "users",
       "schema": "",
@@ -319,12 +51,6 @@
           "primaryKey": false,
           "notNull": true,
           "default": "now()"
-        },
-        "deleted_at": {
-          "name": "deleted_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -339,21 +65,6 @@
             }
           ],
           "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        },
-        "users_email_idx": {
-          "name": "users_email_idx",
-          "columns": [
-            {
-              "expression": "lower(\"email\")",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
           "with": {},
           "method": "btree",
           "concurrently": false
@@ -839,6 +550,190 @@
         "company_settings_electrical_check": {
           "name": "company_settings_electrical_check",
           "value": "\"company_settings\".\"min_fixture_voltage\" BETWEEN 1 AND 30 AND \"company_settings\".\"max_fixture_voltage\" BETWEEN 1 AND 30\n        AND \"company_settings\".\"min_fixture_voltage\" < \"company_settings\".\"max_fixture_voltage\"\n        AND \"company_settings\".\"transformer_max_load_percent\" BETWEEN 10 AND 100"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.company_invites": {
+      "name": "company_invites",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "company_id": {
+          "name": "company_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role": {
+          "name": "role",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "last_sent_at": {
+          "name": "last_sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "send_count": {
+          "name": "send_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        },
+        "accepted_at": {
+          "name": "accepted_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "accepted_by": {
+          "name": "accepted_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "declined_at": {
+          "name": "declined_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_by": {
+          "name": "updated_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "version": {
+          "name": "version",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 1
+        }
+      },
+      "indexes": {
+        "company_invites_open_email_key": {
+          "name": "company_invites_open_email_key",
+          "columns": [
+            {
+              "expression": "company_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"company_invites\".\"accepted_at\" IS NULL AND \"company_invites\".\"declined_at\" IS NULL AND \"company_invites\".\"revoked_at\" IS NULL",
+          "concurrently": false
+        },
+        "company_invites_email_idx": {
+          "name": "company_invites_email_idx",
+          "columns": [
+            {
+              "expression": "email",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "company_invites_company_id_companies_id_fk": {
+          "name": "company_invites_company_id_companies_id_fk",
+          "tableFrom": "company_invites",
+          "columnsFrom": [
+            "company_id"
+          ],
+          "tableTo": "companies",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "company_invites_company_id_key": {
+          "name": "company_invites_company_id_key",
+          "columns": [
+            "company_id",
+            "id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "company_invites_email_check": {
+          "name": "company_invites_email_check",
+          "value": "\"company_invites\".\"email\" = lower(\"company_invites\".\"email\")"
+        },
+        "company_invites_role_check": {
+          "name": "company_invites_role_check",
+          "value": "\"company_invites\".\"role\" IN ('admin', 'designer', 'sales', 'viewer', 'installer')"
         }
       },
       "isRLSEnabled": false
@@ -3015,12 +2910,6 @@
         },
         "completed_at": {
           "name": "completed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "removed_at": {
-          "name": "removed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -5274,6 +5163,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "invite_id": {
+          "name": "invite_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "subject": {
           "name": "subject",
           "type": "text",
@@ -5364,6 +5259,27 @@
         }
       },
       "indexes": {
+        "messages_invite_idx": {
+          "name": "messages_invite_idx",
+          "columns": [
+            {
+              "expression": "invite_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "created_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
         "messages_customer_idx": {
           "name": "messages_customer_idx",
           "columns": [
@@ -5423,6 +5339,21 @@
             "client_link_id"
           ],
           "tableTo": "client_links",
+          "columnsTo": [
+            "company_id",
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "messages_invite_fk": {
+          "name": "messages_invite_fk",
+          "tableFrom": "messages",
+          "columnsFrom": [
+            "company_id",
+            "invite_id"
+          ],
+          "tableTo": "company_invites",
           "columnsTo": [
             "company_id",
             "id"
@@ -9305,12 +9236,6 @@
           "primaryKey": false,
           "notNull": false
         },
-        "removed_at": {
-          "name": "removed_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9432,14 +9357,6 @@
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {
-        "design_videos_company_id_key": {
-          "name": "design_videos_company_id_key",
-          "columns": [
-            "company_id",
-            "id"
-          ],
-          "nullsNotDistinct": false
-        },
         "design_videos_job_key": {
           "name": "design_videos_job_key",
           "columns": [
@@ -15216,241 +15133,6 @@
         "warranty_claims_resolution_check": {
           "name": "warranty_claims_resolution_check",
           "value": "(\"warranty_claims\".\"status\" = 'resolved') = (\"warranty_claims\".\"resolution\" IS NOT NULL)\n        AND (\"warranty_claims\".\"resolution\" IS NULL OR \"warranty_claims\".\"resolution\" IN ('repaired', 'replaced', 'credited', 'none'))"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.content_reports": {
-      "name": "content_reports",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "company_id": {
-          "name": "company_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "project_id": {
-          "name": "project_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "render_id": {
-          "name": "render_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "video_id": {
-          "name": "video_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "reason": {
-          "name": "reason",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "details": {
-          "name": "details",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'open'"
-        },
-        "outcome": {
-          "name": "outcome",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "staff_note": {
-          "name": "staff_note",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_by": {
-          "name": "resolved_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "resolved_at": {
-          "name": "resolved_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "created_by": {
-          "name": "created_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_by": {
-          "name": "updated_by",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "version": {
-          "name": "version",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "default": 1
-        }
-      },
-      "indexes": {
-        "content_reports_open_key": {
-          "name": "content_reports_open_key",
-          "columns": [
-            {
-              "expression": "created_by",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "coalesce(\"render_id\", \"video_id\")",
-              "isExpression": true,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": true,
-          "with": {},
-          "method": "btree",
-          "where": "\"content_reports\".\"status\" = 'open'",
-          "concurrently": false
-        },
-        "content_reports_status_idx": {
-          "name": "content_reports_status_idx",
-          "columns": [
-            {
-              "expression": "status",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": false,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "content_reports_company_id_companies_id_fk": {
-          "name": "content_reports_company_id_companies_id_fk",
-          "tableFrom": "content_reports",
-          "columnsFrom": [
-            "company_id"
-          ],
-          "tableTo": "companies",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "content_reports_project_fk": {
-          "name": "content_reports_project_fk",
-          "tableFrom": "content_reports",
-          "columnsFrom": [
-            "company_id",
-            "project_id"
-          ],
-          "tableTo": "projects",
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "content_reports_render_fk": {
-          "name": "content_reports_render_fk",
-          "tableFrom": "content_reports",
-          "columnsFrom": [
-            "company_id",
-            "render_id"
-          ],
-          "tableTo": "renders",
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        },
-        "content_reports_video_fk": {
-          "name": "content_reports_video_fk",
-          "tableFrom": "content_reports",
-          "columnsFrom": [
-            "company_id",
-            "video_id"
-          ],
-          "tableTo": "design_videos",
-          "columnsTo": [
-            "company_id",
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "content_reports_target_check": {
-          "name": "content_reports_target_check",
-          "value": "num_nonnulls(\"content_reports\".\"render_id\", \"content_reports\".\"video_id\") = 1"
-        },
-        "content_reports_reason_check": {
-          "name": "content_reports_reason_check",
-          "value": "\"content_reports\".\"reason\" IN ('sexual', 'violent', 'hateful', 'illegal_or_dangerous', 'real_person', 'inaccurate', 'other')"
-        },
-        "content_reports_state_check": {
-          "name": "content_reports_state_check",
-          "value": "(\"content_reports\".\"status\" = 'open' AND \"content_reports\".\"outcome\" IS NULL)\n        OR (\"content_reports\".\"status\" = 'resolved' AND \"content_reports\".\"outcome\" IN ('removed', 'kept'))"
         }
       },
       "isRLSEnabled": false

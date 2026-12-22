@@ -8,6 +8,8 @@ export interface Actor {
   userId: string;
   firebaseUid: string;
   email: string | null;
+  /** The sign-in's email, lower case, only when Firebase says it is verified. */
+  verifiedEmail: string | null;
   platformRole: PlatformRole | null;
 }
 

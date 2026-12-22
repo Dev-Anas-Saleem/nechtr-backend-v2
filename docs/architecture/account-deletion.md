@@ -34,14 +34,15 @@ links per address per hour. People who sign in without an email address write to
 
 At once, in one transaction:
 
-| Data                                                | What happens                                                    |
-| --------------------------------------------------- | --------------------------------------------------------------- |
-| name, email, sign-in id, staff role                 | blanked; the empty `users` row keeps ids valid                  |
-| devices, notifications, carts, calendar feeds       | deleted                                                         |
-| AI avatar (`video_presenters`)                      | blanked and archived; support is emailed to delete it at HeyGen |
-| memberships                                         | `removed`                                                       |
-| website forms that assign leads to them             | assigned to nobody                                              |
-| projects, documents, finished videos, audit history | stay with the company                                           |
+| Data                                                           | What happens                                                    |
+| -------------------------------------------------------------- | --------------------------------------------------------------- |
+| name, email, sign-in id, staff role                            | blanked; the empty `users` row keeps ids valid                  |
+| devices, notifications, carts, calendar feeds                  | deleted                                                         |
+| AI avatar (`video_presenters`)                                 | blanked and archived; support is emailed to delete it at HeyGen |
+| memberships                                                    | `removed`                                                       |
+| team invites they accepted, or open for their verified address | address blanked, open ones cancelled                            |
+| website forms that assign leads to them                        | assigned to nobody                                              |
+| projects, documents, finished videos, audit history            | stay with the company                                           |
 
 Then `AccountDeletionWorker` deletes the Firebase sign-in and emails a confirmation. Until it has,
 their token answers `401 account_deleted` instead of making a new account. It retries with growing

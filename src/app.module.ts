@@ -33,6 +33,7 @@ import { RenderingModule } from './modules/rendering/rendering.module.js';
 import { SchedulingModule } from './modules/scheduling/scheduling.module.js';
 import { SiteModule } from './modules/site/site.module.js';
 import { SuppliersModule } from './modules/suppliers/suppliers.module.js';
+import { TeamModule } from './modules/team/team.module.js';
 import { VideosModule } from './modules/videos/videos.module.js';
 import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
 
@@ -47,6 +48,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     IdentityModule,
     AccountsModule,
     CompaniesModule,
+    TeamModule,
     AuditModule,
     JobsModule,
     AdminModule,

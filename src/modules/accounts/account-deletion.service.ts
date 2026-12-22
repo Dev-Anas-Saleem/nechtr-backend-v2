@@ -1,5 +1,5 @@
 import { HttpStatus, Inject, Injectable } from '@nestjs/common';
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
 import { AppError } from '../../common/errors/app-error.js';
 import { newId } from '../../common/ids.js';
@@ -10,11 +10,13 @@ import {
   accountDeletions,
   calendarFeeds,
   companies,
+  companyInvites,
   companyMemberships,
   companySubscriptions,
   deviceTokens,
   leadSources,
   marketplaceCarts,
+  messages,
   notifications,
   users,
   videoPresenters,
@@ -70,11 +72,13 @@ export class AccountDeletionService {
 
   /**
    * Deletes the account in one transaction. The request's actor must already be this user, so
-   * the audit log says who did it. The worker finishes with the sign-in and the email.
+   * the audit log says who did it. `verifiedEmail` is an address proven to be theirs, whose open
+   * invites go too. The worker finishes with the sign-in and the email.
    */
   async delete(
     userId: string,
     source: 'app' | 'web',
+    verifiedEmail: string | null,
     decisions: readonly CompanyDecisionDto[] = [],
   ): Promise<AccountDeletedDto> {
     return this.db.system(async (tx) => {
@@ -108,7 +112,7 @@ export class AccountDeletionService {
 
         await this.audit.record(tx, {
           companyId: company.companyId,
-          action: 'member.removed',
+          action: 'member.left',
           targetType: 'user',
           targetId: userId,
           before: { role: company.role, status: 'active' },
@@ -118,6 +122,9 @@ export class AccountDeletionService {
       }
 
       const avatarIds = await this.eraseInTx(tx, userId);
+
+      await this.eraseInvitesInTx(tx, userId, verifiedEmail);
+
       const now = new Date();
 
       await tx.insert(accountDeletions).values({
@@ -376,6 +383,57 @@ export class AccountDeletionService {
       .where(eq(users.id, userId));
 
     return avatars.map((avatar) => avatar.avatarId);
+  }
+
+  /**
+   * Blanks the address on invites the person accepted, and cancels the ones still open for their
+   * address, with the emails that carried them. Other people's invites keep theirs, so only a
+   * proven address counts: anyone can type someone else's.
+   */
+  private async eraseInvitesInTx(
+    tx: Tx,
+    userId: string,
+    verifiedEmail: string | null,
+  ): Promise<void> {
+    const now = new Date();
+    const erased = await tx
+      .update(companyInvites)
+      .set({
+        email: sql`'deleted:' || ${companyInvites.id}`,
+        revokedAt: sql`CASE WHEN ${companyInvites.acceptedAt} IS NULL AND ${companyInvites.declinedAt} IS NULL
+          THEN coalesce(${companyInvites.revokedAt}, now()) ELSE ${companyInvites.revokedAt} END`,
+        updatedAt: now,
+        updatedBy: userId,
+        version: sql`${companyInvites.version} + 1`,
+      })
+      .where(
+        or(
+          eq(companyInvites.acceptedBy, userId),
+          verifiedEmail
+            ? and(
+                eq(companyInvites.email, verifiedEmail.toLowerCase()),
+                isNull(companyInvites.acceptedAt),
+              )
+            : undefined,
+        ),
+      )
+      .returning({ id: companyInvites.id });
+
+    if (erased.length > 0) {
+      await tx
+        .update(messages)
+        .set({
+          recipient: 'deleted',
+          status: sql`CASE ${messages.status} WHEN 'queued' THEN 'failed' ELSE ${messages.status} END`,
+          updatedAt: now,
+        })
+        .where(
+          inArray(
+            messages.inviteId,
+            erased.map((invite) => invite.id),
+          ),
+        );
+    }
   }
 }
 

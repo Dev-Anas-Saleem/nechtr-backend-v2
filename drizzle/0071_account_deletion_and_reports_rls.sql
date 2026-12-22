@@ -27,6 +27,8 @@ GRANT SELECT ON content_reports TO nechtr_system;
 -- What deleting an account removes, across every company the person was in.
 GRANT DELETE ON notifications, marketplace_carts, marketplace_cart_lines TO nechtr_system;
 --> statement-breakpoint
+GRANT UPDATE ON company_invites TO nechtr_system;
+--> statement-breakpoint
 
 -- Erases a closed company: every row of every table with a company_id column, found from the
 -- catalog so that a table added later is covered without touching this function. All deletes run

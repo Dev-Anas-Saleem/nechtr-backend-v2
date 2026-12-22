@@ -12,6 +12,7 @@ import { ContentReportAlert, ContentReportOutcomeNotifier } from './content-repo
 import { ControllerStatusNotifier } from './controller-status.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
 import { LeadArrivedNotifier } from './lead-arrived.subscriber.js';
+import { MemberJoinedNotifier } from './member-joined.subscriber.js';
 import { MessageSendHandler } from './message-send.handler.js';
 import { MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
@@ -37,8 +38,8 @@ export class NotificationsModule {}
 
 /**
  * Worker side: notifications and pushes for finished jobs, client views, proposal outcomes,
- * website leads, online payments, delivered supplier orders, client care and content reports;
- * sends messages.
+ * website leads, online payments, delivered supplier orders, client care, content reports and new
+ * team members; sends messages.
  */
 @Module({
   imports: [EmailModule],
@@ -51,6 +52,7 @@ export class NotificationsModule {}
     OrderDeliveredNotifier,
     CareReminderNotifier,
     ControllerStatusNotifier,
+    MemberJoinedNotifier,
     ContentReportAlert,
     ContentReportOutcomeNotifier,
     MessageSendHandler,

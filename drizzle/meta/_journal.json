@@ -481,15 +481,29 @@
     {
       "idx": 68,
       "version": "7",
-      "when": 1797948062549,
-      "tag": "0068_account_deletion_and_reports",
+      "when": 1797947717488,
+      "tag": "0068_team_invites",
       "breakpoints": true
     },
     {
       "idx": 69,
       "version": "7",
-      "when": 1797948063932,
-      "tag": "0069_account_deletion_and_reports_rls",
+      "when": 1797947718554,
+      "tag": "0069_team_invites_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797949175867,
+      "tag": "0070_account_deletion_and_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797949177034,
+      "tag": "0071_account_deletion_and_reports_rls",
       "breakpoints": true
     }
   ]

@@ -1,4 +1,4 @@
-import { eq, ne, sql } from 'drizzle-orm';
+import { eq, inArray, ne, sql } from 'drizzle-orm';
 
 import { newId } from '../src/common/ids.js';
 import {
@@ -6,11 +6,13 @@ import {
   auditEvents,
   companies,
   companyClosures,
+  companyInvites,
   companyMemberships,
   companySubscriptions,
   deviceTokens,
   jobs,
   leadSources,
+  messages,
   notifications,
   users,
   videoPresenters,
@@ -171,12 +173,83 @@ describe('deleting an account', () => {
       expect(rows.presenter[0]!.archivedAt).not.toBeNull();
       expect(rows.source).toMatchObject([{ defaultOwnerId: null }]);
       expect(rows.audit.map((event) => event.action)).toEqual(
-        expect.arrayContaining(['member.removed', 'account.deleted']),
+        expect.arrayContaining(['member.left', 'account.deleted']),
       );
       expect(rows.audit.every((event) => event.actorUserId === id)).toBe(true);
 
       // The company carries on.
       await t.http.get('/v1/projects').set(inCompany(owner, companyId)).expect(200);
+    });
+
+    it('takes their address off invites, and cancels open ones only for a proven address', async () => {
+      const owner = newUser();
+      const member = newUser();
+      const companyId = await createCompany(t, owner, 'Inviting Lighting');
+      const headers = inCompany(owner, companyId);
+      const invite = async (email: string) => {
+        const res = await t.http
+          .post('/v1/companies/current/invites')
+          .set(headers)
+          .send({ email, role: 'designer' })
+          .expect(201);
+
+        return res.body as { id: string; acceptUrl: string };
+      };
+
+      const accepted = await invite(`other-${emailOf(member)}`);
+
+      await t.http
+        .post('/v1/me/invitations/accept')
+        .set(member.auth)
+        .send({ token: accepted.acceptUrl.split('/').pop() })
+        .expect(200);
+
+      const other = await createCompany(t, newUser(), 'Unrelated Lighting');
+      const openFor = async (email: string) => {
+        const id = newId();
+
+        await t.db.tenant(
+          (tx) =>
+            tx.insert(companyInvites).values({
+              id,
+              companyId: other,
+              email,
+              role: 'viewer',
+              expiresAt: new Date(Date.now() + 60_000),
+            }),
+          { companyId: other, userId: null },
+        );
+
+        return id;
+      };
+
+      const open = await openFor(emailOf(member));
+      const unrelated = await openFor(emailOf(newUser()));
+
+      await remove(member).expect(200);
+
+      const rows = await t.db.system((tx) =>
+        tx
+          .select()
+          .from(companyInvites)
+          .where(inArray(companyInvites.id, [accepted.id, open, unrelated])),
+      );
+      const byId = new Map(rows.map((row) => [row.id, row]));
+
+      expect(byId.get(accepted.id)).toMatchObject({
+        email: `deleted:${accepted.id}`,
+        revokedAt: null,
+      });
+      expect(byId.get(open)!.email).toBe(`deleted:${open}`);
+      expect(byId.get(open)!.revokedAt).not.toBeNull();
+      expect(byId.get(unrelated)).toMatchObject({ revokedAt: null });
+      expect(byId.get(unrelated)!.email).toContain('@example.com');
+
+      const mails = await t.db.system((tx) =>
+        tx.select().from(messages).where(eq(messages.inviteId, accepted.id)),
+      );
+
+      expect(mails.map((mail) => mail.recipient)).toEqual(['deleted']);
     });
 
     it('cannot come back by accident; the worker removes the sign-in, then confirms once', async () => {

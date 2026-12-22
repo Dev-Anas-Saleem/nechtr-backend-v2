@@ -48,6 +48,7 @@ export class AuthGuard implements CanActivate {
       userId: user.id,
       firebaseUid: user.firebaseUid,
       email: user.email,
+      verifiedEmail: verified.emailVerified ? (verified.email?.toLowerCase() ?? null) : null,
       platformRole: user.platformRole,
     });
     req.auth = { userId: user.id };

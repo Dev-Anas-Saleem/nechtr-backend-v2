@@ -78,4 +78,7 @@ export class MemberDto {
 
   @ApiProperty({ enum: ['active', 'invited', 'removed'] })
   status: string;
+
+  @ApiProperty({ description: 'Send it back when changing the role' })
+  version: number;
 }

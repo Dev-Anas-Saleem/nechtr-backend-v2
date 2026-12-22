@@ -7,7 +7,15 @@ describe('DevTokenVerifier', () => {
     await expect(verifier.verify('dev:abc:sara@example.com')).resolves.toEqual({
       uid: 'abc',
       email: 'sara@example.com',
+      emailVerified: true,
       name: null,
+    });
+  });
+
+  it('can act as someone whose email is not verified', async () => {
+    await expect(verifier.verify('dev:abc:sara@example.com:unverified')).resolves.toMatchObject({
+      email: 'sara@example.com',
+      emailVerified: false,
     });
   });
 

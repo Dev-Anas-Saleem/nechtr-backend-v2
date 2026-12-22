@@ -74,8 +74,11 @@ export class UsageDto {
 }
 
 export class SeatsDto {
-  @ApiProperty()
+  @ApiProperty({ description: 'Active members' })
   used: number;
+
+  @ApiProperty({ description: 'Open invites. Each holds a seat until it is answered or expires.' })
+  invited: number;
 
   @ApiProperty({ nullable: true, type: Number })
   limit: number | null;
