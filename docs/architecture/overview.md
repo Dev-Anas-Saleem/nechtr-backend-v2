@@ -44,6 +44,7 @@ other's tables. That keeps a later split into services possible.
 | stripe        | built  | the Stripe gateway (real or fake) and webhook signatures      |
 | webhooks      | built  | `POST /v1/webhooks/stripe`, stored once, applied by a job     |
 | orders        | built  | purchase orders to suppliers, split from the signed BOM       |
+| marketplace   | built  | item search with every supplier's offer, carts, checkout      |
 | installs      | built  | install jobs, crew, checklists, photos, materials, as-built   |
 | handovers     | built  | night walkthrough, aiming, punch list, sign-off, pack PDF     |
 | care          | built  | asset register, warranties, service plans, visits, reminders  |

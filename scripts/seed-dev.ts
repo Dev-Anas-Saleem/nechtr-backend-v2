@@ -10,7 +10,8 @@
  * with STRIPE_PROVIDER=fake. The dev user is also Nechtr staff (super_admin) for the admin app,
  * and the company has its own install checklist and two service plans to sell; the demo supplier
  * takes orders by email. The first client has a demo smart controller (fake provider) with four
- * named zones, in the asset register. The
+ * named zones, in the asset register. A second
+ * brand and supplier give the marketplace something to compare. The
  * specs and prices are generic examples, not a real product line.
  * Safe to run more than once. Refuses to run with NODE_ENV=production.
  *
@@ -18,7 +19,7 @@
  */
 import { randomBytes } from 'node:crypto';
 
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, inArray, isNull } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 
@@ -256,6 +257,60 @@ const PRICES: Record<string, number> = {
   'DEMO-CONN': 250,
   'DEMO-STAKE': 600,
 };
+
+/**
+ * A second brand and supplier, so the marketplace has something to compare. The demo company does
+ * not buy from this supplier yet. It also sells some of the first brand, at other prices.
+ */
+const SECOND_BRAND = 'Shoreline Demo';
+const SECOND_FIXTURES: Omit<typeof fixtures.$inferInsert, 'id' | 'brandId'>[] = [
+  {
+    model: 'SHORE-BOL-1',
+    name: 'Shoreline bollard, copper',
+    fixtureType: 'bollard',
+    beamType: 'omni',
+    lumens: 450,
+    wattage: 7,
+    colorTempK: 2700,
+    voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
+    finish: 'Copper',
+  },
+  {
+    model: 'SHORE-UW-1',
+    name: 'Shoreline underwater dock light',
+    fixtureType: 'underwater',
+    beamType: 'flood',
+    lumens: 600,
+    wattage: 9,
+    colorTempK: 3000,
+    voltage: '12V',
+    minVoltage: 9,
+    maxVoltage: 15,
+    ipRating: 'IP68',
+  },
+];
+const SECOND_SUPPLIER = 'Demo Coast Wholesale';
+const SECOND_PRICES: Array<
+  Pick<
+    typeof supplierItems.$inferInsert,
+    'unitPriceCents' | 'stockStatus' | 'leadTimeDays' | 'minQuantity' | 'orderMultiple'
+  > & { model: string }
+> = [
+  { model: 'SHORE-BOL-1', unitPriceCents: 18900, stockStatus: 'in_stock', leadTimeDays: 3 },
+  { model: 'SHORE-UW-1', unitPriceCents: 24900, stockStatus: 'special_order', leadTimeDays: 21 },
+  { model: 'DEMO-PATH-1', unitPriceCents: 7450, stockStatus: 'in_stock', leadTimeDays: 3 },
+  { model: 'DEMO-SPOT-35', unitPriceCents: 9200, stockStatus: 'low_stock', leadTimeDays: 5 },
+  {
+    model: 'DEMO-WIRE-12',
+    unitPriceCents: 39,
+    stockStatus: 'in_stock',
+    leadTimeDays: 3,
+    minQuantity: 250,
+    orderMultiple: 250,
+  },
+];
 
 type SeedTx = Parameters<Parameters<ReturnType<typeof drizzle>['transaction']>[0]>[0];
 
@@ -1043,6 +1098,67 @@ async function seedDemoControls(
   );
 }
 
+/** The second brand and supplier, for the marketplace. Prices already there are left alone. */
+async function seedDemoMarketplace(tx: SeedTx, demoBrandId: string): Promise<void> {
+  await tx.insert(fixtureBrands).values({ id: newId(), name: SECOND_BRAND }).onConflictDoNothing();
+  await tx
+    .insert(suppliers)
+    .values({
+      id: newId(),
+      name: SECOND_SUPPLIER,
+      orderEmail: 'orders@coast-wholesale.example',
+      description: 'Coastal and dock lighting, ships across the Gulf states.',
+      minOrderCents: 25000,
+    })
+    .onConflictDoNothing();
+
+  const [brand] = await tx.select().from(fixtureBrands).where(eq(fixtureBrands.name, SECOND_BRAND));
+  const [supplier] = await tx.select().from(suppliers).where(eq(suppliers.name, SECOND_SUPPLIER));
+
+  for (const fixture of SECOND_FIXTURES) {
+    await tx
+      .insert(fixtures)
+      .values({
+        ...fixture,
+        id: newId(),
+        brandId: brand!.id,
+        warrantyMonths: FIXTURE_WARRANTY_MONTHS,
+      })
+      .onConflictDoNothing();
+  }
+
+  const brandIds = [demoBrandId, brand!.id];
+  const lights = await tx
+    .select({ id: fixtures.id, model: fixtures.model })
+    .from(fixtures)
+    .where(inArray(fixtures.brandId, brandIds));
+  const parts = await tx
+    .select({ id: accessories.id, model: accessories.model })
+    .from(accessories)
+    .where(inArray(accessories.brandId, brandIds));
+
+  for (const { model, ...price } of SECOND_PRICES) {
+    const fixtureId = lights.find((row) => row.model === model)?.id ?? null;
+    const accessoryId = parts.find((row) => row.model === model)?.id ?? null;
+
+    await tx
+      .insert(supplierItems)
+      .values({
+        ...price,
+        id: newId(),
+        supplierId: supplier!.id,
+        fixtureId,
+        accessoryId,
+        sku: `DCW-${model}`,
+      })
+      .onConflictDoNothing();
+  }
+
+  console.log(
+    `Marketplace: brand "${SECOND_BRAND}" and supplier "${SECOND_SUPPLIER}" to compare with.`,
+  );
+}
+
 async function main(): Promise<void> {
   if (process.env.NODE_ENV === 'production') {
     throw new Error('The development seed does not run in production');
@@ -1179,6 +1295,8 @@ async function main(): Promise<void> {
       console.log(
         `${parts.length} accessories, ${RULES.length} default bundle rules, supplier "${SUPPLIER}".`,
       );
+
+      await seedDemoMarketplace(tx, brand!.id);
 
       const demo = await seedDemoCompany(tx);
 

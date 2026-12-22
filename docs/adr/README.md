@@ -20,3 +20,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0012](0012-delivery-workflow.md)                    | Orders split from the signed BOM, offline-safe installs, on-site sign-off  | Accepted |
 | [0013](0013-client-care.md)                          | Client care: property asset register, frozen agreements, scanned reminders | Accepted |
 | [0014](0014-smart-controls-provider-adapter.md)      | Smart controls: provider adapters, commands as jobs, programs pushed whole | Accepted |
+| [0015](0015-marketplace-on-purchase-orders.md)       | Marketplace: a read model over the catalog, checkout makes purchase orders | Accepted |

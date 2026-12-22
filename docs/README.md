@@ -24,6 +24,8 @@ implements it.
   monthly limits, invoices paid online through Stripe Connect, webhooks, and staff controls
 - [Delivery](architecture/delivery.md): supplier orders from the signed BOM, install jobs with
   crew, checklists, photos and as-built changes, the night walkthrough, sign-off and handover pack
+- [Marketplace](architecture/marketplace.md): every brand and supplier in one search, prices side
+  by side, and a cart that checks out into one order per supplier
 - [Client care](architecture/care.md): the installed asset register built at sign-off, warranty
   clocks and claims, service plans and agreements, maintenance visits with a service report, and
   care reminders

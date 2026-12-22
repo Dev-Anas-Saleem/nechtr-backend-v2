@@ -47,8 +47,9 @@ can consult memberships without recursing into the memberships policy.
 
 ## Global tables
 
-The fixture catalog (`fixture_brands`, `fixtures`) is shared by every company and has no RLS.
-`nechtr_app` may only `SELECT` it; staff edits go through `/v1/admin` with the system role and are
+The fixture catalog (`fixture_brands`, `fixtures`), accessories, suppliers and their price lists
+(`supplier_items`) are shared by every company and have no RLS.
+`nechtr_app` may only `SELECT` them; staff edits go through `/v1/admin` with the system role and are
 written to the audit log with `company_id` null.
 
 ## Keeping child rows in their company

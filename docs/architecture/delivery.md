@@ -27,7 +27,8 @@ company's suppliers with the same quotes the BOM uses (phase 3): each line goes 
 supplier that prices it; a catalog line nobody prices goes to the best supplier as "please
 quote"; custom lines (trenching, labor) are not ordered and come back as `skipped`. Drafting
 twice is refused (409 `bom_already_ordered`) until the drafts are cancelled or deleted. Orders
-can also be made by hand.
+can also be made by hand, or from a [marketplace](marketplace.md) cart. An order without a
+project is shop stock: it skips the deposit check and moves no stage (`GET /v1/orders?stock=true`).
 
 Prices on an order are net of the company's discount with that supplier, and the company's
 account number goes on it. Numbers count from 1001 per company.
