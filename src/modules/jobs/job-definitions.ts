@@ -104,6 +104,16 @@ export const JOB_DEFINITIONS = {
     attemptTimeoutSeconds: 30,
     deadlineSeconds: 600,
   },
+  /**
+   * Brings a linked CompanyCam project's new photos in. Seconds, or minutes for the first sync of
+   * a big project; a retry carries on where the last attempt stopped.
+   */
+  'companycam.sync': {
+    queue: 'import',
+    maxAttempts: 5,
+    attemptTimeoutSeconds: 900,
+    deadlineSeconds: 7200,
+  },
   /** Applies one Stripe webhook event (subscription changed, client paid, account verified). */
   'stripe.event': {
     queue: 'events',

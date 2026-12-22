@@ -14,6 +14,8 @@ const list = z
       .filter(Boolean),
   );
 
+const DEV_INTEGRATIONS_SECRET = 'development-only-integrations-secret-do-not-use';
+
 const DEV_CLIENT_LINK_SECRET = 'development-only-client-link-secret-do-not-use';
 
 /**
@@ -187,6 +189,34 @@ export const envSchema = z
     /** The contractor web app; Stripe sends people back here after checkout and onboarding. */
     WEB_APP_URL: z.url().default('http://localhost:5173'),
 
+    /**
+     * CompanyCam photo sync. `fake` (development only) is a made-up account with two projects, so
+     * the flow can be tried without one.
+     */
+    COMPANYCAM_PROVIDER: z.enum(['companycam', 'fake']).default('companycam'),
+    /**
+     * From the application registered in CompanyCam (Integrations > Applications). Without them
+     * the CompanyCam routes answer 503 companycam_not_configured.
+     */
+    COMPANYCAM_CLIENT_ID: z.string().min(1).optional(),
+    COMPANYCAM_CLIENT_SECRET: z.string().min(1).optional(),
+    /**
+     * Where CompanyCam sends people back, exactly as registered on the application. Defaults to
+     * /settings/integrations/companycam in the web app.
+     */
+    COMPANYCAM_REDIRECT_URI: z.url().optional(),
+    /** Serves both sign-in and the API. */
+    COMPANYCAM_URL: z.url().default('https://app.companycam.com'),
+    /** How often the worker looks for photos the webhooks missed. */
+    COMPANYCAM_SYNC_INTERVAL_MS: z.coerce.number().int().positive().default(3_600_000),
+    /** The most photos one project takes in, newest first. */
+    COMPANYCAM_MAX_PHOTOS_PER_PROJECT: z.coerce.number().int().positive().default(500),
+    /**
+     * Encrypts the tokens of connected accounts (CompanyCam) in the database. At least 32
+     * characters; changing it means every company has to connect again.
+     */
+    INTEGRATIONS_SECRET: z.string().min(32).default(DEV_INTEGRATIONS_SECRET),
+
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),
     JOB_STALLED_AFTER_SECONDS: z.coerce.number().int().positive().default(300),
     JOB_DISPATCH_LOST_AFTER_SECONDS: z.coerce.number().int().positive().default(120),
@@ -234,6 +264,34 @@ export const envSchema = z
         code: 'custom',
         path: ['STRIPE_PROVIDER'],
         message: 'STRIPE_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (env.NODE_ENV === 'production' && env.COMPANYCAM_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COMPANYCAM_PROVIDER'],
+        message: 'COMPANYCAM_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (Boolean(env.COMPANYCAM_CLIENT_ID) !== Boolean(env.COMPANYCAM_CLIENT_SECRET)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['COMPANYCAM_CLIENT_SECRET'],
+        message: 'Set COMPANYCAM_CLIENT_ID and COMPANYCAM_CLIENT_SECRET together',
+      });
+    }
+
+    if (
+      env.NODE_ENV === 'production' &&
+      env.COMPANYCAM_CLIENT_ID &&
+      env.INTEGRATIONS_SECRET === DEV_INTEGRATIONS_SECRET
+    ) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['INTEGRATIONS_SECRET'],
+        message: 'Set a random INTEGRATIONS_SECRET in production before turning on CompanyCam',
       });
     }
 

@@ -22,3 +22,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0014](0014-smart-controls-provider-adapter.md)      | Smart controls: provider adapters, commands as jobs, programs pushed whole | Accepted |
 | [0015](0015-marketplace-on-purchase-orders.md)       | Marketplace: a read model over the catalog, checkout makes purchase orders | Accepted |
 | [0016](0016-lead-form-embed.md)                      | Website lead form: served by the API, embedded as an iframe by one script  | Accepted |
+| [0017](0017-companycam-sync.md)                      | CompanyCam: OAuth per company, photos copied in by a resumable job         | Accepted |
