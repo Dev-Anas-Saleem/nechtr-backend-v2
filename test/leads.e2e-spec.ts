@@ -369,6 +369,117 @@ describe('leads', () => {
       expect(taylors.body.items).toHaveLength(1);
     });
 
+    it('serves the ready-made form in the company name, for any website to embed', async () => {
+      const page = await t.http
+        .get(
+          `${formPath()}?page=${encodeURIComponent('https://glow.example/quote?utm_source=ads&t=1')}`,
+        )
+        .expect(200)
+        .expect('Content-Type', /html/);
+
+      expect(page.text).toContain('Glow Landscape Lighting');
+      expect(page.text).toContain('Request a quote');
+      expect(page.text).toContain('value="https://glow.example/quote?utm_source=ads"');
+      expect(page.headers['x-frame-options']).toBeUndefined();
+      expect(page.headers['content-security-policy']).toContain('frame-ancestors *');
+      expect(page.headers['content-security-policy']).toContain(
+        "form-action 'self' https://glow.example",
+      );
+
+      const script = await t.http
+        .get(`${formPath()}/embed.js`)
+        .expect(200)
+        .expect('Content-Type', /javascript/);
+
+      expect(script.headers['cross-origin-resource-policy']).toBe('cross-origin');
+    });
+
+    it('lets an admin change the wording and look, and put a field back to its default', async () => {
+      const [before] = (await t.http.get('/v1/lead-sources').set(headers).expect(200)).body;
+
+      expect(before.embedCode).toBe(`<script src="${before.formUrl}/embed.js" async></script>`);
+      expect(before.form).toMatchObject({ heading: 'Request a quote', askAddress: true });
+
+      const changed = await t.http
+        .patch(`/v1/lead-sources/${sourceId}`)
+        .set(headers)
+        .send({
+          version: before.version,
+          form: {
+            heading: 'Light up <your> yard',
+            messageLabel: 'Which areas?',
+            accentColor: '#1A2B4C',
+            askAddress: false,
+          },
+        })
+        .expect(200);
+
+      expect(changed.body.form).toMatchObject({
+        heading: 'Light up <your> yard',
+        accentColor: '#1A2B4C',
+        askAddress: false,
+        buttonLabel: 'Send request',
+      });
+
+      const page = await t.http.get(formPath()).expect(200);
+
+      expect(page.text).toContain('Light up &lt;your&gt; yard');
+      expect(page.text).toContain('Which areas?');
+      expect(page.text).not.toContain('addressLine1');
+
+      const reset = await t.http
+        .patch(`/v1/lead-sources/${sourceId}`)
+        .set(headers)
+        .send({ version: changed.body.version, form: { heading: null } })
+        .expect(200);
+
+      expect(reset.body.form).toMatchObject({ heading: 'Request a quote', askAddress: false });
+
+      await t.http
+        .patch(`/v1/lead-sources/${sourceId}`)
+        .set(headers)
+        .send({ version: reset.body.version, form: { accentColor: 'red;}' } })
+        .expect(422);
+    });
+
+    it('records which web page a lead came from, without its private parts', async () => {
+      await t.http
+        .post(formPath())
+        .send({
+          name: 'Jamie Fox',
+          phone: '5125550177',
+          pageUrl: 'https://glow.example/pool?utm_campaign=spring&session=secret',
+        })
+        .expect(202);
+      // A strange address never costs the contractor a lead.
+      await t.http
+        .post(formPath())
+        .send({ name: 'Jamie Lamb', phone: '5125550178', pageUrl: 'javascript:alert(1)' })
+        .expect(202);
+
+      const list = await t.http.get('/v1/leads?q=jamie').set(headers).expect(200);
+
+      expect(list.body.items).toEqual([
+        expect.objectContaining({ name: 'Jamie Lamb', pageUrl: null }),
+        expect.objectContaining({
+          name: 'Jamie Fox',
+          pageUrl: 'https://glow.example/pool?utm_campaign=spring',
+        }),
+      ]);
+    });
+
+    it('answers a person in words when a plain form post has no contact details', async () => {
+      const res = await t.http
+        .post(formPath())
+        .set('Accept', 'text/html')
+        .type('form')
+        .send({ name: 'No Contact' })
+        .expect(422)
+        .expect('Content-Type', /html/);
+
+      expect(res.text).toContain('email address or a phone number');
+    });
+
     it('stops working when the key is rotated or the source turned off', async () => {
       const rotated = await t.http
         .post(`/v1/lead-sources/${sourceId}/rotate-form-key`)
@@ -385,6 +496,10 @@ describe('leads', () => {
         .expect(404);
 
       expect(gone.body.code).toBe('lead_form_not_found');
+
+      const gonePage = await t.http.get(oldPath).expect(404).expect('Content-Type', /html/);
+
+      expect(gonePage.text).toContain('no longer in use');
 
       await t.http
         .patch(`/v1/lead-sources/${sourceId}`)

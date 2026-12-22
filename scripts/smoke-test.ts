@@ -1482,9 +1482,23 @@ async function leadsAndBooking(): Promise<void> {
     publicForm: true,
   });
 
-  step('Added a lead source with a website form', `the form posts to ${source.formUrl}`);
+  step('Added a lead source with a website form', `open it in a browser: ${source.formUrl}`);
 
   const formPath = new URL(source.formUrl as string).pathname;
+
+  await call('PATCH', `/v1/lead-sources/${source.id}`, {
+    version: source.version,
+    form: { heading: 'Light up your yard', accentColor: '#F6B73C' },
+  });
+
+  const page = await fetch(`${API}${formPath}`);
+  const embed = await fetch(`${API}${formPath}/embed.js`);
+
+  if (!page.ok || !(await page.text()).includes('Light up your yard') || !embed.ok) {
+    throw new Error(`The website form did not load (page ${page.status}, embed ${embed.status})`);
+  }
+
+  step('Changed its heading and opened the ready-made form', `to embed: ${source.embedCode}`);
 
   await publicCall('POST', formPath, {
     name: 'Morgan Diaz',
@@ -1494,6 +1508,7 @@ async function leadsAndBooking(): Promise<void> {
     city: 'Austin',
     region: 'TX',
     message: 'Path lights and uplights on two oaks',
+    pageUrl: 'https://demo-lighting.example/quote?utm_source=google',
   });
 
   const leads = await call('GET', `/v1/leads?sourceId=${source.id}`);
@@ -1501,7 +1516,7 @@ async function leadsAndBooking(): Promise<void> {
 
   step(
     'A homeowner sent the website form',
-    `${lead.name}, ${lead.formattedAddress}: "${lead.message}"`,
+    `${lead.name}, ${lead.formattedAddress}: "${lead.message}" (from ${lead.pageUrl})`,
   );
 
   for (let i = 0; i < 30; i++) {

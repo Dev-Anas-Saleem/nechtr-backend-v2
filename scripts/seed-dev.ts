@@ -869,7 +869,9 @@ async function seedDemoLeads(
   });
   await tx.insert(appointmentAssignees).values({ companyId, appointmentId, userId });
 
-  console.log(`3 demo leads and a night demo. Website form: POST /v1/public/lead-forms/${formKey}`);
+  console.log(
+    `3 demo leads and a night demo. Website form: http://localhost:3000/v1/public/lead-forms/${formKey}`,
+  );
 }
 
 /**

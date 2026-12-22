@@ -28,6 +28,7 @@ import { CustomersService } from '../customers/customers.service.js';
 import { formatAddress, PropertiesService } from '../customers/properties.service.js';
 import { DomainEventsService } from '../jobs/events/domain-events.service.js';
 import { ProjectsService } from '../projects/projects.service.js';
+import { cleanPageUrl } from './lead-form-page.js';
 import { LeadSourcesService } from './lead-sources.service.js';
 import type {
   ConvertLeadDto,
@@ -187,6 +188,7 @@ export class LeadsService {
         .insert(leads)
         .values({
           ...contact,
+          pageUrl: cleanPageUrl(input.pageUrl),
           id: newId(),
           companyId: source.companyId,
           sourceId: source.id,
@@ -685,6 +687,7 @@ export function toLeadDto(row: LeadRow, sourceNames: ReadonlyMap<string, string>
     country: row.country,
     formattedAddress: formatAddress(row),
     message: row.message,
+    pageUrl: row.pageUrl,
     notes: row.notes,
     sourceId: row.sourceId,
     sourceName: row.sourceId ? (sourceNames.get(row.sourceId) ?? null) : null,
