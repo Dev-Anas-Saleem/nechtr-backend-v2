@@ -20,6 +20,7 @@ x-app-env: &app-env
   AWS_SECRET_ACCESS_KEY: local
   RENDER_PROVIDER: fake
   PUSH_PROVIDER: log
+  COMPANYCAM_PROVIDER: fake
 
 services:
   postgres:

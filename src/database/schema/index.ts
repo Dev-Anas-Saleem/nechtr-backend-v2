@@ -28,3 +28,4 @@ export * from './installs.js';
 export * from './handovers.js';
 export * from './care.js';
 export * from './controls.js';
+export * from './companycam.js';

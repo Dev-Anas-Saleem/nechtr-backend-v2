@@ -23,3 +23,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0015](0015-marketplace-on-purchase-orders.md)       | Marketplace: a read model over the catalog, checkout makes purchase orders | Accepted |
 | [0016](0016-lead-form-embed.md)                      | Website lead form: served by the API, embedded as an iframe by one script  | Accepted |
 | [0017](0017-team-invites.md)                         | Team invites: a signed link is the key, open invites hold seats            | Accepted |
+| [0018](0018-companycam-sync.md)                      | CompanyCam: OAuth per company, photos copied in by a resumable job         | Accepted |
