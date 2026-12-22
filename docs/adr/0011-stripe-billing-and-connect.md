@@ -43,6 +43,6 @@ database, and where the limits are enforced.
   (cash, check) work without it.
 - Missed webhooks are not re-fetched. Stripe retries for three days; after that, staff can replay
   an event from the Stripe dashboard.
-- Seats are shown but not enforced until invites exist.
+- Seats are enforced on team invites (added later, see [0017](0017-team-invites.md)).
 - The Stripe calls are written from Stripe's documentation for API version 2026-12-16 and tested
   against a fake; they still need one run in Stripe test mode with real keys.

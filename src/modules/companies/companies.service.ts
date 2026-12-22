@@ -163,6 +163,7 @@ export class CompaniesService {
           displayName: users.displayName,
           role: companyMemberships.role,
           status: companyMemberships.status,
+          version: companyMemberships.version,
         })
         .from(companyMemberships)
         .innerJoin(users, eq(users.id, companyMemberships.userId))

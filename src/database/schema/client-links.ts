@@ -17,6 +17,7 @@ import { customers } from './customers.js';
 import { documents } from './documents.js';
 import { invoices } from './payments.js';
 import { proposals } from './proposals.js';
+import { companyInvites } from './team.js';
 
 /**
  * document: read a PDF; proposal: review a proposal, pick an option and sign or decline it;
@@ -113,6 +114,8 @@ export const messages = pgTable(
     customerId: uuid('customer_id'),
     projectId: uuid('project_id'),
     clientLinkId: uuid('client_link_id'),
+    /** Set on a team invite's email, which goes to a future colleague instead of a client. */
+    inviteId: uuid('invite_id'),
     /** Email only. */
     subject: text('subject'),
     body: text('body').notNull(),
@@ -137,6 +140,12 @@ export const messages = pgTable(
       columns: [t.companyId, t.clientLinkId],
       foreignColumns: [clientLinks.companyId, clientLinks.id],
     }),
+    foreignKey({
+      name: 'messages_invite_fk',
+      columns: [t.companyId, t.inviteId],
+      foreignColumns: [companyInvites.companyId, companyInvites.id],
+    }),
+    index('messages_invite_idx').on(t.inviteId, t.createdAt),
     index('messages_customer_idx').on(t.customerId, t.createdAt),
     check('messages_channel_check', sql`${t.channel} IN ('email', 'sms')`),
     check('messages_status_check', sql`${t.status} IN ('queued', 'sent', 'failed')`),

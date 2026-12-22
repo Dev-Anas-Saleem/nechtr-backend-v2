@@ -71,8 +71,9 @@ a render or video row is inserted:
 
 Because the counter and the render are in one transaction, a failed request never uses up the
 allowance, and concurrent requests cannot both take the last slot. Idempotent retries of the same
-render are answered before the check and are not counted twice. Seats are reported (members
-against the plan's seats) but not enforced yet, because there is no invite endpoint to guard.
+render are answered before the check and are not counted twice. Seats are checked when
+inviting and when joining (`requireSeatInTx`): active members and open invites each take one. See
+[team](team.md#seats).
 
 ## Invoices and client payments
 

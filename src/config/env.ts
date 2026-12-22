@@ -142,6 +142,8 @@ export const envSchema = z
     CARE_REMINDER_INTERVAL_MS: z.coerce.number().int().positive().default(3_600_000),
     /** How often the worker asks each linked smart controller whether it is online. */
     CONTROL_STATUS_INTERVAL_MS: z.coerce.number().int().positive().default(900_000),
+    /** How long a team invite's link works. */
+    TEAM_INVITE_TTL_DAYS: z.coerce.number().int().min(1).max(90).default(7),
     /** Requests per minute per IP address on public (no sign-in) routes. */
     PUBLIC_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(60),
     /** Proxies in front of the API (1 behind an AWS load balancer), so req.ip is the client's. */
@@ -184,7 +186,10 @@ export const envSchema = z
     /** Length of the free trial every new company starts with, and the plan it trials. */
     BILLING_TRIAL_DAYS: z.coerce.number().int().min(0).max(90).default(14),
     BILLING_TRIAL_PLAN: z.string().min(1).default('pro'),
-    /** The contractor web app; Stripe sends people back here after checkout and onboarding. */
+    /**
+     * The contractor web app; Stripe sends people back here after checkout and onboarding, and
+     * team invites open here (`/invite/{token}`).
+     */
     WEB_APP_URL: z.url().default('http://localhost:5173'),
 
     JOB_DEFAULT_DEADLINE_SECONDS: z.coerce.number().int().positive().default(900),

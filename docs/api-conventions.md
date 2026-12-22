@@ -46,7 +46,7 @@ the photo. The same numbers work at any screen size and at the render's resoluti
 Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token`,
 `invalid_token`, `company_context_required`, `invalid_company_id`, `not_a_member`,
 `permission_denied`, `platform_role_required`, `validation_failed` (with `errors[]`),
-`version_conflict` (with `current`), `id_conflict`, `invalid_cursor`, `company_not_found`,
+`version_conflict` (with `current`), `last_owner`, `owner_required`, `member_not_found`, `already_member`, `invite_exists`, `invite_not_found`, `invite_expired`, `invite_revoked`, `invite_declined`, `invite_accepted`, `id_conflict`, `invalid_cursor`, `company_not_found`,
 `project_not_found`, `scene_not_found`, `media_not_found`, `file_too_large`, `upload_missing`,
 `upload_rejected`, `upload_closed`, `media_not_usable`, `storage_not_configured`,
 `fixture_not_found`, `brand_not_found`, `placement_not_found`, `scene_has_no_photo`, `scene_has_no_fixtures`, `render_not_found`,
@@ -65,6 +65,13 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `GET, PATCH /v1/companies/current/settings`                           | `company.read` / `company.settings.edit`   | labor rate, markup, tax, deposit, terms, hours, contact              |
 | `POST /v1/companies/current/logo/uploads`, `…/logo/complete`          | `company.settings.edit`                    | upload the logo (presigned PUT)                                      |
 | `GET /v1/companies/current/members`                                   | `company.members.read`                     | members                                                              |
+| `PATCH, DELETE /v1/companies/current/members/{userId}`                | `company.members.manage`                   | change a role, remove a member                                       |
+| `POST /v1/companies/current/leave`                                    | `company.read`                             | leave the company yourself                                           |
+| `GET, POST /v1/companies/current/invites`                             | `company.members.manage`                   | open invites; invite someone by email                                |
+| `POST /v1/companies/current/invites/{id}/resend`, `…/revoke`          | `company.members.manage`                   | email it again, or cancel it                                         |
+| `GET /v1/public/invitations/{token}`                                  | public, rate limited                       | what an invite link is for                                           |
+| `GET /v1/me/invitations`                                              | signed in                                  | open invites to the caller's verified email                          |
+| `POST /v1/me/invitations/accept`, `…/decline`                         | signed in                                  | answer an invite, by `token` or `invitationId`                       |
 | `GET /v1/audit-events`                                                | `audit.read`                               | audit history, filter by target or project                           |
 | `POST /v1/customers`                                                  | `customer.edit`                            | add a client, optionally with a first property                       |
 | `GET /v1/customers?q=`                                                | `customer.read`                            | clients; search name, email, phone                                   |

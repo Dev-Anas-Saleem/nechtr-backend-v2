@@ -11,6 +11,7 @@ import { ClientViewedNotifier } from './client-viewed.subscriber.js';
 import { ControllerStatusNotifier } from './controller-status.subscriber.js';
 import { JobFinishedHandler } from './job-finished.handler.js';
 import { LeadArrivedNotifier } from './lead-arrived.subscriber.js';
+import { MemberJoinedNotifier } from './member-joined.subscriber.js';
 import { MessageSendHandler } from './message-send.handler.js';
 import { MessagesController } from './messages.controller.js';
 import { MessagesService } from './messages.service.js';
@@ -36,7 +37,8 @@ export class NotificationsModule {}
 
 /**
  * Worker side: notifications and pushes for finished jobs, client views, proposal outcomes,
- * website leads, online payments, delivered supplier orders and client care; sends messages.
+ * website leads, online payments, delivered supplier orders, client care and new
+ * team members; sends messages.
  */
 @Module({
   providers: [
@@ -48,6 +50,7 @@ export class NotificationsModule {}
     OrderDeliveredNotifier,
     CareReminderNotifier,
     ControllerStatusNotifier,
+    MemberJoinedNotifier,
     MessageSendHandler,
     UserNotifier,
     {
