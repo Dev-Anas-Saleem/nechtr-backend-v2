@@ -42,6 +42,8 @@ import {
   leadSources,
   lightingControllers,
   lightingPlans,
+  marketplaceCartLines,
+  marketplaceCarts,
   mediaAssets,
   messages,
   notifications,
@@ -73,6 +75,7 @@ import {
   siteWireRunFixtures,
   siteWireRuns,
   stripeEvents,
+  supplierItems,
   suppliers,
   usageCounters,
   videoPresenters,
@@ -1835,6 +1838,83 @@ describe('tenant isolation (row-level security)', () => {
     await expectDbError(
       t.db.tenant((tx) => tx.execute(sql`DELETE FROM lighting_controllers`), {
         companyId: companyB,
+        userId: null,
+      }),
+      /permission denied/,
+    );
+  });
+
+  it("hides another company's marketplace carts and refuses a line in one", async () => {
+    const supplierId = newId();
+    const brandId = newId();
+    const fixtureId = newId();
+    const offerId = newId();
+    const secondOfferId = newId();
+    const cartB = newId();
+    const line = { supplierItemId: offerId, quantity: 1, unitPriceCents: 100, currency: 'USD' };
+
+    await t.db.system(async (tx) => {
+      await tx.insert(suppliers).values({ id: supplierId, name: `Cart supplier ${supplierId}` });
+      await tx.insert(fixtureBrands).values({ id: brandId, name: `Cart brand ${brandId}` });
+      await tx
+        .insert(fixtures)
+        .values({ id: fixtureId, brandId, model: 'C', name: 'C', fixtureType: 'path' });
+      await tx
+        .insert(supplierItems)
+        .values({ id: offerId, supplierId, fixtureId, sku: 'C', unitPriceCents: 100 });
+
+      const otherFixtureId = newId();
+
+      await tx
+        .insert(fixtures)
+        .values({ id: otherFixtureId, brandId, model: 'D', name: 'D', fixtureType: 'path' });
+      await tx.insert(supplierItems).values({
+        id: secondOfferId,
+        supplierId,
+        fixtureId: otherFixtureId,
+        sku: 'D',
+        unitPriceCents: 100,
+      });
+    });
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(marketplaceCarts).values({ id: cartB, companyId: companyB, userId: userA });
+        await tx
+          .insert(marketplaceCartLines)
+          .values({ ...line, id: newId(), companyId: companyB, cartId: cartB });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ companyId: marketplaceCarts.companyId }).from(marketplaceCarts)),
+        ...(await tx
+          .select({ companyId: marketplaceCartLines.companyId })
+          .from(marketplaceCartLines)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible).toEqual([]);
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(marketplaceCartLines).values({
+            ...line,
+            supplierItemId: secondOfferId,
+            id: newId(),
+            companyId: companyA,
+            cartId: cartB,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /marketplace_cart_lines_cart_fk/,
+    );
+    // Contractors read prices, only staff change them.
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`UPDATE supplier_items SET unit_price_cents = 1`), {
+        companyId: companyA,
         userId: null,
       }),
       /permission denied/,
