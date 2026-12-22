@@ -18,6 +18,7 @@ import { AccountsWorkerModule } from '../src/modules/accounts/accounts.module.js
 import type { CompanyRole, PlatformRole } from '../src/modules/authz/permissions.js';
 import { BomWorkerModule } from '../src/modules/bom/bom.module.js';
 import { CareWorkerModule } from '../src/modules/care/care.module.js';
+import { CompanyCamWorkerModule } from '../src/modules/companycam/companycam.module.js';
 import { ControlsWorkerModule } from '../src/modules/controls/controls.module.js';
 import { DocumentsWorkerModule } from '../src/modules/documents/documents.module.js';
 import { HandoversWorkerModule } from '../src/modules/handovers/handovers.module.js';
@@ -96,6 +97,7 @@ export async function createTestApp(
           HandoversWorkerModule,
           CareWorkerModule,
           ControlsWorkerModule,
+          CompanyCamWorkerModule,
           WebhooksWorkerModule,
           AccountsWorkerModule,
         ]

@@ -30,3 +30,4 @@ export * from './handovers.js';
 export * from './care.js';
 export * from './content-reports.js';
 export * from './controls.js';
+export * from './companycam.js';

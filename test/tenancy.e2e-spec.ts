@@ -1,4 +1,4 @@
-import { sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 
 import { newId } from '../src/common/ids.js';
 import {
@@ -15,6 +15,9 @@ import {
   checklistTemplates,
   clientLinks,
   companies,
+  companycamConnections,
+  companycamPhotos,
+  companycamProjectLinks,
   companyInvites,
   companyNicknames,
   companySettings,
@@ -1964,6 +1967,65 @@ describe('tenant isolation (row-level security)', () => {
         { companyId: companyA, userId: null },
       ),
       /messages_invite_fk/,
+    );
+  });
+
+  it("hides another company's CompanyCam account, links and photos, and refuses a link to its project", async () => {
+    const projectB = newId();
+    const link = {
+      projectId: projectB,
+      externalProjectId: '501',
+      externalName: 'Oak Hill',
+    };
+
+    await t.db.tenant(
+      async (tx) => {
+        await tx.insert(projects).values({ id: projectB, companyId: companyB, name: 'B job' });
+        await tx.insert(companycamConnections).values({
+          id: newId(),
+          companyId: companyB,
+          externalCompanyId: '700',
+          externalCompanyName: 'B on CompanyCam',
+          accessTokenSealed: 'sealed',
+          refreshTokenSealed: 'sealed',
+          tokenExpiresAt: new Date(),
+        });
+        await tx
+          .insert(companycamProjectLinks)
+          .values({ ...link, id: newId(), companyId: companyB });
+        await tx.insert(companycamPhotos).values({
+          id: newId(),
+          companyId: companyB,
+          projectId: projectB,
+          externalPhotoId: '1',
+          skipReason: 'too_large',
+        });
+      },
+      { companyId: companyB, userId: null },
+    );
+
+    const visible = await t.db.tenant(
+      async (tx) => [
+        ...(await tx.select({ id: companycamConnections.id }).from(companycamConnections)),
+        ...(await tx.select({ id: companycamProjectLinks.id }).from(companycamProjectLinks)),
+        ...(await tx.select({ id: companycamPhotos.id }).from(companycamPhotos)),
+      ],
+      { companyId: companyA, userId: null },
+    );
+
+    expect(visible).toEqual([]);
+    await t.db.tenant(
+      (tx) =>
+        tx.delete(companycamProjectLinks).where(eq(companycamProjectLinks.companyId, companyB)),
+      { companyId: companyB, userId: null },
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(companycamProjectLinks).values({ ...link, id: newId(), companyId: companyA }),
+        { companyId: companyA, userId: null },
+      ),
+      /companycam_project_links_project_fk/,
     );
   });
 

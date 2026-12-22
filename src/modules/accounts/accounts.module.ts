@@ -4,6 +4,7 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { BillingModule } from '../billing/billing.module.js';
+import { CompanyCamModule } from '../companycam/companycam.module.js';
 import {
   DevSignInAccounts,
   FirebaseSignInAccounts,
@@ -33,7 +34,7 @@ export class AccountsModule {}
 
 /** Worker side: removes the sign-in, sends the emails, and erases closed companies when due. */
 @Module({
-  imports: [AuditModule, BillingModule, EmailModule, MediaModule, StripeModule],
+  imports: [AuditModule, BillingModule, CompanyCamModule, EmailModule, MediaModule, StripeModule],
   providers: [
     AccountDeletionWorker,
     {

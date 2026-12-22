@@ -52,6 +52,7 @@ other's tables. That keeps a later split into services possible.
 | controls        | built  | smart controllers, zones, schedules, remote control, status   |
 | accounts        | built  | deleting an account, closing, restoring and erasing companies |
 | content-reports | built  | reports of AI renders and videos, staff review queue          |
+| companycam      | built  | CompanyCam account, project links, photo sync                 |
 
 ## Request flow
 

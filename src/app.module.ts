@@ -10,6 +10,7 @@ import { CareModule } from './modules/care/care.module.js';
 import { CatalogModule } from './modules/catalog/catalog.module.js';
 import { ClientLinksModule } from './modules/client-links/client-links.module.js';
 import { CompaniesModule } from './modules/companies/companies.module.js';
+import { CompanyCamModule } from './modules/companycam/companycam.module.js';
 import { ContentReportsModule } from './modules/content-reports/content-reports.module.js';
 import { ControlsModule } from './modules/controls/controls.module.js';
 import { CustomersModule } from './modules/customers/customers.module.js';
@@ -77,6 +78,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     HandoversModule,
     CareModule,
     ControlsModule,
+    CompanyCamModule,
     ContentReportsModule,
     WebhooksModule,
   ],

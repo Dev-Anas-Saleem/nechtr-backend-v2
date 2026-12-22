@@ -72,7 +72,7 @@ export const companyClosures = pgTable(
     closedBy: uuid('closed_by').notNull(),
     closedAt: timestamptz('closed_at').notNull().defaultNow(),
     eraseAfter: timestamptz('erase_after').notNull(),
-    /** Subscription cancelled and the other members told. */
+    /** Subscription cancelled, CompanyCam disconnected and the other members told. */
     processedAt: timestamptz('processed_at'),
     /** The database rows are gone. No way back from here. */
     erasedAt: timestamptz('erased_at'),

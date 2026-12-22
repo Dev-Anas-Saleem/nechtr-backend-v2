@@ -208,6 +208,7 @@ async function main(): Promise<void> {
   await marketplace();
   await clientCare(project.id as string);
   await smartControls(project.id as string);
+  await companyCam(project.id as string);
   await leadsAndBooking();
   await storeRules(project.id as string, render.id as string);
   console.log('\nAll steps passed.');
@@ -1364,6 +1365,48 @@ async function smartControls(projectId: string): Promise<void> {
           : `${run.date}: ${run.note as string}`,
       )
       .join('\n  '),
+  );
+}
+
+/**
+ * CompanyCam: connect the (fake) account, find the client's project there, link it, and wait for
+ * its photos to arrive as site photos.
+ */
+async function companyCam(projectId: string): Promise<void> {
+  const { authorizeUrl } = await call('POST', '/v1/integrations/companycam/connect');
+  const returned = new URL(authorizeUrl).searchParams;
+
+  if (!returned.has('code')) {
+    step('Skipped CompanyCam', 'a person has to approve a real account (COMPANYCAM_PROVIDER=fake)');
+
+    return;
+  }
+
+  const account = await call('POST', '/v1/integrations/companycam/complete', {
+    code: returned.get('code'),
+    state: returned.get('state'),
+  });
+
+  step('Connected CompanyCam', `${account.accountName}: ${account.status}`);
+
+  const found = await call('GET', '/v1/integrations/companycam/projects?q=oak%20hill');
+  const source = (found.items as Json[])[0]!;
+
+  await call('PUT', `/v1/projects/${projectId}/companycam`, { companyCamProjectId: source.id });
+
+  const link = await until(async () => {
+    const current = await call('GET', `/v1/projects/${projectId}/companycam`);
+
+    return current.syncing ? undefined : current;
+  });
+
+  if (link.lastError || link.photosImported === 0) {
+    throw new Error(`No photos came in from CompanyCam: ${link.lastError}`);
+  }
+
+  step(
+    `Linked "${link.name}" and brought its photos in`,
+    `${link.photosImported} photo(s), now in the project's media`,
   );
 }
 

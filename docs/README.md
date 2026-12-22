@@ -33,6 +33,8 @@ implements it.
 - [Smart controls](architecture/smart-controls.md): the client's lighting controller linked
   through its maker's cloud (provider adapters, a fake one for now), zones, remote control,
   sunset schedules pushed to the device, and offline notices
+- [CompanyCam photo sync](architecture/companycam.md): a contractor's CompanyCam photos brought
+  into their Nechtr projects, and how to set up the real account
 - [Account deletion](architecture/account-deletion.md): deleting an account in the app or on the
   web, handing over or closing a company, and erasing a closed company
 - [Reports of AI content](architecture/content-reports.md): reporting a render or video, and the

@@ -58,7 +58,8 @@ The words shown to people are in `deletion-words.ts`. Change them together with 
 - its homeowner links answer 410, and its website forms 404
 - queued jobs are cancelled, others are not started, and reminder scans skip it; only Stripe
   webhooks are still applied, so that money that arrives is recorded
-- the worker cancels its Nechtr subscription at Stripe and emails the other members
+- the worker cancels its Nechtr subscription at Stripe, disconnects CompanyCam (tokens and webhook)
+  and emails the other members
 
 After `COMPANY_ERASE_AFTER_DAYS` (30) the worker erases it. Rows go first, through
 `erase_closed_company()`, which finds every table with a `company_id`; then its files in S3, its
@@ -67,7 +68,7 @@ empty `companies` row called "Deleted company" and the closure dates.
 
 Until then a super admin can undo it: `GET /v1/admin/company-closures`, then
 `POST /v1/admin/company-closures/{companyId}/restore` with the new owner's user id. An owner who
-deleted their account signs up again first. They also subscribe again.
+deleted their account signs up again first. They also subscribe and connect CompanyCam again.
 
 `company_closures.last_error` and `account_deletions.last_error` say why something is stuck.
 

@@ -197,7 +197,7 @@ export class MediaService {
   }
 
   /**
-   * For the worker: stores a generated file (a render or video) in object storage. Call `insertGeneratedInTx`
+   * For the worker: stores a file it made or fetched (a render, a video, an imported photo) in object storage. Call `insertGeneratedInTx`
    * afterwards to record it; an object without a row is harmless and cleaned up by lifecycle rules.
    */
   async uploadGenerated(
@@ -223,6 +223,7 @@ export class MediaService {
       storageKey: string;
       contentType: string;
       byteSize: number;
+      filename?: string;
     },
   ): Promise<MediaRow> {
     const { companyId } = this.context.requireTenant();

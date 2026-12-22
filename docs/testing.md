@@ -94,6 +94,9 @@ rules. `db:seed` is safe to run again; it updates the demo data in place.
 Email and SMS need no keys either: `EMAIL_PROVIDER=log` and `SMS_PROVIDER=log` (the defaults)
 print each message, with its link, in the worker log as `Email (not sent: ...)`.
 
+CompanyCam needs no account: `COMPANYCAM_PROVIDER=fake` is a made-up one with two projects. To try
+a real account, see [CompanyCam photo sync](architecture/companycam.md#trying-it-with-a-real-account).
+
 Smart controllers need no hardware: outside production the `fake` provider links any serial
 starting with `FAKE-` (pairing code anything but `000000`). See
 [smart controls](architecture/smart-controls.md#providers-the-adapter).

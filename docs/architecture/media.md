@@ -24,6 +24,8 @@ app ── PUT /v1/projects/{id}/scenes/{sceneId}/photo {mediaId, version} ─�
   allows per-company IAM conditions and cleanup later.
 - Downloads: every `MediaDto` that is `ready` carries a presigned GET URL valid for
   `MEDIA_DOWNLOAD_URL_TTL_SECONDS`. CloudFront signed URLs replace these when the CDN lands.
+- Photos also arrive from CompanyCam; the worker stores those itself (see
+  [CompanyCam photo sync](companycam.md)).
 - `ObjectStorage` is an abstract class; `S3ObjectStorage` is the real one and the e2e tests use an
   in-memory fake (`test/fakes/memory-object-storage.ts`).
 

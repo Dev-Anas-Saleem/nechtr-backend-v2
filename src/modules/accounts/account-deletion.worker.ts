@@ -6,7 +6,9 @@ import {
   type OnApplicationShutdown,
 } from '@nestjs/common';
 import { and, asc, eq, inArray, isNotNull, isNull, lte, sql } from 'drizzle-orm';
+import { ClsService } from 'nestjs-cls';
 
+import { RequestContext, type RequestStore } from '../../common/request-context.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService } from '../../database/database.service.js';
@@ -22,6 +24,7 @@ import {
 } from '../../database/schema/index.js';
 import { AuditService } from '../audit/audit.service.js';
 import { SubscriptionsService } from '../billing/subscriptions.service.js';
+import { CompanyCamConnectionsService } from '../companycam/companycam-connections.service.js';
 import { SignInAccounts } from '../identity/sign-in-accounts.js';
 import { ObjectStorage } from '../media/object-storage.js';
 import { EmailSender } from '../notifications/channels/email-sender.js';
@@ -62,6 +65,9 @@ export class AccountDeletionWorker implements OnApplicationBootstrap, OnApplicat
     private readonly audit: AuditService,
     private readonly signIns: SignInAccounts,
     private readonly subscriptions: SubscriptionsService,
+    private readonly companyCam: CompanyCamConnectionsService,
+    private readonly cls: ClsService<RequestStore>,
+    private readonly context: RequestContext,
     private readonly stripe: StripeGateway,
     private readonly storage: ObjectStorage,
     private readonly email: EmailSender,
@@ -215,6 +221,7 @@ export class AccountDeletionWorker implements OnApplicationBootstrap, OnApplicat
   private async advanceClosure(row: ClosureRow): Promise<void> {
     if (!row.processedAt) {
       await this.subscriptions.cancelForClosedCompany(row.companyId);
+      await this.disconnectCompanyCam(row.companyId);
       await this.tellMembers(row);
       await this.db.system((tx) =>
         tx
@@ -250,6 +257,14 @@ export class AccountDeletionWorker implements OnApplicationBootstrap, OnApplicat
         .where(eq(companyClosures.companyId, row.companyId)),
     );
     this.logger.log({ companyId: row.companyId, files }, 'Closed company erased');
+  }
+
+  /** Lets go of the company's CompanyCam account: its tokens and webhook. Repeating is harmless. */
+  private async disconnectCompanyCam(companyId: string): Promise<void> {
+    await this.cls.run(async () => {
+      this.context.setTenant({ companyId, role: null });
+      await this.companyCam.disconnect();
+    });
   }
 
   /** Erases the company's rows, keeping only what is needed to finish the job elsewhere. */

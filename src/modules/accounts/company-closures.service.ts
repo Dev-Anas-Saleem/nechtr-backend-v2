@@ -90,7 +90,7 @@ export class CompanyClosuresService {
 
   /**
    * Staff: reopens a closed company for a new owner, with everything in it. Its Nechtr
-   * subscription was cancelled, so the owner subscribes again.
+   * subscription was cancelled and CompanyCam disconnected, so the owner sets those up again.
    */
   async restore(companyId: string, ownerUserId: string): Promise<void> {
     await this.db.system(async (tx) => {
