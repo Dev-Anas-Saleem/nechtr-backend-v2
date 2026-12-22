@@ -10,6 +10,14 @@ import type { JobContext } from '../job-handler.js';
  * ...)` in the transaction that made the change, and react to it with `@OnDomainEvent(...)`.
  */
 export interface DomainEventMap {
+  /** Someone accepted a team invite. */
+  'member.joined': {
+    userId: string;
+    name: string;
+    role: string;
+    /** Who sent the invite, to tell them. */
+    invitedBy: string | null;
+  };
   'customer.created': { customerId: string; name: string };
   'project.stage_changed': { projectId: string; from: string; to: string };
   'document.ready': { documentId: string; kind: string; sha256: string };

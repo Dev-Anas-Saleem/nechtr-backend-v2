@@ -6,6 +6,7 @@ implements it.
 
 - [Architecture overview](architecture/overview.md): processes, modules, request flow
 - [Tenancy and row-level security](architecture/tenancy-and-rls.md)
+- [Team](architecture/team.md): inviting people by email, roles, removing and leaving, plan seats
 - [Job framework](architecture/jobs.md): outbox, queue, worker, sweeper
 - [Media](architecture/media.md): presigned uploads and downloads in S3
 - [Rendering](architecture/rendering.md): night renders through Replicate

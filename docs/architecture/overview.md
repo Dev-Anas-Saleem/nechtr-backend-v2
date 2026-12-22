@@ -23,6 +23,7 @@ other's tables. That keeps a later split into services possible.
 | identity      | built  | users, Firebase token verification, the global auth guard     |
 | authz         | built  | company roles, platform roles, permissions, permissions guard |
 | companies     | built  | companies (tenants), memberships, settings, branding          |
+| team          | built  | invites, changing roles, removing members, leaving            |
 | audit         | built  | append-only audit events (feature 7)                          |
 | jobs          | built  | job table, outbox, queues, runner, sweeper, domain events     |
 | admin         | built  | `/v1/admin`: companies, suspension, plans, staff roles        |

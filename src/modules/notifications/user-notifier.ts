@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
-import { eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 
 import { newId } from '../../common/ids.js';
 import { DatabaseService } from '../../database/database.service.js';
-import { deviceTokens, notifications } from '../../database/schema/index.js';
+import { companyMemberships, deviceTokens, notifications } from '../../database/schema/index.js';
 import type { JobContext } from '../jobs/job-handler.js';
 import { PushSender, type PushMessage } from './push-sender.js';
 
@@ -17,7 +17,8 @@ export interface UserNotification extends PushMessage {
 
 /**
  * Worker side: writes one in-app notification for a user and pushes it to their devices. Safe to
- * call again from a retried job: the notification is unique per job and is pushed once.
+ * call again from a retried job: the notification is unique per job and is pushed once. Someone who has left the company hears nothing
+ * more about its work.
  */
 @Injectable()
 export class UserNotifier {
@@ -29,8 +30,23 @@ export class UserNotifier {
   async notify(
     ctx: Pick<JobContext, 'tenant'>,
     message: UserNotification,
-  ): Promise<{ notificationId: string; pushed: number; removedDevices: number }> {
+  ): Promise<{ notificationId: string | null; pushed: number; removedDevices: number }> {
     const notification = await ctx.tenant(async (tx) => {
+      const [member] = await tx
+        .select({ id: companyMemberships.id })
+        .from(companyMemberships)
+        .where(
+          and(
+            eq(companyMemberships.companyId, message.companyId),
+            eq(companyMemberships.userId, message.userId),
+            eq(companyMemberships.status, 'active'),
+          ),
+        );
+
+      if (!member) {
+        return null;
+      }
+
       await tx
         .insert(notifications)
         .values({
@@ -52,6 +68,10 @@ export class UserNotifier {
 
       return row!;
     });
+
+    if (!notification) {
+      return { notificationId: null, pushed: 0, removedDevices: 0 };
+    }
 
     if (notification.pushedAt) {
       return { notificationId: notification.id, pushed: 0, removedDevices: 0 };

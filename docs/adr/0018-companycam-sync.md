@@ -1,4 +1,4 @@
-# 0017: CompanyCam photos copied in by a resumable job, OAuth per company
+# 0018: CompanyCam photos copied in by a resumable job, OAuth per company
 
 **Status:** Accepted, 2026-12-22
 

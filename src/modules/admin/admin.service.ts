@@ -169,7 +169,7 @@ export class AdminService {
             inArray(payments.status, ['succeeded', 'refunded']),
           ),
         );
-      const subscriptionDto = await this.subscriptions.toDtoInTx(tx, subscription, active);
+      const subscriptionDto = await this.subscriptions.toDtoInTx(tx, subscription);
 
       // Staff looking into one company's data is itself worth a record.
       await this.audit.record(tx, {

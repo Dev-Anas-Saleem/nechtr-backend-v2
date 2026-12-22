@@ -1,6 +1,6 @@
 /**
  * Walks the whole flow against a running API and worker, the way the app will: sign in, create a
- * company, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
+ * company, invite a teammate who joins through the emailed link, a client and their property, a project, upload a photo, place fixtures, request a render, wait for it, read the
  * notification; then make design videos from the render (a lights-on motion clip and an AI avatar
  * presenting it); then build a parts list (BOM) from the design, add to it by voice, teach a
  * nickname, and price it with a supplier; then set company pricing, move the project stage, make
@@ -94,6 +94,7 @@ async function main(): Promise<void> {
 
   companyId = company.id;
   step('Signed in and created a company', `user ${uid}, company ${companyId}`);
+  await inviteTeammate();
 
   const customer = await call('POST', '/v1/customers', {
     name: 'Pat Johnson',
@@ -1690,6 +1691,28 @@ async function publicCall(method: string, path: string, body?: unknown): Promise
   }
 
   return JSON.parse(text) as Json;
+}
+
+/** Invites an installer, and joins as them through the link in the email. */
+async function inviteTeammate(): Promise<void> {
+  const crewUid = `${uid}-crew`;
+  const email = `${crewUid}@example.com`;
+  // Someone who isn't a member yet sends no X-Company-Id.
+  const crew = { Authorization: `Bearer dev:${crewUid}:${email}`, 'X-Company-Id': '' };
+  const invite = await call('POST', '/v1/companies/current/invites', { email, role: 'installer' });
+  const token = (invite.acceptUrl as string).split('/').at(-1);
+  const preview = await call('GET', `/v1/public/invitations/${token}`, undefined, crew);
+
+  step('Invited an installer by email', `${email} to ${preview.companyName}`);
+
+  await call('POST', '/v1/me/invitations/accept', { token }, crew);
+
+  const members = (await call('GET', '/v1/companies/current/members')) as unknown as Json[];
+  const joined = members.find((member) => member.email === email)!;
+  const notice = await waitForNotification(joined.userId, 'userId');
+  const { seats } = await call('GET', '/v1/billing/subscription');
+
+  step('They joined', `"${notice.title}". Seats: ${seats.used} of ${seats.limit}`);
 }
 
 function lines(bom: Json): string {

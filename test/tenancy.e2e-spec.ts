@@ -18,6 +18,7 @@ import {
   companycamConnections,
   companycamPhotos,
   companycamProjectLinks,
+  companyInvites,
   companyNicknames,
   companySettings,
   companySubscriptions,
@@ -1921,6 +1922,49 @@ describe('tenant isolation (row-level security)', () => {
         userId: null,
       }),
       /permission denied/,
+    );
+  });
+
+  it("hides another company's team invites and refuses to write or email one", async () => {
+    const inviteB = newId();
+    const invite = {
+      email: 'crew@example.com',
+      role: 'installer',
+      expiresAt: new Date(Date.now() + 86_400_000),
+    };
+
+    await t.db.tenant(
+      (tx) => tx.insert(companyInvites).values({ ...invite, id: inviteB, companyId: companyB }),
+      { companyId: companyB, userId: null },
+    );
+    const visible = await t.db.tenant((tx) => tx.select().from(companyInvites), {
+      companyId: companyA,
+      userId: userA,
+    });
+
+    expect(visible).toEqual([]);
+    await expectDbError(
+      t.db.tenant(
+        (tx) => tx.insert(companyInvites).values({ ...invite, id: newId(), companyId: companyB }),
+        { companyId: companyA, userId: null },
+      ),
+      /row-level security/,
+    );
+    await expectDbError(
+      t.db.tenant(
+        (tx) =>
+          tx.insert(messages).values({
+            id: newId(),
+            companyId: companyA,
+            channel: 'email',
+            recipient: 'crew@example.com',
+            subject: 'Join',
+            body: 'Join',
+            inviteId: inviteB,
+          }),
+        { companyId: companyA, userId: null },
+      ),
+      /messages_invite_fk/,
     );
   });
 
