@@ -39,6 +39,7 @@ At once, in one transaction:
 | name, email, sign-in id, staff role                            | blanked; the empty `users` row keeps ids valid                  |
 | devices, notifications, carts, calendar feeds                  | deleted                                                         |
 | AI avatar (`video_presenters`)                                 | blanked and archived; support is emailed to delete it at HeyGen |
+| permissions for outside AI services                            | ended; dates and ids stay                                       |
 | memberships                                                    | `removed`                                                       |
 | team invites they accepted, or open for their verified address | address blanked, open ones cancelled                            |
 | website forms that assign leads to them                        | assigned to nobody                                              |

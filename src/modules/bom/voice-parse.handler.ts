@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { eq } from 'drizzle-orm';
 
 import { voiceCaptures, type VoiceItem } from '../../database/schema/index.js';
+import { AiPermissionsService } from '../ai-permissions/ai-permissions.service.js';
 import {
   JobHandlerFor,
   PermanentJobError,
@@ -9,20 +10,24 @@ import {
   type JobHandler,
 } from '../jobs/job-handler.js';
 import { MatchingService } from './matching.service.js';
-import { TranscriptParser } from './transcript-parser.js';
+import { RulesTranscriptParser, TranscriptParser } from './transcript-parser.js';
 import type { VoiceParsePayload } from './voice.service.js';
 
 /**
  * Splits a spoken parts list into items and matches each to the catalog and the company's
  * nicknames. Safe to retry: it only writes the capture's items, and skips a capture that is past
- * parsing.
+ * parsing. Without the speaker's permission to use an outside AI service, the plain rules read the
+ * list instead, so voice lists work either way.
  */
 @Injectable()
 @JobHandlerFor('bom.voice_parse')
 export class VoiceParseHandler implements JobHandler<VoiceParsePayload> {
+  private readonly rules = new RulesTranscriptParser();
+
   constructor(
     private readonly parser: TranscriptParser,
     private readonly matching: MatchingService,
+    private readonly aiPermissions: AiPermissionsService,
   ) {}
 
   async handle(ctx: JobContext<VoiceParsePayload>): Promise<Record<string, unknown>> {
@@ -39,7 +44,15 @@ export class VoiceParseHandler implements JobHandler<VoiceParsePayload> {
       return { captureId, items: capture.items.length, skipped: true };
     }
 
-    const parsed = await this.parser.parse(capture.transcript, ctx.signal);
+    const mayUseParser =
+      !this.parser.external ||
+      (await ctx.tenant((tx) =>
+        this.aiPermissions.isAllowedInTx(tx, capture.createdBy, 'voice_list'),
+      ));
+    const parsed = await (mayUseParser ? this.parser : this.rules).parse(
+      capture.transcript,
+      ctx.signal,
+    );
 
     return ctx.tenant(async (tx) => {
       const results = await this.matching.matchInTx(

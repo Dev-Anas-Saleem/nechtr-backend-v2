@@ -12,6 +12,7 @@ import {
 import {
   ApiAcceptedResponse,
   ApiConflictResponse,
+  ApiForbiddenResponse,
   ApiHeader,
   ApiOkResponse,
   ApiOperation,
@@ -38,6 +39,10 @@ export class RendersController {
   })
   @ApiHeader({ name: 'Idempotency-Key', required: false, description: 'Retry-safe requests' })
   @ApiAcceptedResponse({ type: RenderRequestedDto })
+  @ApiForbiddenResponse({
+    description:
+      'permission_denied, or ai_permission_required: ask with the text in `permission`, then retry',
+  })
   @ApiConflictResponse({ description: 'scene_has_no_photo or scene_has_no_fixtures' })
   request(
     @Param('projectId', new ParseUUIDPipe()) projectId: string,

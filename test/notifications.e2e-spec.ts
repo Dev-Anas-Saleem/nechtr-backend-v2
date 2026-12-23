@@ -4,6 +4,7 @@ import { deviceTokens } from '../src/database/schema/index.js';
 import { succeeded } from './fakes/fake-replicate.js';
 import {
   addMember,
+  allowAi,
   createCatalogFixture,
   createCompany,
   createSceneWithPhoto,
@@ -33,6 +34,7 @@ describe('notifications when a render finishes', () => {
     t = await createTestApp({ worker: true });
     owner = newUser();
     companyId = await createCompany(t, owner);
+    await allowAi(t, owner);
     headers = { ...owner.auth, 'X-Company-Id': companyId };
     fixtureId = await createCatalogFixture(t);
   });
@@ -118,6 +120,7 @@ describe('notifications when a render finishes', () => {
     const sales = newUser();
 
     await addMember(t, companyId, sales, 'sales');
+    await allowAi(t, sales);
     const salesHeaders = { ...sales.auth, 'X-Company-Id': companyId };
     const token = `gone-token-${sales.uid}`;
 

@@ -43,6 +43,9 @@ Refusals: 409 `render_not_ready` (the render has no image yet), 409 `presenter_r
 `presenterId`, the requester has no avatar of their own and the company has more than one),
 409 `style_not_supported` (`lights_on` with a model that cannot end on a frame).
 
+403 `ai_permission_required` and 409 `presenter_permission_required` are about
+[permission to use the AI services](ai-permissions.md).
+
 ## AI avatars (presenters)
 
 The avatar is made in HeyGen (an avatar look or a digital twin from a short clip of the

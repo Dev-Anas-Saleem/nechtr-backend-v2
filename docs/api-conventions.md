@@ -53,7 +53,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 `invalid_idempotency_key`, `notification_not_found`, `fixture_unavailable`, `fixture_exists`, `brand_exists`, `job_not_found`,
 `account_deleted` (sign out and say the account is gone), `company_closed`,
 `company_decision_required` (with `companies`), `invalid_company_decision`, `render_not_ready`,
-`render_removed`, `video_removed`, `report_already_resolved`, `internal_error`.
+`render_removed`, `video_removed`, `ai_permission_required` (403, with `permission`: show it, ask, retry),
+`ai_disclosure_changed` (with `permission`), `ai_feature_not_found`, `presenter_permission_required`, `report_already_resolved`, `internal_error`.
 
 ## Endpoints so far
 
@@ -62,6 +63,8 @@ Clients branch on `code`, never on `detail`. Codes in use so far: `missing_token
 | `GET /health/live`, `GET /health/ready`                               | public                                     | probes                                                               |
 | `GET /v1/me`                                                          | signed in                                  | user and memberships                                                 |
 | `GET, POST /v1/me/deletion`                                           | signed in                                  | what deleting the account would do; delete it                        |
+| `GET /v1/me/ai-permissions`                                           | signed in                                  | what each AI feature sends to whom, and whether they allowed it      |
+| `POST /v1/me/ai-permissions/{feature}/allow`, `…/withdraw`            | signed in                                  | allow it, or take that back                                          |
 | `GET, POST /v1/public/account-deletion[/{token}]`                     | public, rate limited                       | web page to delete an account without the app                        |
 | `POST /v1/companies`                                                  | signed in                                  | create a company; caller becomes owner                               |
 | `GET /v1/companies/current`                                           | `company.read`                             | current company                                                      |

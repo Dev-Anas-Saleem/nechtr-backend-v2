@@ -4,6 +4,7 @@ import { completed, heygenProcessing } from './fakes/fake-heygen.js';
 import { processing, succeeded } from './fakes/fake-replicate.js';
 import {
   addMember,
+  allowAi,
   createCatalogFixture,
   createCompany,
   createSceneWithPhoto,
@@ -39,6 +40,7 @@ describe('design videos (Replicate motion clips and HeyGen presenters)', () => {
     t = await createTestApp({ worker: true });
     owner = newUser();
     companyId = await createCompany(t, owner);
+    await allowAi(t, owner);
     headers = { ...owner.auth, 'X-Company-Id': companyId };
     fixtureId = await createCatalogFixture(t);
   });
@@ -395,6 +397,7 @@ describe('design videos (Replicate motion clips and HeyGen presenters)', () => {
       const sales = newUser();
 
       await addMember(t, companyId, sales, 'sales');
+      await allowAi(t, sales);
       const extra = await addPresenter({ name: 'Office', avatarId: 'avatar_office' });
       const asSales = { ...sales.auth, 'X-Company-Id': companyId };
       const res = await t.http

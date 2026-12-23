@@ -96,6 +96,7 @@ async function main(): Promise<void> {
   companyId = company.id;
   step('Signed in and created a company', `user ${uid}, company ${companyId}`);
   await inviteTeammate();
+  await allowAiServices();
 
   const customer = await call('POST', '/v1/customers', {
     name: 'Pat Johnson',
@@ -212,6 +213,27 @@ async function main(): Promise<void> {
   await leadsAndBooking();
   await storeRules(project.id as string, render.id as string);
   console.log('\nAll steps passed.');
+}
+
+/** Reads what each AI feature sends and to whom, and allows it, as a person does in the app. */
+async function allowAiServices(): Promise<void> {
+  const list = (await call('GET', '/v1/me/ai-permissions')) as unknown as Json[];
+
+  for (const item of list) {
+    await call('POST', `/v1/me/ai-permissions/${item.feature}/allow`, {
+      disclosureVersion: item.disclosureVersion,
+    });
+  }
+
+  step(
+    'Allowed the outside AI services',
+    list
+      .map(
+        (item) =>
+          `${item.title}: ${(item.recipients as Json[]).map((recipient) => recipient.name).join(', ')}`,
+      )
+      .join('\n  '),
+  );
 }
 
 /**

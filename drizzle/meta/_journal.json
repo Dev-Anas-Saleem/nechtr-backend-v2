@@ -519,6 +519,20 @@
       "when": 1797949949176,
       "tag": "0073_account_deletion_and_reports_rls",
       "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1798005913795,
+      "tag": "0074_ai_permissions",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1798005915227,
+      "tag": "0075_ai_permissions_rls",
+      "breakpoints": true
     }
   ]
 }

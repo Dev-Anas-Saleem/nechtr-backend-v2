@@ -3,6 +3,7 @@ import { eq, inArray, ne, sql } from 'drizzle-orm';
 import { newId } from '../src/common/ids.js';
 import {
   accountDeletions,
+  aiPermissions,
   auditEvents,
   companies,
   companyClosures,
@@ -22,6 +23,7 @@ import { signDeletionToken } from '../src/modules/accounts/deletion-token.js';
 import { SignInAccounts } from '../src/modules/identity/sign-in-accounts.js';
 import {
   addMember,
+  allowAi,
   createCompany,
   createSceneWithPhoto,
   createTestApp,
@@ -88,6 +90,8 @@ describe('deleting an account', () => {
 
       await addMember(t, companyId, member, 'designer');
 
+      await allowAi(t, member);
+
       const id = await userId(t, member);
       const leadSourceId = newId();
       const presenterId = newId();
@@ -152,6 +156,7 @@ describe('deleting an account', () => {
       const rows = await t.db.system(async (tx) => ({
         devices: await tx.select().from(deviceTokens).where(eq(deviceTokens.userId, id)),
         notifications: await tx.select().from(notifications).where(eq(notifications.userId, id)),
+        aiPermissions: await tx.select().from(aiPermissions).where(eq(aiPermissions.userId, id)),
         memberships: await tx
           .select()
           .from(companyMemberships)
@@ -166,6 +171,8 @@ describe('deleting an account', () => {
 
       expect(rows.devices).toEqual([]);
       expect(rows.notifications).toEqual([]);
+      expect(rows.aiPermissions.length).toBeGreaterThan(0);
+      expect(rows.aiPermissions.every((row) => row.withdrawnAt !== null)).toBe(true);
       expect(rows.memberships).toMatchObject([{ status: 'removed' }]);
       expect(rows.presenter).toMatchObject([
         { name: 'Deleted user', avatarId: 'deleted', voiceId: null, userId: null },

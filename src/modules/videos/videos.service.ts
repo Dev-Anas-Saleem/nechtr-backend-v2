@@ -8,6 +8,7 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { companies, designVideos, renders, videoPresenters } from '../../database/schema/index.js';
+import { AiPermissionsService } from '../ai-permissions/ai-permissions.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { CustomersService } from '../customers/customers.service.js';
@@ -47,6 +48,7 @@ export class VideosService {
     private readonly media: MediaService,
     private readonly presenters: VideoPresentersService,
     private readonly entitlements: EntitlementsService,
+    private readonly aiPermissions: AiPermissionsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -81,6 +83,7 @@ export class VideosService {
         return { video: existing!, job, presenter: await this.presenterOf(tx, existing!) };
       }
 
+      await this.requireAiPermission(tx, input.kind, plan.presenter);
       // Counts against the plan's monthly videos (402 when used up or the plan has ended).
       await this.entitlements.consumeInTx(tx, 'video');
 
@@ -171,6 +174,32 @@ export class VideosService {
 
       return dto!;
     });
+  }
+
+  /** The caller must allow it, and so must the team member whose avatar speaks. */
+  private async requireAiPermission(
+    tx: Tx,
+    kind: CreateVideoDto['kind'],
+    presenter: PresenterRow | null,
+  ): Promise<void> {
+    if (kind === 'motion') {
+      await this.aiPermissions.requireInTx(tx, 'motion_video');
+
+      return;
+    }
+
+    await this.aiPermissions.requireInTx(tx, 'presenter_video');
+
+    if (
+      presenter?.userId &&
+      !(await this.aiPermissions.isAllowedInTx(tx, presenter.userId, 'presenter_video'))
+    ) {
+      throw AppError.conflict(
+        'presenter_permission_required',
+        `${presenter.name} has not allowed AI avatar videos. They can do that in their own settings.`,
+        { presenterId: presenter.id },
+      );
+    }
   }
 
   private planMotion(input: CreateVideoDto) {

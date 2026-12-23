@@ -129,6 +129,9 @@ the same words match straight away next time.
   that eight"). Any failure, including a refusal, falls back to the rules, so a parse never fails
   because of the LLM. Matching stays deterministic either way: the LLM only splits the sentence.
 
+The transcript goes to Claude only if the speaker allowed `voice_list`
+([AI permissions](ai-permissions.md)); otherwise the rules read it.
+
 A capture whose job failed reports `status: failed`.
 
 ## Suppliers and pricing

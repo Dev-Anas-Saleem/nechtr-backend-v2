@@ -18,6 +18,8 @@ app ── GET /v1/projects/{id}/renders/{renderId} or GET /v1/jobs/{jobId}
 - **Status** comes from the job (`queued`, `rendering`, `succeeded`, `failed`), so the sweeper's
   deadline and stall handling show up on the render with no extra code. The one exception is
   `removed`: staff took the image down after a [report](content-reports.md).
+- **Permission**: the person must have allowed `night_render`; checked on request and right before
+  the photo is sent. See [AI permissions](ai-permissions.md).
 - **Retries**: network errors, 429 and 5xx from Replicate retry with the job's backoff. A refused
   request (other 4xx) or a failed prediction fails at once with `provider_rejected` or
   `render_failed`.

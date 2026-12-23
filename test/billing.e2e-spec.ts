@@ -4,6 +4,7 @@ import { newId } from '../src/common/ids.js';
 import { companySubscriptions, plans, stripeEvents } from '../src/database/schema/index.js';
 import {
   addMember,
+  allowAi,
   createCatalogFixture,
   createCompany,
   createSceneWithPhoto,
@@ -40,6 +41,7 @@ describe('subscriptions and plan limits (Stripe Billing)', () => {
     const owner = newUser();
 
     companyId = await createCompany(t, owner);
+    await allowAi(t, owner);
     headers = { ...owner.auth, 'X-Company-Id': companyId };
     fixtureId = await createCatalogFixture(t);
     planId = newId();

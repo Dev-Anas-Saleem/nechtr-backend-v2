@@ -3,6 +3,7 @@ import { eq, sql } from 'drizzle-orm';
 import { newId } from '../src/common/ids.js';
 import {
   accessories,
+  aiPermissions,
   appointmentAssignees,
   appointments,
   asBuiltChanges,
@@ -2110,6 +2111,34 @@ describe('tenant isolation (row-level security)', () => {
     await expectDbError(
       t.db.system((tx) => tx.execute(sql`SELECT erase_closed_company(${companyA})`)),
       /is not due to be erased/,
+    );
+  });
+
+  it('shows AI permissions to the person and their company only, and lets no request write them', async () => {
+    const id = crypto.randomUUID();
+
+    await t.db.system((tx) =>
+      tx.insert(aiPermissions).values({
+        id,
+        userId: userA,
+        feature: 'night_render',
+        disclosureVersion: 'test',
+      }),
+    );
+
+    const seenBy = async (scope: { companyId: string | null; userId: string | null }) =>
+      (await t.db.tenant((tx) => tx.select().from(aiPermissions), scope)).map((row) => row.id);
+
+    expect(await seenBy({ companyId: null, userId: userA })).toEqual([id]);
+    expect(await seenBy({ companyId: companyA, userId: null })).toEqual([id]);
+    expect(await seenBy({ companyId: companyB, userId: null })).toEqual([]);
+    expect(await seenBy({ companyId: null, userId: null })).toEqual([]);
+    await expectDbError(
+      t.db.tenant((tx) => tx.execute(sql`UPDATE ai_permissions SET withdrawn_at = NULL`), {
+        companyId: companyA,
+        userId: userA,
+      }),
+      /permission denied/,
     );
   });
 
