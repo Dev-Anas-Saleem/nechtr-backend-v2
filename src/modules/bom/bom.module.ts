@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AiPermissionsModule } from '../ai-permissions/ai-permissions.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { CatalogModule } from '../catalog/catalog.module.js';
 import { DesignModule } from '../design/design.module.js';
@@ -47,7 +48,7 @@ export class BomModule {}
 
 /** Voice-to-BOM, worker side: the bom.voice_parse job handler. */
 @Module({
-  imports: [BomModule],
+  imports: [AiPermissionsModule, BomModule],
   providers: [transcriptParserProvider, VoiceParseHandler],
 })
 export class BomWorkerModule {}

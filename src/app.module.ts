@@ -3,6 +3,7 @@ import { Module } from '@nestjs/common';
 import { CoreModule } from './core.module.js';
 import { AccountsModule } from './modules/accounts/accounts.module.js';
 import { AdminModule } from './modules/admin/admin.module.js';
+import { AiPermissionsModule } from './modules/ai-permissions/ai-permissions.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { BillingModule } from './modules/billing/billing.module.js';
 import { BomModule } from './modules/bom/bom.module.js';
@@ -48,6 +49,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module.js';
     HealthModule,
     IdentityModule,
     AccountsModule,
+    AiPermissionsModule,
     CompaniesModule,
     TeamModule,
     AuditModule,

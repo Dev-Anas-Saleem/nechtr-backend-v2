@@ -17,12 +17,17 @@ export interface ParsedTranscript {
 
 /** Splits a spoken parts list into quantities and phrases. */
 export abstract class TranscriptParser {
+  /** Sends the transcript to an outside AI service, which needs the speaker's permission. */
+  abstract readonly external: boolean;
+
   abstract parse(transcript: string, signal: AbortSignal): Promise<ParsedTranscript>;
 }
 
 /** Plain rules, no network: the default, and what tests and local runs use. */
 @Injectable()
 export class RulesTranscriptParser extends TranscriptParser {
+  readonly external = false;
+
   parse(transcript: string): Promise<ParsedTranscript> {
     return Promise.resolve({ items: parseTranscriptRules(transcript), parser: 'rules' });
   }
@@ -53,6 +58,8 @@ final quantity. Do not invent parts or guess catalog names.`;
  */
 @Injectable()
 export class AnthropicTranscriptParser extends TranscriptParser {
+  readonly external = true;
+
   private readonly logger = new Logger('VoiceParser');
 
   private readonly client: Anthropic;

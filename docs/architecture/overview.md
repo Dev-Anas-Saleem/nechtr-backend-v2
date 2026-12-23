@@ -51,6 +51,7 @@ other's tables. That keeps a later split into services possible.
 | care            | built  | asset register, warranties, service plans, visits, reminders  |
 | controls        | built  | smart controllers, zones, schedules, remote control, status   |
 | accounts        | built  | deleting an account, closing, restoring and erasing companies |
+| ai-permissions  | built  | asking before data goes to outside AI services                |
 | content-reports | built  | reports of AI renders and videos, staff review queue          |
 | companycam      | built  | CompanyCam account, project links, photo sync                 |
 

@@ -8,6 +8,7 @@ import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import {
   accountDeletions,
+  aiPermissions,
   calendarFeeds,
   companies,
   companyInvites,
@@ -345,6 +346,11 @@ export class AccountDeletionService {
     await tx.delete(deviceTokens).where(eq(deviceTokens.userId, userId));
     await tx.delete(notifications).where(eq(notifications.userId, userId));
     await tx.delete(marketplaceCarts).where(eq(marketplaceCarts.userId, userId));
+    // Kept as a record of ids and dates, but nothing more is sent to an AI service in their name.
+    await tx
+      .update(aiPermissions)
+      .set({ withdrawnAt: now })
+      .where(and(eq(aiPermissions.userId, userId), isNull(aiPermissions.withdrawnAt)));
     await tx.delete(calendarFeeds).where(eq(calendarFeeds.userId, userId));
     // New website leads go to the company's owners instead of to nobody.
     await tx

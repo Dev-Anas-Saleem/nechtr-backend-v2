@@ -9,6 +9,7 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import type { Tx } from '../../database/database.service.js';
 import { designVideos, renders, videoPresenters } from '../../database/schema/index.js';
+import { AiPermissionsService } from '../ai-permissions/ai-permissions.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   JobHandlerFor,
@@ -57,6 +58,7 @@ export class VideoHandler implements JobHandler<VideoPayload> {
     private readonly heygen: HeyGenClient,
     private readonly media: MediaService,
     private readonly audit: AuditService,
+    private readonly aiPermissions: AiPermissionsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -159,6 +161,11 @@ export class VideoHandler implements JobHandler<VideoPayload> {
 
     if (!predictionId) {
       const { photo, night } = await this.renderFiles(ctx, video);
+
+      await ctx.tenant((tx) =>
+        this.aiPermissions.requireForJobInTx(tx, video.createdBy, 'motion_video'),
+      );
+
       const endFrame = video.style === 'lights_on' && supportsEndFrame(video.model);
       const input = buildMotionInput(video.model, {
         prompt: video.prompt ?? '',
@@ -219,6 +226,14 @@ export class VideoHandler implements JobHandler<VideoPayload> {
       if (!presenter) {
         throw new PermanentJobError('presenter_not_found', 'The avatar was removed');
       }
+
+      await ctx.tenant(async (tx) => {
+        await this.aiPermissions.requireForJobInTx(tx, video.createdBy, 'presenter_video');
+
+        if (presenter.userId) {
+          await this.aiPermissions.requireForJobInTx(tx, presenter.userId, 'presenter_video');
+        }
+      });
 
       const created = await this.heygen.createAvatarVideo(
         {

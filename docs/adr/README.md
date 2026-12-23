@@ -25,3 +25,4 @@ recorded as ADR-1 to ADR-8 in the system design document; the ones below impleme
 | [0019](0019-account-deletion-and-company-closing.md) | Accounts deleted at once, closed companies erased after a wait by one SQL function | Accepted |
 | [0017](0017-team-invites.md)                         | Team invites: a signed link is the key, open invites hold seats                    | Accepted |
 | [0018](0018-companycam-sync.md)                      | CompanyCam: OAuth per company, photos copied in by a resumable job                 | Accepted |
+| [0020](0020-ai-permissions.md)                       | Each person allows each AI feature; the worker checks again before sending         | Accepted |

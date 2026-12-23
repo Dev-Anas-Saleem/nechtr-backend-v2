@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 
+import { AiPermissionsModule } from '../ai-permissions/ai-permissions.module.js';
 import { AuditModule } from '../audit/audit.module.js';
 import { BillingModule } from '../billing/billing.module.js';
 import { CompaniesModule } from '../companies/companies.module.js';
@@ -17,6 +18,7 @@ import { VideosService } from './videos.service.js';
 /** Design videos and the company's AI avatars: API routes. */
 @Module({
   imports: [
+    AiPermissionsModule,
     AuditModule,
     JobsModule,
     ProjectsModule,
@@ -34,7 +36,7 @@ export class VideosModule {}
 
 /** Design videos, worker side: the video.generate job handler. */
 @Module({
-  imports: [AuditModule, MediaModule, RenderingModule, VideosModule],
+  imports: [AiPermissionsModule, AuditModule, MediaModule, RenderingModule, VideosModule],
   providers: [VideoHandler],
 })
 export class VideosWorkerModule {}

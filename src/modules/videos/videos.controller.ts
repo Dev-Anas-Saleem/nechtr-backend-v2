@@ -16,6 +16,7 @@ import {
   ApiAcceptedResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiHeader,
   ApiNoContentResponse,
   ApiOkResponse,
@@ -54,8 +55,13 @@ export class VideosController {
   })
   @ApiHeader({ name: 'Idempotency-Key', required: false, description: 'Retry-safe requests' })
   @ApiAcceptedResponse({ type: VideoRequestedDto })
+  @ApiForbiddenResponse({
+    description:
+      'permission_denied, or ai_permission_required: ask with the text in `permission`, then retry',
+  })
   @ApiConflictResponse({
-    description: 'render_not_ready, presenter_required or style_not_supported',
+    description:
+      'render_not_ready, presenter_required, presenter_permission_required or style_not_supported',
   })
   request(
     @Param('projectId', new ParseUUIDPipe()) projectId: string,

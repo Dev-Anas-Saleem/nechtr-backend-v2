@@ -19,7 +19,7 @@ const COMPANY_DELETED_AT_ONCE =
 export const KEPT = [
   'Work you did for a company that carries on stays with that company, including presentation videos already made. Your name and email address are no longer on your account there, but may still appear in its history, and in documents and messages already sent.',
   'Stripe keeps its own records of payments, as the law requires. A company’s own Stripe account for client payments stays open and is closed in Stripe.',
-  'Nechtr keeps the date an account was deleted, without your name or email address.',
+  'Nechtr keeps the date an account was deleted, and when it allowed or stopped the use of outside AI services, without your name or email address.',
 ] as const;
 
 export function companyDeletedWords(days: number): string {

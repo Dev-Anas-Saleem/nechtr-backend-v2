@@ -108,6 +108,10 @@ The Firebase service account needs permission to delete users (role Firebase Aut
 If the bucket keeps old versions of objects, add a lifecycle rule that expires noncurrent versions,
 and keep database backups no longer than the privacy policy says: erasing does not reach into them.
 
+The privacy policy must name the AI services and what they get; the list is in
+[AI permissions](architecture/ai-permissions.md#what-a-person-can-allow). Changing
+`REPLICATE_RENDER_MODEL` or `REPLICATE_VIDEO_MODEL` to another owner asks every user again.
+
 ## Database roles in a new environment
 
 Migrations create `nechtr_app` and `nechtr_system` without LOGIN if they are missing. Give them

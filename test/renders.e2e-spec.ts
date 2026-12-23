@@ -3,6 +3,7 @@ import type { Env } from '../src/config/env.js';
 import { processing, succeeded } from './fakes/fake-replicate.js';
 import {
   addMember,
+  allowAi,
   createCatalogFixture,
   createCompany,
   createSceneWithPhoto,
@@ -32,6 +33,7 @@ describe('night renders through Replicate', () => {
     const owner = newUser();
 
     companyId = await createCompany(t, owner);
+    await allowAi(t, owner);
     headers = { ...owner.auth, 'X-Company-Id': companyId };
     fixtureId = await createCatalogFixture(t, { renderHints: { lightColor: 'warm white' } });
   });
@@ -182,6 +184,7 @@ describe('night renders through Replicate', () => {
 
     await addMember(t, companyId, viewer, 'viewer');
     await addMember(t, companyId, sales, 'sales');
+    await allowAi(t, sales);
     const url = `/v1/projects/${projectId}/scenes/${sceneId}/renders`;
 
     await t.http

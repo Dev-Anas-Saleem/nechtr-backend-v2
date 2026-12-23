@@ -181,6 +181,19 @@ export async function addMember(
   );
 }
 
+/** Says yes to every AI feature on offer, as someone does in the app before their first render. */
+export async function allowAi(t: TestApp, user: TestUser): Promise<void> {
+  const res = await t.http.get('/v1/me/ai-permissions').set(user.auth).expect(200);
+
+  for (const item of res.body as { feature: string; disclosureVersion: string }[]) {
+    await t.http
+      .post(`/v1/me/ai-permissions/${item.feature}/allow`)
+      .set(user.auth)
+      .send({ disclosureVersion: item.disclosureVersion })
+      .expect(200);
+  }
+}
+
 export async function setPlatformRole(
   t: TestApp,
   user: TestUser,

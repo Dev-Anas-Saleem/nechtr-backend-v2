@@ -5,6 +5,7 @@ import { completed } from './fakes/fake-heygen.js';
 import { succeeded } from './fakes/fake-replicate.js';
 import {
   addMember,
+  allowAi,
   createCatalogFixture,
   createCompany,
   createSceneWithPhoto,
@@ -32,6 +33,7 @@ describe('reporting AI renders and videos', () => {
     installer = newUser();
     support = newUser();
     companyId = await createCompany(t, owner, 'Report Lighting');
+    await allowAi(t, owner);
     await addMember(t, companyId, installer, 'installer');
     await setPlatformRole(t, support, 'support');
     headers = { ...owner.auth, 'X-Company-Id': companyId };

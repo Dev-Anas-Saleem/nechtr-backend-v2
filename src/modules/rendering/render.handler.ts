@@ -8,6 +8,7 @@ import { newId } from '../../common/ids.js';
 import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { renders } from '../../database/schema/index.js';
+import { AiPermissionsService } from '../ai-permissions/ai-permissions.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import {
   JobHandlerFor,
@@ -46,6 +47,7 @@ export class RenderHandler implements JobHandler<RenderPayload> {
     private readonly replicate: ReplicateClient,
     private readonly media: MediaService,
     private readonly audit: AuditService,
+    private readonly aiPermissions: AiPermissionsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -120,6 +122,11 @@ export class RenderHandler implements JobHandler<RenderPayload> {
 
     if (!predictionId) {
       const source = await this.requireSource(ctx, render);
+
+      await ctx.tenant((tx) =>
+        this.aiPermissions.requireForJobInTx(tx, render.createdBy, 'night_render'),
+      );
+
       const prediction = await this.replicate.createPrediction(
         render.model,
         buildModelInput(render.model, render.prompt, await this.media.downloadUrl(source)),

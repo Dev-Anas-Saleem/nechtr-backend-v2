@@ -8,6 +8,7 @@ import { APP_ENV } from '../../config/config.module.js';
 import type { Env } from '../../config/env.js';
 import { DatabaseService, type Tx } from '../../database/database.service.js';
 import { renders, type RenderFixtureSnapshot } from '../../database/schema/index.js';
+import { AiPermissionsService } from '../ai-permissions/ai-permissions.service.js';
 import { AuditService } from '../audit/audit.service.js';
 import { EntitlementsService } from '../billing/entitlements.service.js';
 import { PlacementsService, type PlacementWithFixture } from '../design/placements.service.js';
@@ -37,6 +38,7 @@ export class RendersService {
     private readonly placements: PlacementsService,
     private readonly media: MediaService,
     private readonly entitlements: EntitlementsService,
+    private readonly aiPermissions: AiPermissionsService,
     @Inject(APP_ENV) private readonly env: Env,
   ) {}
 
@@ -75,6 +77,7 @@ export class RendersService {
         return { render: existing!, job };
       }
 
+      await this.aiPermissions.requireInTx(tx, 'night_render');
       // Counts against the plan's monthly renders (402 when used up or the plan has ended).
       await this.entitlements.consumeInTx(tx, 'render');
 

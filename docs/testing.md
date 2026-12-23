@@ -180,6 +180,13 @@ curl -s -X POST $API/v1/projects/$PROJECT/scenes/$SCENE/placements "${H[@]}" \
   -d "{\"fixtureId\":\"$FIXTURE\",\"x\":0.3,\"y\":0.75,\"aimDeg\":0,\"label\":\"Oak tree\"}"
 
 # Render (202 Accepted). Poll until status is succeeded (a few seconds when fake, up to a minute on Replicate)
+# Allow the outside AI services first, as the app does after showing what is sent and to whom.
+curl -s $API/v1/me/ai-permissions "${H[@]}" | jq -r '.[] | "\(.feature) \(.disclosureVersion)"' |
+  while read -r FEATURE VERSION; do
+    curl -s -X POST $API/v1/me/ai-permissions/$FEATURE/allow "${H[@]}" \
+      -d "{\"disclosureVersion\":\"$VERSION\"}" | jq -c '{feature, status}'
+  done
+
 RENDER=$(curl -s -X POST $API/v1/projects/$PROJECT/scenes/$SCENE/renders "${H[@]}" | jq -r .render.id)
 curl -s $API/v1/projects/$PROJECT/renders/$RENDER "${H[@]}" | jq '{status, error, url: .output.url}'
 

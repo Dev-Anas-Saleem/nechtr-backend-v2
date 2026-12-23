@@ -37,6 +37,8 @@ implements it.
   into their Nechtr projects, and how to set up the real account
 - [Account deletion](architecture/account-deletion.md): deleting an account in the app or on the
   web, handing over or closing a company, and erasing a closed company
+- [Permission to use outside AI services](architecture/ai-permissions.md): what is sent to whom,
+  asking first, taking it back, and the checks before anything is sent
 - [Reports of AI content](architecture/content-reports.md): reporting a render or video, and the
   staff queue that takes it down or keeps it
 - [Voice-to-BOM](architecture/voice-bom.md): nicknames, matching, bundle rules, BOMs
